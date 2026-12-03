@@ -1,0 +1,7 @@
+Supplemental dependency notice — VCVH Studio Art
+
+SixLabors.ImageSharp 3.2.1 is subject to Six Labors Split License 1.0.
+The legacy upstream notice is preserved for provenance; its Apache-2.0 description of ImageSharp does not describe the current 3.x package.
+See https://docs-v3.sixlabors.com/articles/imagesharp/index.html and https://sixlabors.com/pricing/.
+Build keys remain private and are not runtime assets.
+All other original notices remain in LICENSE and THIRD_PARTY_NOTICES.txt.

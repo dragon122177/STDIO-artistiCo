@@ -50,3 +50,7 @@ Desktop.ini
 *.db-shm
 *.db-journal
 **/models/
+
+# Private build licenses; never commit or distribute them.
+sixlabors.lic
+**/sixlabors.lic

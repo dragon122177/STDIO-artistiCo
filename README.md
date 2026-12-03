@@ -13,6 +13,8 @@ Native Windows studio for Master Duel card art, Overframes and Cut-ins.
 The previous Python edition is preserved in the `archive/python-0.1.64` branch. The native edition is now the sole active architecture. The previous migration is retained in `vcvh-native` for provenance.
 
 ## Build and test (Windows, .NET 8 SDK)
+
+Configure the Six Labors license first using [these instructions](docs/build-license.md). End users do not need a build license.
 ```powershell
 dotnet build VCVH.sln -c Release
 dotnet test VCVH.sln -c Release --no-build
@@ -25,4 +27,4 @@ Download the VCVH-Native-Windows artifact from a successful Native checks run, e
 Do not use the older Python release updater for this edition; native automatic updates are still pending. Keep the old installation and its user database/backups intact. Actual game compatibility must be validated before applying modifications.
 
 ## License and provenance
-Adapted from the licensed upstream source at commit 39e79072951166c395d7cd166c530c0b84b552e3. See LICENSE and THIRD_PARTY_NOTICES.txt for original attribution and all third-party terms. ImageSharp was updated to 3.2.0; its applicable licensing terms must be followed.
+Adapted from the licensed upstream source at commit 39e79072951166c395d7cd166c530c0b84b552e3. See LICENSE and THIRD_PARTY_NOTICES.txt for original attribution and all third-party terms. ImageSharp 3.2.1 requires a valid build license; see [build license setup](docs/build-license.md) and DEPENDENCY_NOTICES.txt. The upstream third-party notice is preserved; the supplemental notice clarifies the current ImageSharp license.
