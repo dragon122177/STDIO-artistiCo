@@ -555,7 +555,7 @@ public static class OverFrameAutoArtComposer
         if (background is not null)
         {
             if (custom?.StretchBackground == true)
-                FillRegionWithScaledArt(canvas, canvas.Bounds, background, canvas.Width, canvas.Height, 0, 0);
+                FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0);
             else FillArtWindowCoverBackground(
                 canvas,
                 background,
@@ -814,7 +814,7 @@ public static class OverFrameAutoArtComposer
             if (background is not null)
             {
                 if (custom?.StretchBackground == true)
-                    FillRegionWithScaledArt(canvas, canvas.Bounds, background, canvas.Width, canvas.Height, 0, 0);
+                    FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0);
                 else FillArtWindowCoverBackground(
                     canvas,
                     background,
@@ -1669,7 +1669,7 @@ public static class OverFrameAutoArtComposer
         if (textBox.Width <= 0 || textBox.Height <= 0) return;
         using var texture = options.LoreImage?.Clone(ctx => ctx.Resize(new ResizeOptions
         {
-            Size = textBox.Size, Mode = ResizeMode.Stretch, Sampler = KnownResamplers.Lanczos3
+            Size = new Size(textBox.Width, textBox.Height), Mode = ResizeMode.Stretch, Sampler = KnownResamplers.Lanczos3
         }));
         float opacity = Math.Clamp(options.LoreOpacity, 0f, 1f);
         for (int y = Math.Max(0, textBox.Top); y < Math.Min(canvas.Height, textBox.Bottom); y++)

@@ -19,7 +19,7 @@ public partial class CustomOverframeWindow
     private Image<Rgba32>? _loreImage;
 
     private CustomCompositionOptions SnapshotCustomOptions() =>
-        new(_stretchBackground, _customLore, Rgba32.ParseHex(_loreColor), _loreOpacity / 100f, _loreImage);
+        new(_stretchBackground, _customLore, new Rgba32(Convert.ToByte(_loreColor[..2],16), Convert.ToByte(_loreColor.Substring(2,2),16), Convert.ToByte(_loreColor.Substring(4,2),16), 255), _loreOpacity / 100f, _loreImage);
 
     private void RestoreCustomOptions(CustomOverframeStageState stage)
     {

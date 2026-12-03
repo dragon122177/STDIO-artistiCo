@@ -553,8 +553,8 @@ public partial class CustomOverframeWindow : Window
             BgPanVSlider.Value = panY;
             _backgroundOffsetX = panX;
             _backgroundOffsetY = panY;
-            BgPanHSlider.IsEnabled = maxPanX > 0;
-            BgPanVSlider.IsEnabled = maxPanY > 0;
+            BgPanHSlider.IsEnabled = !_stretchBackground && maxPanX > 0;
+            BgPanVSlider.IsEnabled = !_stretchBackground && maxPanY > 0;
         }
         finally
         {
