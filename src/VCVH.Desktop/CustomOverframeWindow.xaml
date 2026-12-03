@@ -203,6 +203,11 @@
                   <StackPanel Margin="0,8,0,0">
                     <TextBlock Text="Clipped to the frame. Transparent pixels, artwork and lore remain unchanged." TextWrapping="Wrap" Margin="0,0,0,6"/>
                     <CheckBox x:Name="FrameFilterBox" Content="Enable RGB filter" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="FrameColorModeBox" SelectedIndex="1" Margin="0,0,0,6">
+                      <ComboBoxItem Content="RGB Multiply (original colors)"/>
+                      <ComboBoxItem Content="Color Tint (strong recolor)"/>
+                    </ComboBox>
+                    <TextBlock Text="Moving R/G/B activates the filter. Mix controls the strength." TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6"/>
                   <Grid Margin="0,3,0,3">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
                     <TextBlock Text="R" VerticalAlignment="Center"/>
@@ -229,7 +234,7 @@
                   </Grid>
                     <WrapPanel Margin="0,4,0,8">
                       <ComboBox x:Name="FramePresetBox" Width="112" SelectedIndex="0">
-                        <ComboBoxItem Content="Presets"/><ComboBoxItem Content="Warm"/><ComboBoxItem Content="Cold"/><ComboBoxItem Content="Purple"/><ComboBoxItem Content="Gold"/><ComboBoxItem Content="Toxic Green"/><ComboBoxItem Content="Crimson"/>
+                        <ComboBoxItem Content="Presets"/><ComboBoxItem Content="Warm"/><ComboBoxItem Content="Cold"/><ComboBoxItem Content="Purple"/><ComboBoxItem Content="Gold"/><ComboBoxItem Content="Toxic Green"/><ComboBoxItem Content="Crimson"/><ComboBoxItem Content="Electric Blue"/><ComboBoxItem Content="Magenta"/><ComboBoxItem Content="Silver"/><ComboBoxItem Content="Black Chrome"/>
                       </ComboBox>
                       <Button Content="Reset RGB" Click="ResetFrameRgb_Click"/>
                     </WrapPanel>
@@ -364,7 +369,7 @@
                           IsSnapToTickEnabled="False"
                           VerticalAlignment="Center"
                           ValueChanged="BgScaleSlider_ValueChanged"
-                          ToolTip="×0.5–×4 relative to Cover (same range as Art scale). Minimum ×1 keeps the art opening covered."/>
+                          ToolTip="×1–×4 relative to Cover. Background always fills its opening."/>
                   <TextBlock x:Name="BgScaleValueText"
                              Text="×1.00"
                              Width="48"

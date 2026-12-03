@@ -229,7 +229,7 @@ public static class OverFrameAutoArtComposer
     /// <summary>
     /// Minimum Cover background scale for Custom OF (alias of <see cref="CustomArtScaleMin"/>).
     /// </summary>
-    public const float BackgroundScaleMin = CustomArtScaleMin;
+    public const float BackgroundScaleMin = 1f;
 
     /// <summary>
     /// Maximum Cover background scale for Custom OF (alias of <see cref="CustomArtScaleMax"/>).
@@ -255,7 +255,7 @@ public static class OverFrameAutoArtComposer
     /// (×1 = Cover; same meaning as Card Art scale).
     /// </summary>
     public static float ClampBackgroundScale(float backgroundScale) =>
-        Math.Clamp(backgroundScale, CustomArtScaleMin, CustomArtScaleMax);
+        float.IsFinite(backgroundScale) ? Math.Clamp(backgroundScale, 1f, CustomArtScaleMax) : 1f;
 
     /// <summary>
     /// Clamps a Cover pan offset into ±<paramref name="maxPan"/> so the art hole
@@ -584,7 +584,7 @@ public static class OverFrameAutoArtComposer
         if (background is not null)
         {
             if (custom?.StretchBackground == true)
-                FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0);
+                FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0, opaqueBackground: true);
             else FillArtWindowCoverBackground(
                 canvas,
                 background,
@@ -843,7 +843,7 @@ public static class OverFrameAutoArtComposer
             if (background is not null)
             {
                 if (custom?.StretchBackground == true)
-                    FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0);
+                    FillRegionWithScaledArt(canvas, new Rectangle(0, 0, canvas.Width, canvas.Height), background, canvas.Width, canvas.Height, 0, 0, opaqueBackground: true);
                 else FillArtWindowCoverBackground(
                     canvas,
                     background,
@@ -1487,9 +1487,11 @@ public static class OverFrameAutoArtComposer
             background.Width, background.Height, artWindow, backgroundScale);
         var panX = ClampBackgroundPan(backgroundOffsetX, maxPanX);
         var panY = ClampBackgroundPan(backgroundOffsetY, maxPanY);
-        var bgX = (int)MathF.Round(artCenterX - scaledW / 2f) + panX;
-        var bgY = (int)MathF.Round(artCenterY - scaledH / 2f) + panY;
-        FillRegionWithScaledArt(canvas, artWindow, background, scaledW, scaledH, bgX, bgY);
+        var bgX = Math.Clamp((int)MathF.Round(artCenterX - scaledW / 2f) + panX,
+            artWindow.Right-scaledW,artWindow.Left);
+        var bgY = Math.Clamp((int)MathF.Round(artCenterY - scaledH / 2f) + panY,
+            artWindow.Bottom-scaledH,artWindow.Top);
+        FillRegionWithScaledArt(canvas, artWindow, background, scaledW, scaledH, bgX, bgY, opaqueBackground: true);
     }
 
     /// <summary>
@@ -1532,7 +1534,8 @@ public static class OverFrameAutoArtComposer
         int scaledSourceW,
         int scaledSourceH,
         int bgX,
-        int bgY)
+        int bgY,
+        bool opaqueBackground = false)
     {
         if (region.Width <= 0 || region.Height <= 0)
             return;
@@ -1570,9 +1573,18 @@ public static class OverFrameAutoArtComposer
 
                 var src = srcRow[sx];
                 // Alpha cutouts: do not write zero-alpha RGB (often black) as foil underlay.
-                if (src.A <= VisibleAlphaThreshold)
+                if (opaqueBackground)
+                {
+                    // A supplied background is always opaque visually. Composite its
+                    // own transparency over neutral white rather than leave holes.
+                    float a = src.A / 255f;
+                    dstRow[dx] = new Rgba32(
+                        (byte)MathF.Round(src.R*a+255f*(1-a)),
+                        (byte)MathF.Round(src.G*a+255f*(1-a)),
+                        (byte)MathF.Round(src.B*a+255f*(1-a)), FoilMaskAlpha);
                     continue;
-
+                }
+                if (src.A <= VisibleAlphaThreshold) continue;
                 dstRow[dx] = new Rgba32(src.R, src.G, src.B, FoilMaskAlpha);
             }
         }

@@ -1608,9 +1608,9 @@ public class OverFrameAutoArtComposerTests
     }
 
     [Fact]
-    public void ClampBackgroundScale_ClampsToSharedCustomArtRange()
+    public void ClampBackgroundScale_NeverAllowsUncoveredOpening()
     {
-        Assert.Equal(0.5f, OverFrameAutoArtComposer.ClampBackgroundScale(0.1f));
+        Assert.Equal(1f, OverFrameAutoArtComposer.ClampBackgroundScale(0.1f));
         Assert.Equal(4f, OverFrameAutoArtComposer.ClampBackgroundScale(9f));
         Assert.Equal(1f, OverFrameAutoArtComposer.ClampBackgroundScale(1f));
         Assert.Equal(1.5f, OverFrameAutoArtComposer.ClampBackgroundScale(1.5f));

@@ -8,10 +8,13 @@ namespace VCVH.Core.Imaging;
 public enum FrameTextureFit { Stretch, Cover, Contain, Tile }
 public enum SubjectFit { ArtWindowCover, CanvasFit, CanvasStretch }
 
+public enum FrameColorMode { Multiply, LuminanceTint }
+
 public enum FrameBlendMode { Normal, Multiply, Overlay, Screen, SoftLight }
 
 public sealed record FrameAppearanceSettings
 {
+    public FrameColorMode ColorMode { get; init; } = FrameColorMode.Multiply;
     public bool FilterEnabled { get; init; }
     public int Red { get; init; } = 100;
     public int Green { get; init; } = 100;
@@ -25,6 +28,7 @@ public sealed record FrameAppearanceSettings
     public bool TrimTexturePadding { get; init; } = true;
     public FrameAppearanceSettings Normalize() => this with
     {
+        ColorMode = Enum.IsDefined(ColorMode) ? ColorMode : FrameColorMode.Multiply,
         Red = Math.Clamp(Red, 0, 200), Green = Math.Clamp(Green, 0, 200),
         Blue = Math.Clamp(Blue, 0, 200), Mix = Math.Clamp(Mix, 0, 100),
         TextureOpacity = Math.Clamp(TextureOpacity, 0, 100), TextureScale = Math.Clamp(TextureScale, 25, 200),
@@ -61,9 +65,23 @@ public static class FrameAppearance
                 if (filter)
                 {
                     float t = mask * s.Mix / 100f;
-                    p.R = Mix(p.R, Math.Min(255, p.R * s.Red / 100f), t);
-                    p.G = Mix(p.G, Math.Min(255, p.G * s.Green / 100f), t);
-                    p.B = Mix(p.B, Math.Min(255, p.B * s.Blue / 100f), t);
+                    if (s.ColorMode == FrameColorMode.LuminanceTint)
+                    {
+                        // Derive each target from shared brightness, not the original channel.
+                        // Retain shadow/highlight structure while allowing a previously absent hue.
+                        float light = 0.2126f*p.R + 0.7152f*p.G + 0.0722f*p.B;
+                        float peak = Math.Max(s.Red, Math.Max(s.Green,s.Blue));
+                        float gain = Math.Max(100f,peak);
+                        p.R = Mix(p.R, Math.Min(255f, light*s.Red/gain*1.25f), t);
+                        p.G = Mix(p.G, Math.Min(255f, light*s.Green/gain*1.25f), t);
+                        p.B = Mix(p.B, Math.Min(255f, light*s.Blue/gain*1.25f), t);
+                    }
+                    else
+                    {
+                        p.R = Mix(p.R, Math.Min(255, p.R * s.Red / 100f), t);
+                        p.G = Mix(p.G, Math.Min(255, p.G * s.Green / 100f), t);
+                        p.B = Mix(p.B, Math.Min(255, p.B * s.Blue / 100f), t);
+                    }
                 }
                 if (tiled is not null)
                 {

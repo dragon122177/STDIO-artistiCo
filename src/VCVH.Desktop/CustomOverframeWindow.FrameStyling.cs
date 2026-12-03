@@ -14,7 +14,7 @@ namespace VCVH.Desktop;
 
 public partial class CustomOverframeWindow
 {
-    private FrameAppearanceSettings _frameAppearance = new();
+    private FrameAppearanceSettings _frameAppearance = new() { ColorMode = FrameColorMode.LuminanceTint };
     private Image<Rgba32>? _frameTextureImage;
     private byte[]? _frameTexturePng;
     private DispatcherTimer? _framePreviewTimer;
@@ -29,9 +29,15 @@ public partial class CustomOverframeWindow
             _framePreviewTimer.Stop();
             if (IsLoaded) await RefreshExtraPreview("Frame styling updated.");
         };
-        foreach (var slider in new[] { FrameRedSlider, FrameGreenSlider, FrameBlueSlider, FrameMixSlider,
-            FrameTextureOpacitySlider, FrameTextureScaleSlider })
+        foreach (var slider in new[] { FrameRedSlider, FrameGreenSlider, FrameBlueSlider })
+            slider.ValueChanged += (_, _) =>
+            {
+                if (!_restoringFrameControls) FrameFilterBox.IsChecked = true;
+                FrameControlsChanged();
+            };
+        foreach (var slider in new[] { FrameMixSlider, FrameTextureOpacitySlider, FrameTextureScaleSlider })
             slider.ValueChanged += (_, _) => FrameControlsChanged();
+        FrameColorModeBox.SelectionChanged += (_, _) => FrameControlsChanged();
         FrameFilterBox.Checked += (_, _) => FrameControlsChanged();
         FrameFilterBox.Unchecked += (_, _) => FrameControlsChanged();
         FrameTextureBox.Checked += (_, _) => FrameControlsChanged();
@@ -49,6 +55,7 @@ public partial class CustomOverframeWindow
         if (_restoringFrameControls) return;
         _frameAppearance = new FrameAppearanceSettings
         {
+            ColorMode = (FrameColorMode)Math.Max(0, FrameColorModeBox.SelectedIndex),
             FilterEnabled = FrameFilterBox.IsChecked == true,
             Red = (int)FrameRedSlider.Value, Green = (int)FrameGreenSlider.Value, Blue = (int)FrameBlueSlider.Value,
             Mix = (int)FrameMixSlider.Value,
@@ -75,6 +82,7 @@ public partial class CustomOverframeWindow
         _restoringFrameControls = true;
         try
         {
+            FrameColorModeBox.SelectedIndex = (int)_frameAppearance.ColorMode;
             FrameFilterBox.IsChecked = _frameAppearance.FilterEnabled;
             FrameRedSlider.Value = _frameAppearance.Red;
             FrameGreenSlider.Value = _frameAppearance.Green;
@@ -114,9 +122,10 @@ public partial class CustomOverframeWindow
         var (r,g,b) = FramePresetBox.SelectedIndex switch
         {
             1 => (125,100,75), 2 => (78,106,140), 3 => (130,75,150),
-            4 => (145,117,55), 5 => (60,160,65), 6 => (160,65,72), _ => (100,100,100)
+            4 => (145,117,55), 5 => (60,160,65), 6 => (160,65,72),
+            7 => (35,110,200), 8 => (185,28,165), 9 => (118,126,140), 10 => (24,26,30), _ => (100,100,100)
         };
-        ShowFrameControls(_frameAppearance with { FilterEnabled = true, Red = r, Green = g, Blue = b, Mix = 100 });
+        ShowFrameControls(_frameAppearance with { ColorMode = FramePresetBox.SelectedIndex <= 6 ? FrameColorMode.Multiply : FrameColorMode.LuminanceTint, FilterEnabled = true, Red = r, Green = g, Blue = b, Mix = 100 });
         QueueFramePreview();
     }
 
