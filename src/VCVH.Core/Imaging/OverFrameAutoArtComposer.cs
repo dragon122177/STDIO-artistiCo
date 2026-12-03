@@ -505,6 +505,35 @@ public static class OverFrameAutoArtComposer
     /// ready before a subject is picked, and when the Frame dropdown changes in that state.
     /// Lore is solid cream (no subject soft underlay).
     /// </summary>
+    public static Image<Rgba32> CreateStyledFrame(CardFrameStyle style, CustomCompositionOptions options)
+    {
+        using var template = CardFrameTemplates.Load(style);
+        var frame = template.Clone(ctx => ctx.Resize(new ResizeOptions
+        {
+            Size = new Size(Assets.OverFrameConstants.Width, Assets.OverFrameConstants.Height),
+            Mode = ResizeMode.Stretch, Sampler = KnownResamplers.Lanczos3
+        }));
+        try
+        {
+            bool shared = !CardFrameTemplates.IsPendulumStyle(style);
+            var layout = GetPendulumLayout(shared ? CardFrameStyle.PendulumEffect : style);
+            Rectangle art;
+            if (shared) { NormalizeFrameToSharedArtLayout(frame); art = ArtWindow; }
+            else
+            {
+                art = DetectArtWindow(frame);
+                if (art.IsEmpty || art.Width < PendulumArtWindow.Width - 8 ||
+                    art.Height > PendulumArtWindow.Height + 8) art = layout.ArtWindow;
+                EnsureArtWindowHole(frame, art);
+            }
+            var lore = ResolveTextBox(frame, art, shared, layout);
+            EnsureArtWindowHole(frame, art);
+            FrameAppearance.Apply(frame, art, lore, options.FrameAppearance, options.FrameTexture);
+            return frame;
+        }
+        catch { frame.Dispose(); throw; }
+    }
+
     public static Image<Rgba32> ComposeCustomBackgroundOnly(
         CardFrameStyle frameStyle = CardFrameStyle.Effect,
         string? frameDirectory = null,
@@ -567,6 +596,7 @@ public static class OverFrameAutoArtComposer
 
         var occupied = new bool[canvas.Width * canvas.Height];
         EnsureArtWindowHole(frame, artWindow);
+        FrameAppearance.Apply(frame, artWindow, textBox, custom?.FrameAppearance, custom?.FrameTexture);
         DrawFramePunchedByRectangleAndSilhouette(
             canvas, frame, artWindow, textBox, Rectangle.Empty, occupied);
         // Footprint outside the lore box → solid cream (no subject soft underlay).
@@ -874,6 +904,7 @@ public static class OverFrameAutoArtComposer
         //    Auto: typeLineStrip skips chrome (foil already filled). Custom: Empty strip
         //    so art–lore gap chrome is kept unless occupied.
         EnsureArtWindowHole(frame, artWindow);
+        FrameAppearance.Apply(frame, artWindow, textBox, custom?.FrameAppearance, custom?.FrameTexture);
         DrawFramePunchedByRectangleAndSilhouette(
             canvas, frame, artWindow, textBox, typeLineStrip, occupied);
         if (customArtOnly && custom?.CustomLore == true) PaintCustomLore(canvas, frame, textBox, occupied, custom);

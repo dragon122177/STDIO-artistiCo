@@ -239,7 +239,9 @@ DELETE FROM schema_meta WHERE key = 'floowan_overframe_backfilled';";
                 BackgroundOffsetX = 1,
                 BackgroundOffsetY = -1,
                 BackgroundIsCardArt = true,
-                SubjectIsFromCardArt = true
+                SubjectIsFromCardArt = true,
+                FrameAppearance = new VCVH.Core.Imaging.FrameAppearanceSettings { FilterEnabled=true, Red=135, TextureEnabled=true, TextureOpacity=37, Blend=VCVH.Core.Imaging.FrameBlendMode.Multiply },
+                FrameTexturePng = new byte[] {1,2,3}
             };
 
             using (var db = new CardDatabase(path, user))
@@ -265,6 +267,8 @@ DELETE FROM schema_meta WHERE key = 'floowan_overframe_backfilled';";
                     Assert.Equal(1.2f, loaded.BackgroundScale);
                     Assert.True(loaded.BackgroundIsCardArt);
                     Assert.True(loaded.SubjectIsFromCardArt);
+                    Assert.Equal(state.FrameAppearance, loaded.FrameAppearance);
+                    Assert.Equal(state.FrameTexturePng, loaded.FrameTexturePng);
                     Assert.True(loaded.HasSubject);
                     Assert.True(loaded.HasBackground);
                     Assert.NotNull(loadedSubject);

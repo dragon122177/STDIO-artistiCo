@@ -32,6 +32,9 @@ public sealed class CustomOverframeStageState
     public int LoreOpacity { get; set; } = 100;
     public byte[]? LorePng { get; set; }
 
+    public FrameAppearanceSettings FrameAppearance { get; set; } = new();
+    public byte[]? FrameTexturePng { get; set; }
+
     public bool HasBackground { get; set; }
     public bool HasSubject { get; set; }
 }

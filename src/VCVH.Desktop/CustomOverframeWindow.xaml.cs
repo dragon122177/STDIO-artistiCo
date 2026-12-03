@@ -89,6 +89,7 @@ public partial class CustomOverframeWindow : Window
         _linkMarkers = linkMarkers;
         Title = $"{Loc.T("custom_of.title")} — {card.DisplayName}";
         InitCutoutPicker();
+        InitializeFrameStyling();
         SelectFrameStyle(initialFrameStyle);
         AdvancedSamExpander.Visibility = Sam2PointCutoutService.IsFeatureEnabled
             ? Visibility.Visible
@@ -1582,7 +1583,8 @@ public partial class CustomOverframeWindow : Window
 
         // Encode on a worker; build BitmapImages on the UI thread (WPF STA).
         using var loreCopy = _loreImage?.Clone();
-        var custom = SnapshotCustomOptions() with { LoreImage = loreCopy };
+        using var textureCopy = _frameTextureImage?.Clone();
+        var custom = SnapshotCustomOptions() with { LoreImage = loreCopy, FrameTexture = textureCopy };
         byte[] basePng;
         byte[] subjectPng;
         try
@@ -1860,7 +1862,9 @@ public partial class CustomOverframeWindow : Window
             CustomLore = _customLore,
             LoreColor = _loreColor,
             LoreOpacity = _loreOpacity,
-            LorePng = _lorePng
+            LorePng = _lorePng,
+            FrameAppearance = _frameAppearance,
+            FrameTexturePng = _frameTexturePng
         };
 
         _database.SaveOfEditLayer(
@@ -1891,6 +1895,7 @@ public partial class CustomOverframeWindow : Window
     {
         _busy = busy;
         RecoveryControls.IsEnabled = !busy;
+        FrameStylingPanel.IsEnabled = !busy;
         ExtraBackgroundControls.IsEnabled = !busy;
         LoreControls.IsEnabled = !busy;
         PickBackgroundButton.IsEnabled = !busy;
@@ -2044,6 +2049,7 @@ public partial class CustomOverframeWindow : Window
         DisposeBackground();
         _loreImage?.Dispose();
         _loreImage = null;
+        CleanupFrameStyling();
         CleanupComposedTemp();
         _sam2Cutout.Dispose();
     }

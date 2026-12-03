@@ -199,6 +199,66 @@
                     <ComboBoxItem Content="Pendulum Token" Tag="PendulumToken"/>
                   </ComboBox>
                 </StackPanel>
+                <Expander x:Name="FrameStylingPanel" Header="Frame styling — RGB &amp; texture" Margin="0,0,0,10">
+                  <StackPanel Margin="0,8,0,0">
+                    <TextBlock Text="Clipped to the frame. Transparent pixels, artwork and lore remain unchanged." TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <CheckBox x:Name="FrameFilterBox" Content="Enable RGB filter" Margin="0,0,0,4"/>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="R" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameRedSlider" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameRedSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="G" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameGreenSlider" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameGreenSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="B" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameBlueSlider" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameBlueSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Mix" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameMixSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameMixSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                    <WrapPanel Margin="0,4,0,8">
+                      <ComboBox x:Name="FramePresetBox" Width="112" SelectedIndex="0">
+                        <ComboBoxItem Content="Presets"/><ComboBoxItem Content="Warm"/><ComboBoxItem Content="Cold"/><ComboBoxItem Content="Purple"/><ComboBoxItem Content="Gold"/><ComboBoxItem Content="Toxic Green"/><ComboBoxItem Content="Crimson"/>
+                      </ComboBox>
+                      <Button Content="Reset RGB" Click="ResetFrameRgb_Click"/>
+                    </WrapPanel>
+                    <Separator Margin="0,2,0,8"/>
+                    <CheckBox x:Name="FrameTextureBox" Content="Enable frame texture" Margin="0,0,0,6"/>
+                    <WrapPanel>
+                      <Button Content="Choose texture..." Click="PickFrameTexture_Click"/>
+                      <Button Content="Reset texture" Click="ResetFrameTexture_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="FrameTextureName" Text="No texture selected" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Opacity" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameTextureOpacitySlider" Grid.Column="1" Minimum="0" Maximum="100" Value="50" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameTextureOpacitySlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,3,0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/><ColumnDefinition Width="49"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Scale" VerticalAlignment="Center"/>
+                    <Slider x:Name="FrameTextureScaleSlider" Grid.Column="1" Minimum="25" Maximum="200" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameTextureScaleSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                    <TextBlock Text="Blend mode" Margin="0,6,0,3"/>
+                    <ComboBox x:Name="FrameBlendBox" SelectedIndex="0" Margin="0,0,0,6">
+                      <ComboBoxItem Content="Normal"/><ComboBoxItem Content="Multiply"/><ComboBoxItem Content="Overlay"/><ComboBoxItem Content="Screen"/><ComboBoxItem Content="Soft Light"/>
+                    </ComboBox>
+                    <Button Content="Reset all frame styling" Click="ResetFrameAll_Click" HorizontalAlignment="Left"/>
+                  </StackPanel>
+                </Expander>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                   <TextBlock Text="Art scale"
                              VerticalAlignment="Center"

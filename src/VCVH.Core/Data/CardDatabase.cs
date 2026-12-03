@@ -1284,7 +1284,7 @@ LIMIT 1;";
             if (!reader.IsDBNull(13))
             {
                 var json = reader.GetString(13);
-                if (json.Length <= 8_000_000)
+                if (json.Length <= 16_000_000)
                 {
                     try
                     {
@@ -1296,6 +1296,8 @@ LIMIT 1;";
                             state.LoreColor = options.LoreColor;
                             state.LoreOpacity = Math.Clamp(options.LoreOpacity, 0, 100);
                             state.LorePng = options.LorePng;
+                            state.FrameAppearance = (options.FrameAppearance ?? new FrameAppearanceSettings()).Normalize();
+                            state.FrameTexturePng = options.FrameTexturePng;
                         }
                     }
                     catch (System.Text.Json.JsonException) { /* old or invalid optional settings */ }

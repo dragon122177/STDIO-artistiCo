@@ -19,7 +19,7 @@ public partial class CustomOverframeWindow
     private Image<Rgba32>? _loreImage;
 
     private CustomCompositionOptions SnapshotCustomOptions() =>
-        new(_stretchBackground, _customLore, new Rgba32(Convert.ToByte(_loreColor[..2],16), Convert.ToByte(_loreColor.Substring(2,2),16), Convert.ToByte(_loreColor.Substring(4,2),16), 255), _loreOpacity / 100f, _loreImage);
+        new(_stretchBackground, _customLore, new Rgba32(Convert.ToByte(_loreColor[..2],16), Convert.ToByte(_loreColor.Substring(2,2),16), Convert.ToByte(_loreColor.Substring(4,2),16), 255), _loreOpacity / 100f, _loreImage, _frameAppearance, _frameTextureImage);
 
     private void RestoreCustomOptions(CustomOverframeStageState stage)
     {
@@ -39,6 +39,7 @@ public partial class CustomOverframeWindow
         LoreColorBox.Text = _loreColor;
         LoreOpacitySlider.Value = _loreOpacity;
         LoreSourceText.Text = _loreImage is null ? "Default colored lore" : "Saved custom PNG";
+        RestoreFrameStyling(stage);
     }
 
     private static bool IsHex(string? value) =>
@@ -164,7 +165,7 @@ public partial class CustomOverframeWindow
         if (_busy || _dragging) return;
         var dialog = new SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = "VCVH-Frame.png", AddExtension = true };
         if (dialog.ShowDialog(this) != true) return;
-        try { using var image = CardFrameTemplates.Load(GetSelectedFrameStyle()); image.Save(dialog.FileName, new PngEncoder()); StatusText.Text = "Frame exported."; }
+        try { using var image = OverFrameAutoArtComposer.CreateStyledFrame(GetSelectedFrameStyle(), SnapshotCustomOptions()); image.Save(dialog.FileName, new PngEncoder()); StatusText.Text = "Frame exported."; }
         catch (Exception ex) { StatusText.Text = "Export failed: " + ex.Message; }
     }
 }
