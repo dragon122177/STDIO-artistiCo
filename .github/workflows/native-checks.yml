@@ -1,0 +1,63 @@
+name: Native checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: native-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Verify source resources
+        shell: pwsh
+        run: ./scripts/verify-source.ps1
+      - name: Restore
+        run: dotnet restore VCVH.sln -p:NuGetAudit=true
+      - name: Build
+        run: dotnet build VCVH.sln -c Release --no-restore
+      - name: Tests
+        run: dotnet test VCVH.sln -c Release --no-build --logger "console;verbosity=normal"
+      - name: Package
+        shell: pwsh
+        run: ./scripts/publish-release.ps1
+      - name: Execute packaged app health check
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path artifacts/VCVH-Native-Windows/VCVH-Studio-Art.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP "vcvh-package-health.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--package-check", ('"' + $log + '"')) -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Package check timed out" }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $log)) { throw "Package health check failed" }
+          if (Test-Path artifacts/VCVH-Native-Windows/user.db) { throw "Health check modified user state" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VCVH-Native-Windows
+          path: artifacts/VCVH-Native-Windows/
+          if-no-files-found: error
+
+      - name: Publish native package
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [xml]$project = Get-Content src/VCVH.Desktop/VCVH.Desktop.csproj
+          $version = $project.Project.PropertyGroup.Version
+          $tag = "native-v$version"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Existing release retained."; exit 0 }
+          $zip = Join-Path $env:RUNNER_TEMP "VCVH-Studio-Art-win-x64.zip"
+          Compress-Archive -Path artifacts/VCVH-Native-Windows/* -DestinationPath $zip
+          gh release create $tag $zip --target $env:GITHUB_SHA --title "VCVH Studio Art $version" --notes "Native Windows validation package with update support. Extract all resources together." --latest=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

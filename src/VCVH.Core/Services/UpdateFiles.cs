@@ -1,0 +1,151 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace VCVH.Core.Services;
+
+public static class UpdateFiles
+{
+    public const string Exe = "VCVH-Studio-Art.exe";
+    public const string Asset = "VCVH-Studio-Art-win-x64.zip";
+    public const long Limit = 512L * 1024 * 1024;
+    private static readonly HashSet<string> Runtime = new(StringComparer.OrdinalIgnoreCase)
+    { Exe, "DirectML.dll", "classdata.tpk", "LICENSE", "THIRD_PARTY_NOTICES.txt", "DEPENDENCY_NOTICES.txt", "licenses/SAM_LICENSE.txt" };
+    public sealed record Change(string Path, bool Existed, string OldHash, string NewHash);
+    public sealed record Journal(string Work, Change[] Changes);
+
+    public static bool Allowed(string name)
+    {
+        if (Runtime.Contains(name) || name.Equals("database.db", StringComparison.OrdinalIgnoreCase)) return true;
+        var parts = name.Split('/');
+        return parts.Length == 2 && parts[1].Length <= 100 && parts[1].Length >= 5 &&
+            parts[1].All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') &&
+            ((parts[0] == "frames" && parts[1].EndsWith(".png", StringComparison.OrdinalIgnoreCase)) ||
+             (parts[0] == "locales" && parts[1].EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public static string PathFor(string root, string name)
+    {
+        if (!Allowed(name)) throw new InvalidDataException("Unexpected package entry: " + name);
+        var full = Path.GetFullPath(Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar)));
+        var prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Invalid destination.");
+        for (string? p = full; p != null; p = Path.GetDirectoryName(p))
+            if ((File.Exists(p) || Directory.Exists(p)) && (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Update paths cannot use links or junctions.");
+        return full;
+    }
+
+    public static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    public static void Extract(string zip, string output, string hash)
+    {
+        if (new FileInfo(zip).Length > Limit || !Hash(zip).Equals(hash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Package hash or size mismatch.");
+        using var archive = ZipFile.OpenRead(zip);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long expanded = 0;
+        foreach (var entry in archive.Entries)
+        {
+            var name = entry.FullName.Replace('\\', '/');
+            if (name is "frames/" or "locales/" or "licenses/") { if (entry.Length != 0) throw new InvalidDataException("Invalid directory."); continue; }
+            if (!Allowed(name) || !names.Add(name) || names.Count > 150 || (expanded += entry.Length) > 2 * Limit ||
+                ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
+                throw new InvalidDataException("Unexpected package contents: " + name);
+            var path = PathFor(output, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var input = entry.Open();
+            using var target = new FileStream(path, FileMode.CreateNew);
+            var buffer = new byte[65536];
+            long written = 0;
+            int n;
+            while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                written += n;
+                if (written > entry.Length) throw new InvalidDataException("Invalid entry length.");
+                target.Write(buffer, 0, n);
+            }
+            if (written != entry.Length) throw new InvalidDataException("Truncated package entry.");
+        }
+        if (!names.Contains(Exe) || !names.Contains("DirectML.dll")) throw new InvalidDataException("Runtime missing.");
+    }
+
+    private static string JournalPath(string root) => Path.Combine(root, ".vcvh-update-journal.json");
+
+    private static void CopyAtomic(string source, string destination)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temp = destination + ".new-" + Guid.NewGuid().ToString("N");
+        try { File.Copy(source, temp); File.Move(temp, destination, true); }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    public static void Recover(string root)
+    {
+        var marker = JournalPath(root);
+        if (!File.Exists(marker)) return;
+        var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(marker)) ?? throw new InvalidDataException("Invalid update journal.");
+        if (!Guid.TryParseExact(journal.Work, "N", out _)) throw new InvalidDataException("Invalid update backup.");
+        var backup = Path.Combine(root, ".vcvh-updates", journal.Work, "previous");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in journal.Changes)
+        {
+            if (!seen.Add(c.Path)) throw new InvalidDataException("Duplicate journal entry.");
+            var target = PathFor(root, c.Path);
+            var current = File.Exists(target) ? Hash(target) : "";
+            if (current != c.OldHash && current != c.NewHash) throw new IOException("File changed externally: " + c.Path);
+            if (c.Existed && Hash(PathFor(backup, c.Path)) != c.OldHash) throw new IOException("Backup hash mismatch.");
+        }
+        foreach (var c in journal.Changes.Reverse())
+        {
+            var target = PathFor(root, c.Path);
+            if (c.Existed && (!File.Exists(target) || Hash(target) != c.OldHash)) CopyAtomic(PathFor(backup, c.Path), target);
+            else if (!c.Existed && File.Exists(target)) File.Delete(target);
+        }
+        File.Delete(marker);
+    }
+
+    // Requires an exclusive installation lock; leaves user resources and unknown files alone.
+    public static void Apply(string root, string work, Action validate)
+    {
+        if (!Guid.TryParseExact(work, "N", out _)) throw new InvalidDataException("Invalid staging folder.");
+        Recover(root);
+        var folder = Path.Combine(root, ".vcvh-updates", work);
+        var source = Path.Combine(folder, "package");
+        var backup = Path.Combine(folder, "previous");
+        var changes = new List<Change>();
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var name = Path.GetRelativePath(source, file).Replace('\\', '/');
+            var target = PathFor(root, name);
+            var exists = File.Exists(target);
+            if (exists && !Runtime.Contains(name)) continue;
+            var old = exists ? Hash(target) : "";
+            var next = Hash(PathFor(source, name));
+            if (old == next) continue;
+            if (exists) CopyAtomic(target, PathFor(backup, name));
+            changes.Add(new(name, exists, old, next));
+        }
+        if (changes.Count == 0) return;
+        var marker = JournalPath(root);
+        var temp = marker + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(new Journal(work, changes.ToArray())));
+        File.Move(temp, marker);
+        try
+        {
+            foreach (var c in changes.OrderBy(c => c.Path == Exe ? 1 : 0))
+            {
+                var target = PathFor(root, c.Path);
+                CopyAtomic(PathFor(source, c.Path), target);
+                if (Hash(target) != c.NewHash) throw new IOException("Installed hash mismatch.");
+            }
+            validate();
+            File.Delete(marker);
+        }
+        catch { Recover(root); throw; }
+    }
+}

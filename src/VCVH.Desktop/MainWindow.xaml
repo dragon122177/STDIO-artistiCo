@@ -1,0 +1,906 @@
+<Window x:Class="VCVH.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VCVH Studio Art"
+        Height="800" Width="1400"
+        MinHeight="620" MinWidth="1100"
+        Icon="Assets/AppIcon.ico"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI">
+  <Window.Resources>
+    <ItemsPanelTemplate x:Key="CardListItemsPanel">
+      <VirtualizingStackPanel/>
+    </ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="CardThumbnailItemsPanel">
+      <WrapPanel/>
+    </ItemsPanelTemplate>
+    <DataTemplate x:Key="OfCardListItemTemplate">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding DisplayName}"/>
+        <TextBlock Text="  [OF]" Foreground="#7DCEA0" FontWeight="SemiBold"
+                   Visibility="{Binding IsOverframe, Converter={StaticResource BoolToVisibilityConverter}}"/>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="CardThumbnailItemTemplate">
+      <StackPanel Width="92" Margin="3">
+        <Border Width="76" Height="110" Background="#12161A" CornerRadius="2"
+                BorderBrush="#3A4652" BorderThickness="1">
+          <Grid>
+            <Image Width="72" Height="104" Stretch="Uniform"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Text="OF" FontSize="9" FontWeight="SemiBold" Foreground="#7DCEA0"
+                       HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0"
+                       Visibility="{Binding IsOverframe, Converter={StaticResource BoolToVisibilityConverter}}"/>
+          </Grid>
+        </Border>
+        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                   TextAlignment="Center" FontSize="10" Margin="0,4,0,0" MaxWidth="92"
+                   ToolTip="{Binding DisplayName}"/>
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <!-- Root grid: busy overlay blocks input without Window.IsEnabled (which greys ListBox white). -->
+  <Grid>
+  <DockPanel x:Name="MainContent" Margin="16">
+    <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
+      <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">
+        <Expander.Header>
+          <StackPanel Orientation="Vertical" Margin="4,0,0,0">
+            <TextBlock x:Name="HomeTitleText" Text="VCVH Studio Art" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock x:Name="HomeSubtitleText" Text="Image composition and asset editing"
+                       Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+          </StackPanel>
+        </Expander.Header>
+        <Grid Margin="0,10,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <DockPanel>
+              <TextBlock x:Name="HomeLocalDataLabel" Text="LocalData path" Width="100" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+              <TextBox x:Name="GamePathBox" IsReadOnly="True"/>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Vertical" Margin="12,0,0,0">
+            <Button x:Name="DiscoverSteamButton" Content="Discover Steam" Click="DiscoverSteam_Click" Margin="0,0,0,6"/>
+            <Button x:Name="BrowseLocalDataButton" Content="Browse LocalData…" Click="BrowseGamePath_Click"/>
+          </StackPanel>
+        </Grid>
+      </Expander>
+    </Border>
+
+    <StatusBar DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StatusBarItem DockPanel.Dock="Right">
+        <Button x:Name="UpdateButton" Content="Check for updates" Click="Update_Click" Padding="10,4"/>
+      </StatusBarItem>
+      <StatusBarItem>
+        <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"/>
+      </StatusBarItem>
+    </StatusBar>
+
+    <TabControl x:Name="MainTabs" Background="{StaticResource BgBrush}" BorderBrush="#3A4652" SelectionChanged="MainTabs_SelectionChanged">
+      <TabItem x:Name="CardArtTab" Header="Card Art">
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.2*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <DockPanel>
+              <TextBlock x:Name="CardArtCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBox x:Name="SearchBox" Width="260" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
+                <Button x:Name="CardArtSearchButton" Content="Search" Click="Search_Click" Background="{StaticResource AccentBrush}"/>
+                <CheckBox x:Name="FavoritesOnlyBox" Content="Favorites" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" Margin="4,0,0,0"/>
+                <CheckBox x:Name="SearchDescBox" Content="Include description" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+              </StackPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock x:Name="CardArtViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <RadioButton x:Name="CardArtViewListRadio" Content="List" GroupName="CardResultsView"
+                             IsChecked="True" Checked="CardResultsViewMode_Changed"/>
+                <RadioButton x:Name="CardArtViewThumbRadio" Content="Thumbnails" GroupName="CardResultsView"
+                             Checked="CardResultsViewMode_Changed"/>
+              </StackPanel>
+              <ListBox x:Name="CardList"
+                       DisplayMemberPath="DisplayName"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       SelectionChanged="CardList_SelectionChanged"/>
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <DockPanel>
+              <TextBlock x:Name="CardArtSelectedHeader" DockPanel.Dock="Top" Text="Selected card" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                <Button x:Name="SelectImageButton" Content="Select image…" Click="SelectImage_Click"/>
+                <Button x:Name="ReplaceArtButton" Content="Replace art" Click="Replace_Click" Background="{StaticResource AccentBrush}"
+                        ToolTip="Opens a before/after comparison. Confirm writes to the game (with backup); Cancel aborts."/>
+                <Button x:Name="ExtractPngButton" Content="Extract PNG" Click="Extract_Click"/>
+                <Button x:Name="RestoreBackupButton" Content="Restore backup" Click="Restore_Click"/>
+                <Button x:Name="CardArtOpenOfButton" Content="Open in Over-Frame" Click="CardArtOpenInOverFrame_Click" Margin="12,0,0,0"
+                        ToolTip="Switch to Over-frame with this card selected."/>
+                <Button x:Name="CardArtOpenDbButton" Content="Open in Database View" Click="CardArtOpenInDatabase_Click"
+                        ToolTip="Switch to Database with this card selected."/>
+              </StackPanel>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                  <TextBlock x:Name="CardTitleText" Text="(none selected)" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="CardMetaText" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="ImagePathText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Border Grid.Row="1" Background="#12161A" Margin="0,12,0,0" CornerRadius="4">
+                  <Grid>
+                    <Image x:Name="CurrentArtImage" Stretch="Uniform" Margin="8"
+                           Cursor="Hand"
+                           ToolTip="Click to enlarge"
+                           MouseLeftButtonUp="CardPreviewImage_MouseLeftButtonUp"/>
+                    <Image x:Name="ReplacementImage" Stretch="Uniform" Margin="8" Opacity="0.0"
+                           IsHitTestVisible="False"
+                           Cursor="Hand"
+                           ToolTip="Click to enlarge"
+                           MouseLeftButtonUp="CardPreviewImage_MouseLeftButtonUp"/>
+                  </Grid>
+                </Border>
+                <TextBlock Grid.Row="2" x:Name="DetailText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="OverFrameTab" Header="Over-frame">
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.2*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <DockPanel>
+              <TextBlock x:Name="OfCardsHeader" DockPanel.Dock="Top" Text="Over-frame cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+              <TextBlock x:Name="OfGateStatusText" DockPanel.Dock="Top"
+                         Text="Gate: not scanned yet"
+                         Foreground="{StaticResource MutedBrush}"
+                         Margin="0,0,0,8" TextWrapping="Wrap"/>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBox x:Name="OfSearchBox" Width="220" KeyDown="OfSearchBox_KeyDown" TextChanged="OfSearchBox_TextChanged"/>
+                <Button x:Name="OfSearchButton" Content="Search" Click="OfSearch_Click" Background="{StaticResource AccentBrush}"/>
+                <CheckBox x:Name="OfOverframeOnlyBox" Content="Over-frame only" VerticalAlignment="Center"
+                          Foreground="{StaticResource TextBrush}" Margin="4,0,0,0"
+                          Checked="OfFilter_Changed" Unchecked="OfFilter_Changed"/>
+                <CheckBox x:Name="OfFavoritesOnlyBox" Content="Favorites" VerticalAlignment="Center"
+                          Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+                <CheckBox x:Name="OfSearchDescBox" Content="Include description" VerticalAlignment="Center"
+                          Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+              </StackPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock x:Name="OfViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <RadioButton x:Name="OfViewListRadio" Content="List" GroupName="OfResultsView"
+                             IsChecked="True" Checked="OfResultsViewMode_Changed"/>
+                <RadioButton x:Name="OfViewThumbRadio" Content="Thumbnails" GroupName="OfResultsView"
+                             Checked="OfResultsViewMode_Changed"/>
+              </StackPanel>
+              <ListBox x:Name="OfCardList"
+                       ItemTemplate="{StaticResource OfCardListItemTemplate}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       SelectionChanged="OfCardList_SelectionChanged"/>
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <DockPanel>
+              <TextBlock x:Name="OfEditorHeader" DockPanel.Dock="Top" Text="Over-frame editor" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+              <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <Button x:Name="OfAutoCreateButton" Content="Auto-create &amp; apply" Click="OfAutoCreateAndApply_Click" Background="{StaticResource AccentBrush}"/>
+                <Button x:Name="OfPreviewButton" Content="Preview" Click="OfPreview_Click"/>
+                <Button x:Name="OfRestoreButton" Content="Restore backups" Click="OfRestore_Click"/>
+                <Button x:Name="OfOpenCardArtButton" Content="Open in Card Art" Click="OfOpenInCardArt_Click" Margin="12,0,0,0"
+                        ToolTip="Switch to Card Art with this card selected."/>
+                <Button x:Name="OfOpenDbButton" Content="Open in Database View" Click="OfOpenInDatabase_Click"
+                        ToolTip="Switch to Database with this card selected."/>
+              </WrapPanel>
+              <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <TextBlock x:Name="OfCutoutLabel" Text="Subject cutout" VerticalAlignment="Center"
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <ComboBox x:Name="OfCutoutModelBox" Width="260" VerticalAlignment="Center"
+                          SelectionChanged="OfCutoutModel_SelectionChanged"
+                          ToolTip="Which model finds the character or monster for Auto-create and Custom OF Auto detect.">
+                  <ComboBoxItem x:Name="OfCutoutIsnetItem" Tag="isnet-anime" Content="isnet-anime (fast)"/>
+                  <ComboBoxItem x:Name="OfCutoutSam3Item" Tag="sam3-vitmatte" Content="SAM 3 + ViTMatte (best, ~1.1 GB download)"/>
+                </ComboBox>
+              </WrapPanel>
+              <Expander x:Name="OfAdvancedExpander" DockPanel.Dock="Bottom"
+                        Header="Advanced (manual apply / gate)"
+                        IsExpanded="False"
+                        ExpandDirection="Down"
+                        Foreground="{StaticResource MutedBrush}"
+                        Margin="0,8,0,0"
+                        ToolTip="Collapse to hide custom overframe art and gate tools.">
+                <StackPanel Margin="0,8,0,0">
+                  <WrapPanel>
+                    <Button x:Name="OfCustomOverframeButton"
+                            Content="Custom overframe art"
+                            Click="OfCustomOverframeArt_Click"/>
+                    <Button x:Name="OfEnableGateButton" Content="Enable gate only" Click="OfEnableGate_Click"/>
+                    <Button x:Name="OfForceDisableGateButton" Content="Force disable gate"
+                            Click="OfForceDisableGate_Click"
+                            ToolTip="Remove this card's art-id from of_card_asset so the game no longer treats it as over-framed. Does not restore the card texture — use Restore backups for that."/>
+                  </WrapPanel>
+                  <TextBlock x:Name="OfCustomOverframeWarningText"
+                             TextWrapping="Wrap"
+                             Foreground="{StaticResource WarningBrush}"
+                             Visibility="Collapsed"
+                             Margin="0,8,0,0"
+                             FontSize="12"/>
+                </StackPanel>
+              </Expander>
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock x:Name="OfFrameLabel" Text="Frame" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <ComboBox x:Name="OfFrameStyleBox" Width="220">
+                  <ComboBoxItem Content="Effect" Tag="Effect"/>
+                  <ComboBoxItem Content="Normal" Tag="Normal"/>
+                  <ComboBoxItem Content="Fusion" Tag="Fusion"/>
+                  <ComboBoxItem Content="Synchro" Tag="Synchro"/>
+                  <ComboBoxItem Content="Xyz" Tag="Xyz"/>
+                  <ComboBoxItem Content="Ritual" Tag="Ritual"/>
+                  <ComboBoxItem Content="Spell" Tag="Spell"/>
+                  <ComboBoxItem Content="Trap" Tag="Trap"/>
+                  <ComboBoxItem Content="Link" Tag="Link"/>
+                  <ComboBoxItem Content="Token" Tag="Token"/>
+                  <ComboBoxItem Content="Pendulum Normal" Tag="PendulumNormal"/>
+                  <ComboBoxItem Content="Pendulum Effect" Tag="PendulumEffect"/>
+                  <ComboBoxItem Content="Pendulum Fusion" Tag="PendulumFusion"/>
+                  <ComboBoxItem Content="Pendulum Synchro" Tag="PendulumSynchro"/>
+                  <ComboBoxItem Content="Pendulum Xyz" Tag="PendulumXyz"/>
+                  <ComboBoxItem Content="Pendulum Ritual" Tag="PendulumRitual"/>
+                  <ComboBoxItem Content="Pendulum Token" Tag="PendulumToken"/>
+                </ComboBox>
+                <TextBlock x:Name="OfActionStatusText"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentBrush}"
+                           TextWrapping="Wrap"
+                           MaxWidth="360"/>
+              </StackPanel>
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock x:Name="OfCardTitleText" Text="(none selected)" FontSize="15" FontWeight="SemiBold"
+                             TextWrapping="Wrap" VerticalAlignment="Top"/>
+                  <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,2,0,0"
+                              MaxWidth="300">
+                    <TextBlock x:Name="OfCardMetaText" Foreground="{StaticResource MutedBrush}"
+                               FontSize="11" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="OfGateEntryText" Foreground="{StaticResource MutedBrush}"
+                               FontSize="11" TextAlignment="Right" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </Grid>
+                <Border Grid.Row="1" Background="#12161A" Margin="0,8,0,0" CornerRadius="4">
+                  <Grid x:Name="OfPreviewGrid">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition x:Name="OfCurrentPreviewCol" Width="*"/>
+                      <ColumnDefinition x:Name="OfReplacementPreviewCol" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Image x:Name="OfCurrentArtImage" Stretch="Uniform" Margin="8"
+                           Cursor="Hand"
+                           ToolTip="Click to enlarge"
+                           MouseLeftButtonUp="CardPreviewImage_MouseLeftButtonUp"/>
+                    <Image x:Name="OfReplacementImage" Grid.Column="1" Stretch="Uniform" Margin="8" Opacity="0.0"
+                           IsHitTestVisible="False"
+                           Cursor="Hand"
+                           ToolTip="Click to enlarge"
+                           MouseLeftButtonUp="CardPreviewImage_MouseLeftButtonUp"/>
+                  </Grid>
+                </Border>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="CutinTab" Header="Cut-ins">
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="1.35*"/>
+          </Grid.ColumnDefinitions>
+
+          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <DockPanel>
+              <TextBlock x:Name="CutinInstalledHeader" DockPanel.Dock="Top" Text="Installed cut-ins" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <TextBlock x:Name="CutinInstalledHelpText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+                         Text="Summon animations added to cards, by this app or by the cut-in scripts. Game updates reset them: Restore all puts them back."/>
+              <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="CutinRefreshButton" Content="Refresh" Click="CutinRefresh_Click" Margin="0,0,6,6"/>
+                <Button x:Name="CutinRestoreAllButton" Content="Restore all" Click="CutinRestoreAll_Click" Background="{StaticResource AccentBrush}" Margin="0,0,6,6"
+                        ToolTip="Re-install every cut-in after a game update. Unchanged ones are kept, so this is quick."/>
+                <Button x:Name="CutinRemoveButton" Content="Remove selected" Click="CutinRemove_Click" Margin="0,0,6,6"
+                        ToolTip="Uninstall the selected cut-ins and put back the game's original files."/>
+                <Button x:Name="CutinExportButton" Content="Export pack…" Click="CutinExport_Click" Margin="0,0,6,6"
+                        ToolTip="Save the selected cut-ins (or all) as a .cutins file to share."/>
+                <Button x:Name="CutinImportButton" Content="Import pack…" Click="CutinImport_Click" Margin="0,0,6,6"
+                        ToolTip="Open a .cutins file and install its cut-ins on this PC."/>
+              </WrapPanel>
+              <TextBlock x:Name="CutinListStatusText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
+              <ListView x:Name="CutinList" SelectionMode="Extended" Background="#12161A" Foreground="{StaticResource TextBrush}" BorderBrush="#3A4652">
+                <ListView.Resources>
+                  <Style TargetType="GridViewColumnHeader">
+                    <Setter Property="Background" Value="#1E252C"/>
+                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                    <Setter Property="BorderBrush" Value="#3A4652"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                    <Setter Property="Padding" Value="6,3"/>
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="GridViewColumnHeader">
+                          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,1,1">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                          </Border>
+                        </ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </ListView.Resources>
+                <ListView.View>
+                  <GridView>
+                    <GridViewColumn x:Name="CutinColCard" Header="Card" Width="210" DisplayMemberBinding="{Binding Name}"/>
+                    <GridViewColumn x:Name="CutinColKind" Header="Kind" Width="110" DisplayMemberBinding="{Binding Kind}"/>
+                    <GridViewColumn x:Name="CutinColStatus" Header="Status" Width="140" DisplayMemberBinding="{Binding StatusText}"/>
+                  </GridView>
+                </ListView.View>
+              </ListView>
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <TextBlock x:Name="CutinNewHeader" Text="New cut-in from a video" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBlock x:Name="CutinNewHelpText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+                           Text="Pick a card and a video. The video fills the screen and always plays for 2.0 s: a longer clip is sped up, a shorter one slowed down. Check the preview before installing."/>
+                <DockPanel Margin="0,0,0,6">
+                  <TextBlock x:Name="CutinCardLabel" Text="Card" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <Button x:Name="CutinSearchButton" DockPanel.Dock="Right" Content="Search" Click="CutinSearch_Click"/>
+                  <TextBox x:Name="CutinSearchBox" KeyDown="CutinSearchBox_KeyDown"/>
+                </DockPanel>
+                <ListBox x:Name="CutinCardList" Height="120" DisplayMemberPath="DisplayName" Margin="70,0,0,4"
+                         SelectionChanged="CutinCardList_SelectionChanged"/>
+                <TextBlock x:Name="CutinCardInfoText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="70,0,0,8"/>
+                <DockPanel Margin="0,0,0,6">
+                  <TextBlock x:Name="CutinVideoLabel" Text="Video" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <Button x:Name="CutinBrowseVideoButton" DockPanel.Dock="Right" Content="Browse…" Click="CutinBrowseVideo_Click"/>
+                  <TextBox x:Name="CutinVideoPathBox" TextChanged="CutinVideoPath_Changed"/>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="70,0,0,6">
+                  <TextBlock x:Name="CutinTrimLabel" Text="Use from" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+                  <TextBox x:Name="CutinStartBox" Width="60" Text="0"/>
+                  <TextBlock x:Name="CutinTrimToLabel" Text="s to" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,6,0"/>
+                  <TextBox x:Name="CutinEndBox" Width="60" ToolTip="Leave empty for the end of the video."/>
+                  <TextBlock x:Name="CutinTrimEndLabel" Text="s (empty = to the end)" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0"/>
+                </StackPanel>
+                <CheckBox x:Name="CutinReplaceOfficialBox" Content="Replace the card's official cut-in" IsEnabled="False" Margin="70,0,0,8" Foreground="{StaticResource TextBrush}"/>
+                <StackPanel Orientation="Horizontal" Margin="70,0,0,8">
+                  <Button x:Name="CutinBuildPreviewButton" Content="Build preview" Click="CutinBuildPreview_Click" Background="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
+                  <Button x:Name="CutinInstallButton" Content="Install" Click="CutinInstall_Click" IsEnabled="False"
+                          ToolTip="Install this preview in the game (close the game first). The original files stay backed up."/>
+                </StackPanel>
+                <Border Background="#12161A" CornerRadius="4" Padding="6">
+                  <Viewbox Stretch="Uniform" MaxHeight="420">
+                    <Grid Width="960" Height="540">
+                      <Rectangle Fill="#282C34"/>
+                      <Image x:Name="CutinPreviewImage" Width="960" Height="540"/>
+                      <Border x:Name="CutinNameBarOverlay" VerticalAlignment="Bottom" Height="124" Background="#66000000"
+                              BorderBrush="#AAFFD54F" BorderThickness="0,2,0,0">
+                        <TextBlock x:Name="CutinNameBarText" Text="Card name and ATK/DEF bar" Foreground="#FFD54F" FontSize="22" Margin="12,8,0,0"/>
+                      </Border>
+                      <TextBlock x:Name="CutinPreviewEmptyText" Text="The preview appears here." Foreground="#8A96A3" FontSize="28"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Viewbox>
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                  <Button x:Name="CutinPlayButton" Content="Pause" Click="CutinPlay_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                  <CheckBox x:Name="CutinShowNameBarBox" Content="Show the name/ATK bar area" IsChecked="True" VerticalAlignment="Center"
+                            Foreground="{StaticResource TextBrush}" Checked="CutinShowNameBar_Changed" Unchecked="CutinShowNameBar_Changed"/>
+                </StackPanel>
+                <TextBlock x:Name="CutinPreviewInfoText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="DatabaseTab" Header="Database">
+        <Grid Margin="0,8,0,0">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <StackPanel>
+              <TextBlock x:Name="DbFiltersHeader" Text="Filters" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+              <WrapPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterIdLabel" Text="Card ID" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBox x:Name="DbFilterIdBox" Width="100" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterNameLabel" Text="Name" Width="50" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBox x:Name="DbFilterNameBox" Width="180" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterDescLabel" Text="Description" Width="80" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBox x:Name="DbFilterDescBox" Width="180" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterFavoriteLabel" Text="Favorite" Width="60" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <ComboBox x:Name="DbFilterFavoriteBox" Width="110" SelectedIndex="0"
+                            SelectionChanged="DbFilterCombo_Changed">
+                    <ComboBoxItem Content="Any"/>
+                    <ComboBoxItem Content="Yes"/>
+                    <ComboBoxItem Content="No"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterBackupLabel" Text="Backup" Width="55" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <ComboBox x:Name="DbFilterBackupBox" Width="110" SelectedIndex="0"
+                            SelectionChanged="DbFilterCombo_Changed">
+                    <ComboBoxItem Content="Any"/>
+                    <ComboBoxItem Content="Has backup"/>
+                    <ComboBoxItem Content="No backup"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterModdedNameLabel" Text="Modded name" Width="90" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <ComboBox x:Name="DbFilterModdedNameBox" Width="110" SelectedIndex="0"
+                            SelectionChanged="DbFilterCombo_Changed">
+                    <ComboBoxItem Content="Any"/>
+                    <ComboBoxItem Content="Populated"/>
+                    <ComboBoxItem Content="Empty"/>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                  <TextBlock x:Name="DbFilterModdedDescLabel" Text="Modded desc" Width="90" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <ComboBox x:Name="DbFilterModdedDescBox" Width="110" SelectedIndex="0"
+                            SelectionChanged="DbFilterCombo_Changed">
+                    <ComboBoxItem Content="Any"/>
+                    <ComboBoxItem Content="Populated"/>
+                    <ComboBoxItem Content="Empty"/>
+                  </ComboBox>
+                </StackPanel>
+              </WrapPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button x:Name="DbApplyFiltersButton" Content="Apply filters" Click="DbApplyFilters_Click" Background="{StaticResource AccentBrush}"/>
+                <Button x:Name="DbClearFiltersButton" Content="Clear filters" Click="DbClearFilters_Click"/>
+                <Button x:Name="DbPrevPageButton" Content="Previous page" Click="DbPrevPage_Click" IsEnabled="False"/>
+                <Button x:Name="DbNextPageButton" Content="Next page" Click="DbNextPage_Click" IsEnabled="False"/>
+                <TextBlock x:Name="DbPageInfoText" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.4*"/>
+              <ColumnDefinition Width="12"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="12"/>
+              <ColumnDefinition Width="0.95*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+              <DockPanel>
+                <TextBlock x:Name="DbCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <DataGrid x:Name="DbCardGrid"
+                          SelectionChanged="DbCardGrid_SelectionChanged"
+                          Sorting="DbCardGrid_Sorting"
+                          CanUserSortColumns="True"
+                          HeadersVisibility="Column"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="id" Binding="{Binding Id}" SortMemberPath="Id" Width="70"/>
+                    <DataGridTextColumn Header="name" Binding="{Binding Name}" SortMemberPath="Name" Width="140"/>
+                    <DataGridTextColumn x:Name="DbColCardType" Header="card_type" Binding="{Binding CardType}" SortMemberPath="CardType" Width="90"/>
+                    <DataGridTextColumn x:Name="DbColCreatedAt" Header="created_at" Binding="{Binding CreatedAtDisplay}" SortMemberPath="CreatedAt" Width="140"/>
+                    <DataGridTextColumn Header="description" Binding="{Binding Description}" SortMemberPath="Description" Width="180"/>
+                    <DataGridTextColumn Header="modded_name" Binding="{Binding ModdedName}" SortMemberPath="ModdedName" Width="120"/>
+                    <DataGridTextColumn Header="modded_description" Binding="{Binding ModdedDescription}" SortMemberPath="ModdedDescription" Width="140"/>
+                    <DataGridTextColumn Header="bundle" Binding="{Binding Bundle}" SortMemberPath="Bundle" Width="80"/>
+                    <DataGridTextColumn Header="data_index" Binding="{Binding DataIndex}" SortMemberPath="DataIndex" Width="80"/>
+                    <DataGridCheckBoxColumn Header="favorite" Binding="{Binding Favorite}" SortMemberPath="Favorite" Width="70" IsReadOnly="True"/>
+                    <DataGridCheckBoxColumn Header="has_backup" Binding="{Binding HasBackup}" SortMemberPath="HasBackup" Width="80" IsReadOnly="True"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+              <DockPanel>
+                <TextBlock x:Name="DbRecordHeader" DockPanel.Dock="Top" Text="Record details" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                  <Button x:Name="DbOpenCardArtButton" Content="Open in Card Art" Click="DbOpenInCardArt_Click"/>
+                  <Button x:Name="DbOpenOfButton" Content="Open in Over-frame" Click="DbOpenInOverFrame_Click"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="120"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="id" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditIdBox" Grid.Row="0" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="1" Text="name" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditNameBox" Grid.Row="1" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="2" Text="description" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
+                    <TextBox x:Name="DbEditDescBox" Grid.Row="2" Grid.Column="1" Height="90" TextWrapping="Wrap"
+                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="3" Text="modded_name" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditModdedNameBox" Grid.Row="3" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="4" Text="modded_description" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
+                    <TextBox x:Name="DbEditModdedDescBox" Grid.Row="4" Grid.Column="1" Height="90" TextWrapping="Wrap"
+                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock x:Name="DbEditCardTypeLabel" Grid.Row="5" Text="card_type" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditCardTypeBox" Grid.Row="5" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock x:Name="DbEditCreatedAtLabel" Grid.Row="6" Text="created_at" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditCreatedAtBox" Grid.Row="6" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="7" Text="bundle" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditBundleBox" Grid.Row="7" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="8" Text="data_index" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="DbEditDataIndexBox" Grid.Row="8" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="9" Text="favorite" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="DbEditFavoriteBox" Grid.Row="9" Grid.Column="1" Content="Favorite" IsEnabled="False" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="10" Text="has_backup" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="DbEditHasBackupBox" Grid.Row="10" Grid.Column="1" IsReadOnly="True"/>
+                  </Grid>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+
+            <Border Grid.Column="4" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+              <DockPanel>
+                <TextBlock x:Name="DbArtHeader" DockPanel.Dock="Top" Text="Card art" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="DbArtMetaText" DockPanel.Dock="Top"
+                           Text="Select a card to preview live art."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                <Border Background="#12161A" CornerRadius="4">
+                  <Image x:Name="DbArtPreviewImage" Stretch="Uniform" Margin="8"/>
+                </Border>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="ToolsTab" Header="Tools">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Margin="0,8,0,0">
+          <StackPanel>
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+              <DockPanel>
+                <TextBlock x:Name="ToolsDbHeader" DockPanel.Dock="Top" Text="Card database" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ToolsDbHelpText" DockPanel.Dock="Top"
+                           Text="Rebuild the master card catalog (database.db) from the Home LocalData path plus install StreamingAssets/AssetBundle (names, descriptions, bundles, card types). LocalData downloads win when both exist. A full scan takes a few seconds. After a Master Duel update, use After game patch: it updates the DB, then restores your modded over-frames."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ToolsAfterPatchButton" Content="After game patch"
+                          Click="ToolsAfterGamePatch_Click" Background="{StaticResource AccentBrush}"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Update the card DB from the game, then restore modded over-frames (the same as Update DB followed by Restore overframes after patch)."/>
+                  <Button x:Name="ToolsUpdateDbButton" Content="Update DB"
+                          Click="ToolsUpdateDatabase_Click"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Rescan the game and replace the master card catalog. User favorites and mods in user.db are kept."/>
+                </StackPanel>
+                <TextBlock x:Name="ToolsUpdateDbStatusText"
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+              <DockPanel>
+                <TextBlock x:Name="ToolsOfGateHeader" DockPanel.Dock="Top" Text="of_card_asset gate" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ToolsOfGateHelpText" DockPanel.Dock="Top"
+                           Text="Resolve of_card_asset from the cached bundle id or the known live default, then optionally sync is_overframe flags. A full LocalData/StreamingAssets search only runs after you confirm — it is never started automatically on tab open."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ToolsScanOfCardAssetButton" Content="Scan / locate of_card_asset…"
+                          Click="ToolsScanOfCardAsset_Click" Background="{StaticResource AccentBrush}"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Try the cached/default gate id first; if missing, ask before scanning LocalData for of_card_asset, then sync Over-frame flags."/>
+                </StackPanel>
+                <TextBlock x:Name="ToolsScanOfCardAssetStatusText"
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+              <DockPanel>
+                <TextBlock x:Name="ToolsOfAfterPatchHeader" DockPanel.Dock="Top" Text="Over-frames after patch" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ToolsOfAfterPatchHelpText" DockPanel.Dock="Top"
+                           Text="After a Master Duel update replaces of_card_asset, modded over-frames can drop out of the gate even when art backups remain. Restore uses user.db VCVH OF history (faster). The slower full fix scans live art AssetBundles for 704x1024 textures the app already renders as over-frame, writes missing user.db OF records, and adds missing of_card_asset entries without wiping official Konami over-frames."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ToolsRestoreOverframesButton" Content="Restore overframes after patch"
+                          Click="ToolsRestoreOverframesAfterPatch_Click" Background="{StaticResource AccentBrush}"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Scan user.db for previously applied over-frames, merge each art id into the current of_card_asset gate (additive — official OF entries are kept), and re-apply 704x1024 art from backups/cards/*-applied-overframe.png when live texture was reset. Skips cards that are already gated with OF-sized art. Does not restore the whole gate backup file."/>
+                  <Button x:Name="ToolsOrphanOverframesButton" Content="Slower full fix with asset scans"
+                          Click="ToolsOrphanOverframes_Click"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Slower full repair: open live card AssetBundles, find 704x1024 textures rendered as over-frame but missing/incomplete in user.db, save OF records the same way Apply does, and add missing of_card_asset gate entries (additive). Does not rewrite card art. Official Konami OF rows already in the gate are left alone unless VCVH evidence exists."/>
+                </StackPanel>
+                <TextBlock x:Name="ToolsRestoreOverframesStatusText"
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+              <DockPanel>
+                <TextBlock x:Name="ToolsOnnxHeader" DockPanel.Dock="Top" Text="ONNX models" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ToolsOnnxHelpText" DockPanel.Dock="Top"
+                           Text="First-use downloads for rembg (isnet-anime), Real-ESRGAN upscale, and SAM 2 live under %LOCALAPPDATA%\VCVH\models\. Open the folder to inspect or free disk space."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ToolsOpenModelsDirButton" Content="Open models directory"
+                          Click="ToolsOpenModelsDirectory_Click" Background="{StaticResource AccentBrush}"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Opens %LOCALAPPDATA%\VCVH\models\ in Explorer (creates it if missing)."/>
+                </StackPanel>
+                <TextBlock x:Name="ToolsModelsStatusText"
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+              </DockPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+              <DockPanel>
+                <TextBlock x:Name="ToolsBackupsHeader" DockPanel.Dock="Top" Text="Backups" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ToolsBackupsHelpText" DockPanel.Dock="Top"
+                           Text="Browse original files saved before card art and over-frame changes."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <TextBlock x:Name="ToolsBackupFolderLabel" Text="Backup folder" Width="100" VerticalAlignment="Center"
+                             Foreground="{StaticResource MutedBrush}"/>
+                  <Button x:Name="ToolsOpenBackupRootButton" DockPanel.Dock="Right" Content="Open in Explorer" Click="ToolsOpenBackupRoot_Click"
+                          Margin="8,0,0,0"/>
+                  <TextBox x:Name="ToolsBackupPathBox" IsReadOnly="True"/>
+                </DockPanel>
+
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ToolsRefreshBackupsButton" Content="Refresh" Click="ToolsRefreshBackups_Click" Background="{StaticResource AccentBrush}"/>
+                  <Button x:Name="ToolsOpenSelectedButton" Content="Open selected" Click="ToolsOpenSelected_Click"/>
+                </StackPanel>
+
+                <TextBlock x:Name="ToolsBackupStatusText" DockPanel.Dock="Bottom"
+                           Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+
+                <TreeView x:Name="ToolsBackupTree"
+                          MinHeight="220"
+                          MaxHeight="360"
+                          MouseDoubleClick="ToolsBackupTree_MouseDoubleClick"/>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem x:Name="ImportExportTab" Header="Mod pack/unpack">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+          <StackPanel>
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+              <DockPanel>
+                <TextBlock x:Name="ImportExportHeader" DockPanel.Dock="Top" Text="Mod pack/unpack"
+                           FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ImportExportHelpText" DockPanel.Dock="Top"
+                           Text="Share over-frame mods between PCs as a single .overframes file. Export scans the live of_card_asset gate (any mod), packs applied OF art when available, and includes Custom/Auto edit layers from user.db when present. Import applies selected cards to this LocalData and restores layers."
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="ImportExportExportButton" Content="Export over-frames…"
+                          Click="ImportExportExport_Click" Background="{StaticResource AccentBrush}"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Pick cards from the live of_card_asset gate, then save a .overframes bundle."/>
+                  <Button x:Name="ImportExportImportButton" Content="Import over-frames…"
+                          Click="ImportExportImport_Click"
+                          Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="Open a .overframes bundle and choose which cards to apply on this PC."/>
+                </StackPanel>
+                <TextBlock x:Name="ImportExportStatusText"
+                           DockPanel.Dock="Top"
+                           Foreground="{StaticResource MutedBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0"/>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem x:Name="OptionsTab" Header="Options">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+          <StackPanel>
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4">
+              <StackPanel>
+                <TextBlock x:Name="OptionsHeader" Text="Options" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="OptionsIntroText"
+                           Text="Application preferences. More settings may appear here in future releases."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <TextBlock x:Name="OptionsLanguageLabel" Text="Language" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="OptionsLanguageHelpText"
+                           Text="Choose the UI language. Missing translations fall back to English (en-US). Drop a new xx-XX.yaml file into the locales folder next to the app to add a language."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <ComboBox x:Name="OptionsLanguageCombo" Width="280" HorizontalAlignment="Left"
+                          SelectionChanged="OptionsLanguageCombo_SelectionChanged" Margin="0,0,0,8"/>
+                <TextBlock x:Name="OptionsLanguageAutoNoteText"
+                           Text="On first launch (no saved preference), the app picks a matching locale from your OS language when available."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16" FontSize="12"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                  <Button x:Name="OptionsReloadLocalesButton" Content="Reload locale files"
+                          Click="OptionsReloadLocales_Click" Margin="0,0,8,0"
+                          ToolTip="Re-scan the locales folder for newly added YAML files."/>
+                  <Button x:Name="OptionsOpenLocalesButton" Content="Open locales folder"
+                          Click="OptionsOpenLocales_Click"/>
+                </StackPanel>
+                <DockPanel Margin="0,8,0,0">
+                  <TextBlock x:Name="OptionsLocalesPathLabel" Text="Locales folder" Width="110"
+                             VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBox x:Name="OptionsLocalesPathBox" IsReadOnly="True"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem x:Name="AboutTab" Header="About">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+          <StackPanel>
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
+                           FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.6"
+                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="AboutOpenGitHubButton" Content="Open on GitHub" Click="AboutOpenProjectGitHub_Click"
+                          Background="{StaticResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="https://github.com/dragon122177/STDIO-artistiCo"/>
+                  <TextBlock VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                    <Hyperlink NavigateUri="https://github.com/dragon122177/STDIO-artistiCo"
+                               RequestNavigate="AboutHyperlink_RequestNavigate">
+                      github.com/dragon122177/STDIO-artistiCo
+                    </Hyperlink>
+                  </TextBlock>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12"
+                    BorderBrush="#5B8DEF" BorderThickness="1">
+              <StackPanel>
+                <TextBlock x:Name="AboutCreditsTitleText" Text="Credits — Floowandereeze and Modding"
+                           FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" LineHeight="22">
+                  <Run x:Name="AboutCreditsBeforeRun" Text="This tool is heavily inspired by and based on the"/>
+                  <Run x:Name="AboutCreditsNameRun" FontWeight="SemiBold" Text=" Floowandereeze and Modding "/>
+                  <Run x:Name="AboutCreditsAfterRun" Text="project by Nauder. The original Qt modding app pioneered practical Master Duel card-art replacement (path layout, Texture2D workflow, backups). AmidoriA’s C# tool reimplements related behaviors independently — please give Floowandereeze the credit it deserves."/>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="AboutOpenVCVHButton" Content="Open Floowandereeze on GitHub" Click="AboutOpenFloowandereezeGitHub_Click"
+                          Background="{StaticResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
+                          ToolTip="https://github.com/Nauder/floowandereeze-and-modding-qt"/>
+                  <TextBlock VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                    <Hyperlink NavigateUri="https://github.com/Nauder/floowandereeze-and-modding-qt"
+                               RequestNavigate="AboutHyperlink_RequestNavigate">
+                      github.com/Nauder/floowandereeze-and-modding-qt
+                    </Hyperlink>
+                  </TextBlock>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4">
+              <StackPanel>
+                <TextBlock x:Name="AboutThirdPartyHeader" Text="Third-party notices" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="AboutThirdPartyHelpText" Text="Licenses and attributions for libraries and inspiration used by this app."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Button x:Name="AboutOpenThirdPartyButton" Content="Open third-party notices"
+                        Click="AboutOpenThirdPartyNotices_Click"
+                        HorizontalAlignment="Left"
+                        Padding="12,4"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+
+  <Border x:Name="BusyOverlay"
+          Background="#66000000"
+          Visibility="Collapsed"
+          Cursor="Wait"
+          Panel.ZIndex="100"
+          IsHitTestVisible="True">
+    <Border Background="{StaticResource PanelBrush}"
+            Padding="24,20"
+            CornerRadius="6"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MinWidth="320"
+            MaxWidth="520"
+            BorderBrush="#5B8DEF"
+            BorderThickness="1">
+      <StackPanel>
+        <TextBlock x:Name="BusyWorkingText" Text="Working…"
+                   HorizontalAlignment="Center"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextBrush}"/>
+        <TextBlock x:Name="BusyStatusText"
+                   Margin="0,12,0,0"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource MutedBrush}"
+                   Text="Please wait…"/>
+        <ProgressBar x:Name="BusyProgressBar"
+                     Height="10"
+                     Margin="0,14,0,0"
+                     Minimum="0"
+                     Maximum="100"
+                     Visibility="Collapsed"/>
+      </StackPanel>
+    </Border>
+  </Border>
+  </Grid>
+</Window>

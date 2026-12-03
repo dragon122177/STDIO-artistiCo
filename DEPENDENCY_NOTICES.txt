@@ -1,0 +1,8 @@
+Supplemental dependency notice — VCVH Studio Art
+
+SixLabors.ImageSharp 3.1.12 is subject to Six Labors Split License 1.0.
+The upstream notice is retained for provenance; the applicable package license governs use.
+See https://github.com/SixLabors/ImageSharp/blob/v3.1.12/LICENSE and https://sixlabors.com/pricing/.
+The pinned original version has known security vulnerabilities; use this compatibility build only for trusted local images. SafeImage restricts decoders and strips metadata, but these mitigations do not guarantee safety.
+See https://github.com/SixLabors/ImageSharp/security/advisories.
+All other original notices remain in LICENSE and THIRD_PARTY_NOTICES.txt.
