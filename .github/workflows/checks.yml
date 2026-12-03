@@ -22,6 +22,8 @@ jobs:
         run: call Start-VH-Studio-Art.bat --check
       - name: Base installation preflight
         run: python preflight.py --json
+      - name: Real synthetic UnityFS texture decode
+        run: python -m core.resources.reader_selftest
       - name: Base unit tests (AI optional)
         run: python -m unittest -v
       - name: Install AI validation dependencies
@@ -54,7 +56,7 @@ jobs:
       - name: Build single executable
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name VH-Studio-Art --add-data "frames;frames" --add-data "locales;locales" --collect-all UnityPy --collect-all tpk_ar --collect-all onnxruntime --copy-metadata UnityPy --copy-metadata Pillow --copy-metadata tpk-ar studio.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name VH-Studio-Art --add-data "frames;frames" --add-data "locales;locales" --collect-all UnityPy --collect-all tpk_ar --collect-all texture2ddecoder --collect-all astc_encoder --collect-all onnxruntime --copy-metadata UnityPy --copy-metadata Pillow --copy-metadata tpk-ar studio.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process -FilePath (Resolve-Path dist/VH-Studio-Art.exe) -ArgumentList '--package-check' -Wait -PassThru
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }

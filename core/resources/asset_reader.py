@@ -36,7 +36,7 @@ def locate(identifier,locations):
     raise FileNotFoundError("Bundle not found: "+identifier)
 def reader(path):
     try:import UnityPy
-    except ImportError as exc:raise RuntimeError("Install texture reader with Start-VH-Studio-Art.bat.") from exc
+    except ImportError as exc:raise RuntimeError("Unity texture reader unavailable; repair or update VH Studio Art.") from exc
     # Load bytes rather than asking the reader to discover neighboring files.
     return UnityPy.load(Path(path).read_bytes())
 def inspect(path,loader=reader):
@@ -59,7 +59,8 @@ def decode(path,selection,loader=reader):
         data=obj.read()
         if (str(data.m_Name)[:200],int(data.m_Width),int(data.m_Height))!=(selection["name"],selection["width"],selection["height"]):raise ValueError("Texture metadata changed.")
         if not 0<data.m_Width<=8192 or not 0<data.m_Height<=8192 or data.m_Width*data.m_Height>32_000_000:raise ValueError("Texture too large.")
-        im=data.image.convert("RGBA")
+        from core.resources.texture_pixels import decode_pixels
+        im=decode_pixels(data)
         if im.size!=(selection["width"],selection["height"]):raise ValueError("Decoded dimensions differ.")
         return im
     raise ValueError("Texture no longer exists.")

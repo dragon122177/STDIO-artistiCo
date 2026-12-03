@@ -133,6 +133,8 @@ def package_check(root):
     try:
         if len(sys.argv)>2 and sys.argv[2]!=VERSION:return 1
         import UnityPy,onnxruntime,numpy
+        from core.resources.reader_selftest import check_reader
+        check_reader()
         from PIL import Image
         from core.imaging.frames_library import NAMES,discover
         from i18n import messages
