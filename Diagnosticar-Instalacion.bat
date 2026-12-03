@@ -1,0 +1,12 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  echo Ejecuta Instalar-Editor.bat primero.
+  pause
+  exit /b 1
+)
+".venv\Scripts\python.exe" preflight.py --json
+set "RESULT=%ERRORLEVEL%"
+pause
+exit /b %RESULT%

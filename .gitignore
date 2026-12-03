@@ -1,0 +1,11 @@
+__pycache__/
+*.db
+*.sqlite*
+*.exe
+*.dll
+*.pdb
+*.ico
+private/
+artifacts/
+
+.venv/

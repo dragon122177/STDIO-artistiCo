@@ -1,3 +1,48 @@
 # VH Studio Art
 
-VCVH artwork and Master Duel resource workspace.
+Development preview **0.1.54** — VCVH artwork and Master Duel resource workflow.
+
+## Start
+- Windows: run `Instalar-Editor.bat`, then `Start-VH-Studio-Art.bat`.
+- Python 3.12 with Tk, pinned dependencies in `requirements.txt`.
+- Git clone required for the built-in updater; local data stays outside Git. See [repository migration](docs/REPOSITORY_MIGRATION.md) before changing the update origin.
+
+## Workspace
+Use Cards / Overframes / Sleeves / Accessories / Animations / Standard in the library. The main actions are organized into Game, Catalog, Registration and Maintenance menus, with contextual Import, Export and Advanced menus. Custom Overframe keeps Affinity-prepared background and subject layers, 34 frames, Link arrows and editable .vhproject files. Export .overframes or ordinary ZIPs; live application and restoration use explicit previews and private verified backups.
+
+## Validation
+`python -m unittest discover -v` runs the automated suite. `python -m tests.smoke_gui` runs the graphical smoke checks with a display (Linux: xvfb-run -a). Use Validate game for read-only in-memory checks before a controlled real-card test. Actual Master Duel compatibility remains unverified.
+
+## Documentation
+- [Architecture and action-group organization](docs/ARCHITECTURE.md)
+- [Feature status](FEATURE_COMPARISON.md)
+- [Real-install validation](GAME_VALIDATION.md)
+- [Historical development notes through v0.1.35](docs/DEVELOPMENT_HISTORY.md) (historical descriptions may be outdated).
+
+Animation creation remains in VH Animation Studio; distribution remains in Installer VHVC. No inherited executables or private databases are published.
+
+The Custom Overframe editor prioritizes prepared background and Pick Up PNGs, frame selection and Apply. Project/export, defaults, masks and materials are grouped into compact menus; composition behavior is unchanged.
+
+Link markers now fit the inactive silhouettes in the shipped Link.png, with antialiased signed-distance rims, dark inset, shadow and graduated orange fill. Both Link styles use the canonical Link template. The marker layer is cached independently of frame materials and subject placement. Existing projects keep the same mask bits. Real-game rendering has not been certified.
+
+Library ordering applies to the entire filtered collection before pagination, in both gallery and list views. Reset filters clears search, favorites, type, availability, modification and registration filters and restores name order.
+
+Update settings: use Configure update source to choose a trusted GitHub repository. Changing the source disables automatic updates; incompatible history requires a fresh clone. Add locale JSON files named xx-XX.json in locales/; missing keys fall back to English. Restart to select a new language.
+
+Registry menu: enable or disable up to 100 selected, verified card registrations in one backed-up transaction; ambiguous or unknown base IDs block batch enabling. Catalog coverage exports local candidate bundle IDs, including missing and ambiguous records, without altering the catalog.
+
+Optional local AI: point-guided SAM 2.1 and Real-ESRGAN-compatible tiled ONNX subject upscale. See [model setup](docs/LOCAL_AI.md); weights are not bundled.
+
+Model validation: use the before/after upscale review and the local model validation CLI described in docs/LOCAL_AI.md. CI includes a real synthetic ONNX Runtime graph, not pretrained model validation.
+
+Catalog > Review alternative art candidates compares decoded RGBA pixel hashes and local thumbnails for one selected card. It never assigns alternate identities or changes game files.
+
+Optional SAM 3 text segmentation and ViTMatte boundary refinement use trusted local Transformers model folders; see docs/LOCAL_AI.md. No weights bundled.
+
+CARD data: known bundle IDs first, then read-only discovery of a complete consistent set when no explicit override is entered. Pendulum texture tools support explicit 512 × 683 PNG export and verified 512 × 1024 replacement ZIP conversion for catalog-confirmed Pendulum cards. Native export remains unchanged.
+
+Fresh installation: Python 3.12 + Git, then Instalar-Editor.bat, Diagnosticar-Instalacion.bat, Start-VH-Studio-Art.bat. Optional AI dependencies install separately. The preflight report does not include local paths or access game assets.
+
+## Repository
+
+The official update source is `dragon122177/STDIO-artistiCo`. Clone this repository into a new folder, run the installer, then the diagnostic and launcher. If you previously saved a different update source, select this repository explicitly in Configure update source. Keep local projects, library and backups outside Git. Do not force-reset an unrelated checkout.
