@@ -46,7 +46,7 @@ public partial class MainWindow
         try
         {
             string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
-            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v2-"+key+".json");
+            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v3-"+key+".json");
             var result=await Task.Run(()=>CardCatalogExtractor.DiscoverAccessories(path,cache,progress,cts.Token,fullScan),cts.Token);
             if(cts.IsCancellationRequested || !string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _accessories=result.Groups;_discoveredAccessoryPath=path;
@@ -57,7 +57,7 @@ public partial class MainWindow
             AccessoryLanguageBox.SelectedItem=previous is not null&&languages.Contains(previous)?previous:"en-us";
             FilterAccessories();
             string delta=result.HadBaseline
-                ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • {result.Removed:N0} removed"
+                ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • +{result.NewCardCases:N0} card cases • {result.Removed:N0} removed"
                 : "Initial catalog";
             AccessoryStatusText.Text=$"{delta} | {result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Checked {DateTime.Now:g}.";
             if(result.Skipped>0)AccessoryStatusText.Text+=" Unreadable files may require another scan.";
@@ -78,7 +78,7 @@ public partial class MainWindow
         int type=AccessoryTypeBox.SelectedIndex;
         string language=AccessoryLanguageBox?.SelectedItem as string ?? "en-us";
         AccessoryList.ItemsSource=_accessories.Where(x=>
-            (type==0 || (type==1 && x.Category.StartsWith("Sleeve")) || (type==2 && x.Category=="Profile icon"))
+            (type==0 || (type==1 && x.Category.StartsWith("Sleeve")) || (type==2 && x.Category=="Profile icon") || (type==3 && CardCaseVariants.IsCardCase(x.Category)))
             && x.Matches(query)).Select(x=>x.InLanguage(language))
             .OrderBy(x=>x.Label,StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
@@ -116,7 +116,7 @@ public partial class MainWindow
             using var stream=new MemoryStream(displayBytes); image.StreamSource=stream;image.EndInit();image.Freeze();
             _accessoryPreviewBytes=bytes;AccessoryPreviewImage.Source=image;
             AccessoryAddFrameButton.IsEnabled=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
-            AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\nNative: {group.Sizes}\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\nCard ratio preview (raw PNG export unchanged)":"");
+            AccessoryDetailText.Text=$"{group.Label}\n{group.Category}\nID: {group.Id}\nNative: {group.Sizes}\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\nCard ratio preview (raw PNG export unchanged)":"");
         }
         catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
         finally{try{File.Delete(temp);}catch{}}
@@ -134,9 +134,11 @@ public partial class MainWindow
             var info=SafeImage.Identify(dialog.FileName);
             if((long)info.Width*info.Height>100_000_000)throw new InvalidDataException("Image exceeds the 100 megapixel editing limit.");
             using var source=SafeImage.Load<Rgba32>(dialog.FileName);
-            var crop=new AccessoryCropWindow(this,source,group.Category.StartsWith("Sleeve "),temp);
+            var crop=new AccessoryCropWindow(this,source,group.Category.StartsWith("Sleeve "),temp,cardCase:CardCaseVariants.IsCardCase(group.Category));
             if(crop.ShowDialog()!=true)return;
-            if(MessageBox.Show(this,$"Replace {group.Label} in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            string warning=CardCaseVariants.IsCardCase(group.Category)
+                ? "\nOnly this orientation is replaced. Original sprite geometry is retained; artwork beyond the original silhouette can be clipped in the game." : "";
+            if(MessageBox.Show(this,$"Replace {group.Label} ({group.Category}) in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up."+warning,"Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
             await EditAccessoryAsync(group,temp);
         }
         catch(Exception ex){AccessoryStatusText.Text="Image preparation failed: "+ex.Message;}

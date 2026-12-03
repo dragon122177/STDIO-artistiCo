@@ -82,7 +82,10 @@ public static class StandardModZip
                 item.Files.Any(f=>f.Width!=f.Height)))throw new InvalidDataException("All three profile icon sizes are required.");
             if(item.Category.StartsWith("Sleeve ",StringComparison.Ordinal)&&item.Files.Count!=1)
                 throw new InvalidDataException("Invalid sleeve bundle count.");
-            if(item.Category!="Card"&&item.Category!="Profile icon"&&!item.Category.StartsWith("Sleeve ",StringComparison.Ordinal))
+            if(CardCaseVariants.IsCardCase(item.Category)&&!CardCaseVariants.Complete(item.Category,item.Id,
+                item.Files.Select(f=>(f.TextureName??"",f.Width,f.Height))))
+                throw new InvalidDataException("Incomplete card case orientation.");
+            if(item.Category!="Card"&&item.Category!="Profile icon"&&!item.Category.StartsWith("Sleeve ",StringComparison.Ordinal)&&!CardCaseVariants.IsCardCase(item.Category))
                 throw new InvalidDataException("Unsupported resource category.");
             foreach(var f in item.Files)
                 if(!Regex.IsMatch(f.Bundle,@"^[0-9a-fA-F]{8}$")||!bundles.Add(f.Bundle))

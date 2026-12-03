@@ -39,9 +39,9 @@ internal sealed class AccessoryCropWindow : Window
     private readonly string _output;
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false)
     {
-        Owner=owner;Title=frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":"Adjust profile icon";
+        Owner=owner;Title=frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
         Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
@@ -64,11 +64,11 @@ internal sealed class AccessoryCropWindow : Window
         DockPanel.SetDock(scroll,Dock.Right);root.Children.Add(scroll);
         if(!frameOnly)
         {
-        panel.Children.Add(new TextBlock{Text=sleeve?"Sleeve display ratio":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        panel.Children.Add(new TextBlock{Text=sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
         _mode.Items.Add("Stretch (no crop)");
-        _mode.SelectedIndex=0;
+        _mode.SelectedIndex=cardCase?2:0;
         panel.Children.Add(_mode);
         panel.Children.Add(new TextBlock{Text="Zoom",Margin=new Thickness(0,12,0,0)});panel.Children.Add(_zoom);
         panel.Children.Add(new TextBlock{Text="Horizontal position"});panel.Children.Add(_x);
@@ -77,7 +77,7 @@ internal sealed class AccessoryCropWindow : Window
         reset.Click+=(_,_)=>{_zoom.Value=1;_x.Value=0;_y.Value=0;};
         panel.Children.Add(reset);
         panel.Children.Add(_info);
-        panel.Children.Add(new TextBlock{Text=sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
+        panel.Children.Add(new TextBlock{Text=sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
         if(sleeve) BuildFrameControls(panel);

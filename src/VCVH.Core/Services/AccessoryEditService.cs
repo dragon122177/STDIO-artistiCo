@@ -26,6 +26,11 @@ public sealed class AccessoryEditService
                 targets.Any(t=>t.Width!=t.Height))
                 throw new InvalidDataException("All three unique icon resolutions are required.");
         }
+        else if(CardCaseVariants.IsCardCase(group.Category))
+        {
+            if(!CardCaseVariants.Complete(group.Category,group.Id,targets.Select(t=>(t.Name,t.Width,t.Height))))
+                throw new InvalidDataException("All sizes of the selected card case orientation are required.");
+        }
         else if(!group.Category.StartsWith("Sleeve ",StringComparison.Ordinal)||targets.Length!=1)
             throw new InvalidDataException("Select one uniquely identified sleeve.");
         return targets;
