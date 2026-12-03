@@ -133,8 +133,8 @@ def package_check(root):
     try:
         if len(sys.argv)>2 and sys.argv[2]!=VERSION:return 1
         import UnityPy,onnxruntime,numpy
-        from core.resources.reader_selftest import check_reader
-        check_reader()
+        from core.resources.native_reader import check_native
+        check_native(Path(root)/"native"/"fixtures")
         from PIL import Image
         from core.imaging.frames_library import NAMES,discover
         from i18n import messages
@@ -154,4 +154,10 @@ def package_check(root):
                 if not app.check_button.winfo_exists():return 1
             finally:app.destroy()
         return 0
-    except Exception:return 1
+    except Exception:
+        import traceback
+        try:
+            log=os.environ.get("VH_PACKAGE_CHECK_LOG")
+            if log:Path(log).write_text(traceback.format_exc(),encoding="utf-8")
+        except OSError:pass
+        return 1

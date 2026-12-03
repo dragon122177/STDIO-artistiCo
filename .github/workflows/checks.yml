@@ -53,13 +53,30 @@ jobs:
         with:
           python-version: '3.12'
       - run: 'python -m pip install --only-binary=:all: --no-binary=tpk-ar -r requirements.txt -r requirements-ai.txt pyinstaller'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native resource reader and verify class data
+        shell: pwsh
+        run: |
+          dotnet publish native/VH.ResourceReader/VH.ResourceReader.csproj -c Release -r win-x64 --self-contained true -o native-dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m core.resources.native_fixture native-dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:VH_NATIVE_READER = (Resolve-Path native-dist/VH.ResourceReader.exe).Path
+          python -c "from core.resources.native_reader import check_native; check_native('native-dist/fixtures')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build single executable
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name VH-Studio-Art --add-data "frames;frames" --add-data "locales;locales" --collect-all UnityPy --collect-all tpk_ar --collect-all texture2ddecoder --collect-all astc_encoder --collect-all onnxruntime --copy-metadata UnityPy --copy-metadata Pillow --copy-metadata tpk-ar studio.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name VH-Studio-Art --add-data "frames;frames" --add-data "locales;locales" --add-data "native-dist;native" --add-data "licenses;licenses" --collect-all UnityPy --collect-all tpk_ar --collect-all texture2ddecoder --collect-all astc_encoder --collect-all onnxruntime --copy-metadata UnityPy --copy-metadata Pillow --copy-metadata tpk-ar studio.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:VH_PACKAGE_CHECK_LOG = Join-Path $env:RUNNER_TEMP 'vh-package-check.log'
           $p = Start-Process -FilePath (Resolve-Path dist/VH-Studio-Art.exe) -ArgumentList '--package-check' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path $env:VH_PACKAGE_CHECK_LOG) { Get-Content $env:VH_PACKAGE_CHECK_LOG }
+            exit $p.ExitCode
+          }
       - name: Real executable update acceptance
         run: python -m tests.release_acceptance dist/VH-Studio-Art.exe
       - uses: actions/upload-artifact@v4

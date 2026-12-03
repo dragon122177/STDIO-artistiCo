@@ -11,6 +11,26 @@ def selected_card_image(lib,row,locations):
         return load_applied(lib.package_path(row["package"]),int(row["id"]))
     source=locate(row["bundle"],locations)
     before=source.stat()
+    from core.resources.native_reader import available as native_available, read_art
+    if native_available():
+        card=row.get("card") or {}
+        if card.get("catalogMethod")=="direct_path":
+            from core.catalog.fast_card_index import illustration_refs
+            if row["bundle"] not in illustration_refs(card["artId"]):
+                raise ValueError("Bundle does not match the expected artwork path.")
+        try:
+            image=read_art(source,card.get("artId"))
+        except Exception as native_error:
+            try:return python_card_image(row,source,before)
+            except Exception as python_error:
+                raise ValueError(f"AssetsTools.NET: {native_error}; UnityPy: {python_error}") from python_error
+        after=source.stat()
+        if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+            raise ValueError("Resource changed during preview.")
+        return image
+    return python_card_image(row,source,before)
+
+def python_card_image(row,source,before):
     loader=reader
     if (row.get("card") or {}).get("catalogMethod")=="direct_path":
         # Read-only previews can use two independent identifiers: the known logical
@@ -50,7 +70,7 @@ def thumbnail(lib,row,locations):
         source=locate(row["bundle"],locations)
         token="live:"+str(source)+":"+str((row.get("card") or {}).get("artId"))+":"+str((row.get("card") or {}).get("catalogMethod",""))
     info=source.stat()
-    key=hashlib.sha256((token+f":{info.st_size}:{info.st_mtime_ns}:v3").encode()).hexdigest()
+    key=hashlib.sha256((token+f":{info.st_size}:{info.st_mtime_ns}:v4").encode()).hexdigest()
     cache=lib.root/"thumbnails";cache.mkdir(parents=True,exist_ok=True)
     dest=cache/(key+".png")
     if dest.exists():
@@ -59,13 +79,7 @@ def thumbnail(lib,row,locations):
                 if im.width<=128 and im.height<=160:return im.convert("RGBA")
         except OSError:pass
     if row.get("package"):image=load_applied(source,int(row["id"]))
-    elif (row.get("card") or {}).get("catalogMethod")=="direct_path":image=selected_card_image(lib,row,locations)
-    else:
-        choices=inspect(source)
-        art=(row.get("card") or {}).get("artId")
-        if art is not None:choices=[s for s in choices if s["name"].strip()==str(art)]
-        if len(choices)!=1:raise ValueError("Select texture manually; no unique thumbnail.")
-        image=decode(source,choices[0])
+    else:image=selected_card_image(lib,row,locations)
     image.thumbnail((128,160),Image.Resampling.LANCZOS)
     after=source.stat()
     if (info.st_size,info.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):raise ValueError("Resource changed during preview.")

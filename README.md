@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.63** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.64** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
@@ -60,3 +60,5 @@ Stability: Load cards is always available for retry when idle; manual full scans
 Preview hotfix: direct path candidates require the matching CRC32 route and exactly one matching Texture2D name, independent of the convenience container index for read-only preview. Registration still validates illustration container metadata, including a fallback to the serialized AssetBundle container. Preview errors can be copied locally; real Master Duel pixel decode has not yet been verified.
 
 Reader acceptance v0.1.63: generated synthetic UnityFS bundles with stripped type trees, inline RGBA and streamed BC7 textures exercise inspect/decode in source and frozen package checks. BC7 can use an independent native decoder if primary conversion fails. No real Master Duel assets are distributed as fixtures. Actual game compatibility remains unverified.
+
+Native reader v0.1.64: Windows releases bundle a self-contained .NET 8 resource reader using AssetsTools.NET 3.0.4 / Texture 3.0.2. Artwork preview and thumbnails prefer this read-only engine, with UnityPy fallback; write/registration operations are not migrated yet. The release gate validates the native decoder against generated RGBA and BC7 fixtures before and after packaging. See licenses for third-party attribution. No original application binary or source is redistributed by this change.

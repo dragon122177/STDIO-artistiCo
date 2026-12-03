@@ -1,0 +1,5 @@
+VH Studio Art native reader
+AssetsTools.NET 3.0.4 and AssetsTools.NET.Texture 3.0.2: https://github.com/nesrak1/AssetsTools.NET (MIT).
+Unity class database: https://github.com/nesrak1/UABEA, pinned blob a68aff1288d95bd6a58ec6ad99813ea9c59e0abc (see UABEA-MIT.txt).
+.NET runtime redistributed as a self-contained application under its applicable license terms.
+This read-only integration is VH Studio Art code. No original app executable or source is included by this integration.
