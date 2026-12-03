@@ -353,7 +353,8 @@ public static class OverFrameAutoArtComposer
         Image<Rgba32>? background = null,
         float backgroundScale = 1f,
         int backgroundOffsetX = 0,
-        int backgroundOffsetY = 0)
+        int backgroundOffsetY = 0,
+        CustomCompositionOptions? custom = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(mask);
@@ -375,7 +376,8 @@ public static class OverFrameAutoArtComposer
             background,
             ClampBackgroundScale(backgroundScale),
             backgroundOffsetX,
-            backgroundOffsetY);
+            backgroundOffsetY,
+            custom);
     }
 
     public static Image<Rgba32> Compose(
@@ -470,7 +472,8 @@ public static class OverFrameAutoArtComposer
         Image<Rgba32>? background = null,
         float backgroundScale = 1f,
         int backgroundOffsetX = 0,
-        int backgroundOffsetY = 0)
+        int backgroundOffsetY = 0,
+        CustomCompositionOptions? custom = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(mask);
@@ -492,7 +495,8 @@ public static class OverFrameAutoArtComposer
             background,
             ClampBackgroundScale(backgroundScale),
             backgroundOffsetX,
-            backgroundOffsetY);
+            backgroundOffsetY,
+            custom);
     }
 
     /// <summary>
@@ -507,7 +511,8 @@ public static class OverFrameAutoArtComposer
         Image<Rgba32>? background = null,
         float backgroundScale = 1f,
         int backgroundOffsetX = 0,
-        int backgroundOffsetY = 0)
+        int backgroundOffsetY = 0,
+        CustomCompositionOptions? custom = null)
     {
         using var frameTemplate = CardFrameTemplates.Load(frameStyle, frameDirectory);
         var useSharedEffectLayout = !CardFrameTemplates.IsPendulumStyle(frameStyle);
@@ -549,7 +554,9 @@ public static class OverFrameAutoArtComposer
             new Rgba32(0, 0, 0, 0));
         if (background is not null)
         {
-            FillArtWindowCoverBackground(
+            if (custom?.StretchBackground == true)
+                FillRegionWithScaledArt(canvas, canvas.Bounds, background, canvas.Width, canvas.Height, 0, 0);
+            else FillArtWindowCoverBackground(
                 canvas,
                 background,
                 artWindow,
@@ -563,7 +570,8 @@ public static class OverFrameAutoArtComposer
         DrawFramePunchedByRectangleAndSilhouette(
             canvas, frame, artWindow, textBox, Rectangle.Empty, occupied);
         // Footprint outside the lore box → solid cream (no subject soft underlay).
-        PaintLorePanel(
+        if (custom?.CustomLore == true) PaintCustomLore(canvas, frame, textBox, occupied, custom);
+        else PaintLorePanel(
             canvas,
             frame,
             textBox,
@@ -635,7 +643,8 @@ public static class OverFrameAutoArtComposer
         Image<Rgba32>? background,
         float backgroundScale,
         int backgroundOffsetX,
-        int backgroundOffsetY)
+        int backgroundOffsetY,
+        CustomCompositionOptions? custom = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(mask);
@@ -804,7 +813,9 @@ public static class OverFrameAutoArtComposer
                 new Rgba32(0, 0, 0, 0));
             if (background is not null)
             {
-                FillArtWindowCoverBackground(
+                if (custom?.StretchBackground == true)
+                    FillRegionWithScaledArt(canvas, canvas.Bounds, background, canvas.Width, canvas.Height, 0, 0);
+                else FillArtWindowCoverBackground(
                     canvas,
                     background,
                     artWindow,
@@ -865,7 +876,8 @@ public static class OverFrameAutoArtComposer
         EnsureArtWindowHole(frame, artWindow);
         DrawFramePunchedByRectangleAndSilhouette(
             canvas, frame, artWindow, textBox, typeLineStrip, occupied);
-        PaintLorePanel(
+        if (customArtOnly && custom?.CustomLore == true) PaintCustomLore(canvas, frame, textBox, occupied, custom);
+        else PaintLorePanel(
             canvas,
             frame,
             textBox,
@@ -1651,6 +1663,33 @@ public static class OverFrameAutoArtComposer
     /// Skips <paramref name="occupied"/> pixels so Pendulum green side chrome that sits
     /// inside the lore cream rect can still be punched by the subject silhouette.
     /// </summary>
+    private static void PaintCustomLore(Image<Rgba32> canvas, Image<Rgba32> frame,
+        Rectangle textBox, bool[] occupied, CustomCompositionOptions options)
+    {
+        if (textBox.Width <= 0 || textBox.Height <= 0) return;
+        using var texture = options.LoreImage?.Clone(ctx => ctx.Resize(new ResizeOptions
+        {
+            Size = textBox.Size, Mode = ResizeMode.Stretch, Sampler = KnownResamplers.Lanczos3
+        }));
+        float opacity = Math.Clamp(options.LoreOpacity, 0f, 1f);
+        for (int y = Math.Max(0, textBox.Top); y < Math.Min(canvas.Height, textBox.Bottom); y++)
+        {
+            var dst = canvas.DangerousGetPixelRowMemory(y).Span;
+            var rim = frame.DangerousGetPixelRowMemory(y).Span;
+            for (int x = Math.Max(0, textBox.Left); x < Math.Min(canvas.Width, textBox.Right); x++)
+            {
+                if (occupied[y * canvas.Width + x] || rim[x].A <= VisibleAlphaThreshold) continue;
+                var pixel = texture is null ? options.LoreColor : texture[x - textBox.Left, y - textBox.Top];
+                float amount = opacity * pixel.A / 255f;
+                if (amount <= 0f) continue;
+                if (dst[x].A == 0)
+                    dst[x] = new Rgba32(pixel.R, pixel.G, pixel.B, (byte)MathF.Round(255 * amount));
+                else
+                    dst[x] = BlendFrameOverArt(dst[x], new Rgba32(pixel.R, pixel.G, pixel.B, 255), amount);
+            }
+        }
+    }
+
     private static void PaintLorePanel(
         Image<Rgba32> canvas,
         Image<Rgba32> frame,

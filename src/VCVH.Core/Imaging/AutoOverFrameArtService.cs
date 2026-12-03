@@ -349,7 +349,8 @@ public sealed class AutoOverFrameArtService : IDisposable
         float backgroundScale = 1f,
         int backgroundOffsetX = 0,
         int backgroundOffsetY = 0,
-        LinkMarkerMask? linkMarkers = null)
+        LinkMarkerMask? linkMarkers = null,
+        CustomCompositionOptions? custom = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(mask);
@@ -365,7 +366,8 @@ public sealed class AutoOverFrameArtService : IDisposable
             background: background,
             backgroundScale: backgroundScale,
             backgroundOffsetX: backgroundOffsetX,
-            backgroundOffsetY: backgroundOffsetY);
+            backgroundOffsetY: backgroundOffsetY,
+            custom: custom);
         ApplyLinkArrowsIfNeeded(result, frameStyle, linkMarkers);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPngPath))!);
         result.Save(outputPngPath, new PngEncoder());

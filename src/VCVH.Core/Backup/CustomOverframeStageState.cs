@@ -26,6 +26,12 @@ public sealed class CustomOverframeStageState
     public bool BackgroundIsCardArt { get; set; }
     public bool SubjectIsFromCardArt { get; set; }
 
+    public bool BackgroundStretch { get; set; }
+    public bool CustomLore { get; set; }
+    public string LoreColor { get; set; } = "EADDBF";
+    public int LoreOpacity { get; set; } = 100;
+    public byte[]? LorePng { get; set; }
+
     public bool HasBackground { get; set; }
     public bool HasSubject { get; set; }
 }

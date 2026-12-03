@@ -192,6 +192,7 @@ CREATE TABLE IF NOT EXISTS user.of_edit_layer (
             cmd.ExecuteNonQuery();
         }
 
+        EnsureOfEditOptionsColumn();
         EnsureUserCardStateColumn("floowan_overframe", "INTEGER NOT NULL DEFAULT 0");
         EnsureUserCardStateColumn("overframe_applied_at", "TEXT");
         EnsureUserCardStateColumn("overframe_bundle", "VARCHAR(8)");
@@ -214,6 +215,19 @@ CREATE TABLE IF NOT EXISTS user.of_edit_layer (
             return;
 
         SetOfCardAssetBundleId(OfCardAssetLocator.DefaultBundleId);
+    }
+
+    private void EnsureOfEditOptionsColumn()
+    {
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "PRAGMA user.table_info(of_edit_layer);";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            if (string.Equals(reader.GetString(1), "custom_options", StringComparison.OrdinalIgnoreCase)) return;
+        reader.Close();
+        using var alter = _connection.CreateCommand();
+        alter.CommandText = "ALTER TABLE user.of_edit_layer ADD COLUMN custom_options TEXT;";
+        alter.ExecuteNonQuery();
     }
 
     private void EnsureUserCardStateColumn(string column, string typeSql)
@@ -1181,13 +1195,13 @@ INSERT INTO user.of_edit_layer (
   subject_scale, subject_offset_x, subject_offset_y,
   background_scale, background_offset_x, background_offset_y,
   background_is_card_art, subject_is_from_card_art,
-  subject_png, subject_mask_png, background_png, updated_at
+  subject_png, subject_mask_png, background_png, updated_at, custom_options
 ) VALUES (
   $id, $version, $frame,
   $ss, $sx, $sy,
   $bs, $bx, $by,
   $bgArt, $subjArt,
-  $subject, $mask, $background, $at
+  $subject, $mask, $background, $at, $options
 )
 ON CONFLICT(card_id) DO UPDATE SET
   version = excluded.version,
@@ -1203,7 +1217,8 @@ ON CONFLICT(card_id) DO UPDATE SET
   subject_png = excluded.subject_png,
   subject_mask_png = excluded.subject_mask_png,
   background_png = excluded.background_png,
-  updated_at = excluded.updated_at;";
+  updated_at = excluded.updated_at,
+  custom_options = excluded.custom_options;";
         cmd.Parameters.AddWithValue("$id", cardId);
         cmd.Parameters.AddWithValue("$version", state.Version);
         cmd.Parameters.AddWithValue("$frame", state.FrameStyle);
@@ -1218,6 +1233,7 @@ ON CONFLICT(card_id) DO UPDATE SET
         cmd.Parameters.AddWithValue("$subject", (object?)subjectPng ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$mask", (object?)maskPng ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$background", (object?)backgroundPng ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$options", System.Text.Json.JsonSerializer.Serialize(state));
         cmd.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"));
         cmd.ExecuteNonQuery();
     }
@@ -1243,7 +1259,7 @@ SELECT version, frame_style,
        subject_scale, subject_offset_x, subject_offset_y,
        background_scale, background_offset_x, background_offset_y,
        background_is_card_art, subject_is_from_card_art,
-       subject_png, subject_mask_png, background_png
+       subject_png, subject_mask_png, background_png, custom_options
 FROM user.of_edit_layer
 WHERE card_id = $id
 LIMIT 1;";
@@ -1265,6 +1281,26 @@ LIMIT 1;";
             state.BackgroundIsCardArt = !reader.IsDBNull(8) && reader.GetInt64(8) != 0;
             state.SubjectIsFromCardArt = !reader.IsDBNull(9) && reader.GetInt64(9) != 0;
 
+            if (!reader.IsDBNull(13))
+            {
+                var json = reader.GetString(13);
+                if (json.Length <= 8_000_000)
+                {
+                    try
+                    {
+                        var options = System.Text.Json.JsonSerializer.Deserialize<CustomOverframeStageState>(json);
+                        if (options is not null)
+                        {
+                            state.BackgroundStretch = options.BackgroundStretch;
+                            state.CustomLore = options.CustomLore;
+                            state.LoreColor = options.LoreColor;
+                            state.LoreOpacity = Math.Clamp(options.LoreOpacity, 0, 100);
+                            state.LorePng = options.LorePng;
+                        }
+                    }
+                    catch (System.Text.Json.JsonException) { /* old or invalid optional settings */ }
+                }
+            }
             var subjectBytes = reader.IsDBNull(10) ? null : (byte[])reader[10];
             var maskBytes = reader.IsDBNull(11) ? null : (byte[])reader[11];
             var backgroundBytes = reader.IsDBNull(12) ? null : (byte[])reader[12];

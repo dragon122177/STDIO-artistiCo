@@ -268,6 +268,13 @@
                           HorizontalAlignment="Left"
                           ToolTip="Load this card's live art as the Cover background in the art hole."/>
                 </StackPanel>
+                <WrapPanel Margin="0,0,0,8" x:Name="ExtraBackgroundControls">
+                  <Button Content="Center" Click="CenterBackground_Click"/>
+                  <Button Content="Fit (Cover)" Click="FitBackground_Click"/>
+                  <Button Content="Fill (Stretch)" Click="StretchBackground_Click"/>
+                  <Button Content="Export OF PNG" Click="ExportComposition_Click"/>
+                  <Button Content="Export Frame PNG" Click="ExportFrame_Click"/>
+                </WrapPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                   <TextBlock Text="Bg scale"
                              VerticalAlignment="Center"
@@ -336,6 +343,29 @@
                              Margin="8,0,0,0"
                              Foreground="{StaticResource TextBrush}"/>
                 </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource ControlBorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,8,0,0">
+              <StackPanel x:Name="LoreControls">
+                <TextBlock Text="Lore box — VCVH Custom" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Text="Stretch fills the lore region exactly. No positioning needed." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <CheckBox x:Name="CustomLoreBox" Content="Use custom lore" Margin="0,0,0,8"/>
+                <WrapPanel Margin="0,0,0,6">
+                  <TextBlock Text="Color #" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBox x:Name="LoreColorBox" Text="EADDBF" Width="90" MaxLength="6" Margin="0,0,8,0"/>
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <TextBlock Text="Opacity" Width="64" VerticalAlignment="Center"/>
+                  <Slider x:Name="LoreOpacitySlider" Width="155" Minimum="0" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                  <TextBlock Text="{Binding Value, ElementName=LoreOpacitySlider, StringFormat={}{0:0}%}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock x:Name="LoreSourceText" Text="Default colored lore" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <WrapPanel>
+                  <Button Content="Update lore" Click="UpdateLore_Click"/>
+                  <Button Content="Choose lore PNG..." Click="PickLore_Click"/>
+                  <Button Content="Reset lore" Click="ResetLore_Click"/>
+                </WrapPanel>
               </StackPanel>
             </Border>
           </StackPanel>

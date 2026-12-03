@@ -251,6 +251,7 @@ public partial class CustomOverframeWindow : Window
             _subjectSource = subject;
             _subjectMask = mask;
             _backgroundSource = background;
+            RestoreCustomOptions(stage);
             _backgroundIsCardArt = stage.BackgroundIsCardArt;
             _subjectIsFromCardArt = stage.SubjectIsFromCardArt;
 
@@ -565,6 +566,7 @@ public partial class CustomOverframeWindow : Window
 
     private void ResetBackgroundPlacement()
     {
+        _stretchBackground = false;
         _backgroundScale = DefaultBackgroundScale;
         _backgroundOffsetX = 0;
         _backgroundOffsetY = 0;
@@ -648,7 +650,7 @@ public partial class CustomOverframeWindow : Window
     /// while that pairing holds; skipped for custom BG / Pick manually… subject.
     /// </summary>
     private bool ShouldAutoMatchBackgroundToSubject() =>
-        _backgroundIsCardArt
+        !_stretchBackground && _backgroundIsCardArt
         && _subjectIsFromCardArt
         && _backgroundSource is not null
         && _subjectSource is not null;
@@ -969,6 +971,7 @@ public partial class CustomOverframeWindow : Window
         var backgroundOffsetX = _backgroundOffsetX;
         var backgroundOffsetY = _backgroundOffsetY;
         var linkMarkers = _linkMarkers;
+        var custom = SnapshotCustomOptions();
         var bmp = await Task.Run(() =>
         {
             using var preview = OverFrameAutoArtComposer.ComposeCustomBackgroundOnly(
@@ -976,7 +979,7 @@ public partial class CustomOverframeWindow : Window
                 background: background,
                 backgroundScale: backgroundScale,
                 backgroundOffsetX: backgroundOffsetX,
-                backgroundOffsetY: backgroundOffsetY);
+                backgroundOffsetY: backgroundOffsetY, custom: custom);
             AutoOverFrameArtService.ApplyLinkArrowsIfNeeded(preview, frameStyle, linkMarkers);
             return ToPreviewBitmap(preview);
         });
@@ -1536,6 +1539,7 @@ public partial class CustomOverframeWindow : Window
 
         var outputPath = _composedTempPath;
         var linkMarkers = _linkMarkers;
+        var custom = SnapshotCustomOptions();
         await Task.Run(() =>
             AutoOverFrameArtService.ComposePreparedSubject(
                 source,
@@ -1550,7 +1554,7 @@ public partial class CustomOverframeWindow : Window
                 backgroundScale,
                 backgroundOffsetX,
                 backgroundOffsetY,
-                linkMarkers));
+                linkMarkers, custom));
 
         PreviewImage.Source = LoadOfComposePreview(outputPath);
         ClearSubjectOverlay();
@@ -1574,6 +1578,8 @@ public partial class CustomOverframeWindow : Window
         var linkMarkers = _linkMarkers;
 
         // Encode on a worker; build BitmapImages on the UI thread (WPF STA).
+        using var loreCopy = _loreImage?.Clone();
+        var custom = SnapshotCustomOptions() with { LoreImage = loreCopy };
         byte[] basePng;
         byte[] subjectPng;
         try
@@ -1589,7 +1595,7 @@ public partial class CustomOverframeWindow : Window
                     background: background,
                     backgroundScale: backgroundScale,
                     backgroundOffsetX: backgroundOffsetX,
-                    backgroundOffsetY: backgroundOffsetY);
+                    backgroundOffsetY: backgroundOffsetY, custom: custom);
                 // Arrows sit above chrome/background but under the dragged subject layer.
                 AutoOverFrameArtService.ApplyLinkArrowsIfNeeded(baseLayer, frameStyle, linkMarkers);
                 using var subjectLayer = OverFrameAutoArtComposer.RenderSubjectDragLayer(
@@ -1778,6 +1784,8 @@ public partial class CustomOverframeWindow : Window
         StatusText.Text = "Applying over-frame (texture + gate)…";
         try
         {
+            if (!ReadLoreControls()) return;
+            await RecomposePreviewAsync();
             var imagePath = _composedTempPath;
             var result = await Task.Run(() =>
                 _overFrameService.ApplyOverFrame(
@@ -1844,7 +1852,12 @@ public partial class CustomOverframeWindow : Window
             BackgroundOffsetX = _backgroundOffsetX,
             BackgroundOffsetY = _backgroundOffsetY,
             BackgroundIsCardArt = _backgroundIsCardArt,
-            SubjectIsFromCardArt = _subjectIsFromCardArt
+            SubjectIsFromCardArt = _subjectIsFromCardArt,
+            BackgroundStretch = _stretchBackground,
+            CustomLore = _customLore,
+            LoreColor = _loreColor,
+            LoreOpacity = _loreOpacity,
+            LorePng = _lorePng
         };
 
         _database.SaveOfEditLayer(
@@ -1874,6 +1887,8 @@ public partial class CustomOverframeWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        ExtraBackgroundControls.IsEnabled = !busy;
+        LoreControls.IsEnabled = !busy;
         PickBackgroundButton.IsEnabled = !busy;
         UseCardArtBackgroundButton.IsEnabled = !busy;
         SubjectAutoRadio.IsEnabled = !busy;
@@ -1882,7 +1897,7 @@ public partial class CustomOverframeWindow : Window
         AddMoreSelectionButton.IsEnabled = !busy && Sam2PointCutoutService.IsFeatureEnabled;
         FrameStyleBox.IsEnabled = !busy;
         ArtScaleSlider.IsEnabled = !busy;
-        BgScaleSlider.IsEnabled = !busy;
+        BgScaleSlider.IsEnabled = !busy && !_stretchBackground;
         if (!busy)
         {
             // Disabling the Art scale thumb mid-drag can skip DragCompleted; clear so
@@ -2023,6 +2038,8 @@ public partial class CustomOverframeWindow : Window
     {
         DisposeSubject();
         DisposeBackground();
+        _loreImage?.Dispose();
+        _loreImage = null;
         CleanupComposedTemp();
         _sam2Cutout.Dispose();
     }
