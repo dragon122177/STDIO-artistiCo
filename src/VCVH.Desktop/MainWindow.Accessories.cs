@@ -89,9 +89,11 @@ public partial class MainWindow
         int generation=++_accessoryPreviewGeneration;
         _accessoryPreviewBytes=null;
         if(AccessoryAddFrameButton is not null)AccessoryAddFrameButton.IsEnabled=false;
+        if(AccessoryExtractFullButton is not null)AccessoryExtractFullButton.IsEnabled=false;
         if(AccessoryPreviewImage is null || AccessoryDetailText is null)return;
         AccessoryPreviewImage.Source=null;
         if(AccessoryList.SelectedItem is not AccessoryGroup group)return;
+        if(AccessoryExtractFullButton is not null)AccessoryExtractFullButton.IsEnabled=CardCaseVariants.IsCardCase(group.Category);
         AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}\nLoading preview…";
         var target=group.Textures.OrderByDescending(x=>x.Width).First();
         string temp=Path.Combine(Path.GetTempPath(),$"vcvh-accessory-{Guid.NewGuid():N}.png");
@@ -196,6 +198,31 @@ public partial class MainWindow
             if(string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))
                 AccessorySelection_Changed(AccessoryList,null!);
         }
+    }
+
+    private async void AccessoryExtractFull_Click(object sender,RoutedEventArgs e)
+    {
+        if(_accessoryEditing||_accessoryScan is not null||_uiBusyDepth>0||
+            AccessoryList.SelectedItem is not AccessoryGroup group||!CardCaseVariants.IsCardCase(group.Category))return;
+        string player=GamePathBox.Text;
+        var catalog=_accessories.ToArray();
+        try{CardCaseExtractionService.Plan(group,catalog);}
+        catch(Exception ex){AccessoryStatusText.Text="Full extraction unavailable: "+ex.Message;return;}
+        var dialog=new OpenFolderDialog{Title="Choose destination for the full card case set",Multiselect=false};
+        if(dialog.ShowDialog(this)!=true)return;
+        SetUiBusy(true);
+        try
+        {
+            var progress=new Progress<string>(s=>{AccessoryStatusText.Text=s;Status(s);});
+            string folder=await Task.Run(()=>CardCaseExtractionService.Extract(player,group,catalog,dialog.FolderName,progress));
+            AccessoryStatusText.Text="Extracted 7 native PNGs, README and template information: "+folder;
+            Status(AccessoryStatusText.Text);
+            if(MessageBox.Show(this,"All seven textures extracted.\nOpen the folder now?\n\n"+folder,"Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes)
+                try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});}
+                catch(Exception ex){AccessoryStatusText.Text="Extraction completed; could not open folder: "+ex.Message;}
+        }
+        catch(Exception ex){AccessoryStatusText.Text="Full extraction failed: "+ex.Message;Status(AccessoryStatusText.Text);}
+        finally{SetUiBusy(false);}
     }
 
     private void AccessoryExport_Click(object sender,RoutedEventArgs e)

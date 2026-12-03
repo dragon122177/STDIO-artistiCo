@@ -466,6 +466,7 @@
                   <Button x:Name="AccessoryAddFrameButton" Content="Add sleeve frame…" Click="AccessoryAddFrame_Click" IsEnabled="False" ToolTip="Overlay a PNG frame on the existing sleeve without recropping the artwork"/>
                   <Button Content="Restore backup" Click="AccessoryRestore_Click"/>
                   <Button Content="Export preview PNG" Click="AccessoryExport_Click"/>
+                  <Button x:Name="AccessoryExtractFullButton" Content="Extract full set…" Click="AccessoryExtractFull_Click" IsEnabled="False" ToolTip="Extract all seven native PNGs of the selected card case into separate orientation folders"/>
                   <Button Content="Add to ZIP" Click="AddAccessoryToZip_Click"/>
                 </WrapPanel>
                 <Image x:Name="AccessoryPreviewImage" Stretch="Uniform" MaxHeight="520" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -916,7 +917,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.22"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.23"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
