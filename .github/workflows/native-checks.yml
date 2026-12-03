@@ -20,10 +20,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Verify required resources and build license
+      - name: Verify source resources
+        shell: pwsh
+        run: ./scripts/verify-source.ps1
+      - name: Verify build license
         shell: pwsh
         run: |
-          ./scripts/verify-source.ps1
           if ([string]::IsNullOrWhiteSpace($env:SIXLABORS_LICENSE_KEY) -and !(Test-Path sixlabors.lic)) {
             throw "Missing Six Labors build license. Configure repository secret SIXLABORS_LICENSE_KEY or supply sixlabors.lic locally. See docs/build-license.md."
           }
@@ -36,6 +38,16 @@ jobs:
       - name: Package
         shell: pwsh
         run: ./scripts/publish-release.ps1
+      - name: Execute packaged app health check
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path artifacts/VCVH-Native-Windows/VCVH-Studio-Art.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP "vcvh-package-health.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--package-check", ('"' + $log + '"')) -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Package check timed out" }
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $log)) { throw "Package health check failed" }
+          if (Test-Path artifacts/VCVH-Native-Windows/user.db) { throw "Health check modified user state" }
       - uses: actions/upload-artifact@v4
         with:
           name: VCVH-Native-Windows

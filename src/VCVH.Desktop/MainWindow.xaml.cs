@@ -211,7 +211,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Status(Loc.T("status.startup_error", ex.Message));
-            MessageBox.Show(ex.Message, AppCaption, MessageBoxButton.OK, MessageBoxImage.Error);
+            var diagnostic = StartupDiagnostic.Save(ex);
+            MessageBox.Show(ex.Message + "\n\n" + diagnostic, AppCaption, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

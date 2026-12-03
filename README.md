@@ -28,3 +28,6 @@ Do not use the older Python release updater for this edition; native automatic u
 
 ## License and provenance
 Adapted from the licensed upstream source at commit 39e79072951166c395d7cd166c530c0b84b552e3. See LICENSE and THIRD_PARTY_NOTICES.txt for original attribution and all third-party terms. ImageSharp 3.2.1 requires a valid build license; see [build license setup](docs/build-license.md) and DEPENDENCY_NOTICES.txt. The upstream third-party notice is preserved; the supplemental notice clarifies the current ImageSharp license.
+
+## 0.5.3 startup reliability
+The packaged EXE now has a read-only `--package-check <log>` mode: validates the catalog, class data and all 34 frames without opening the game or creating user.db. Missing resources are reported before the main window opens; startup exceptions are logged locally. The official ImageSharp build license is still required; personal use does not remove the compiler requirement.
