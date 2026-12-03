@@ -19,6 +19,15 @@ internal sealed class AccessoryCropWindow : Window
     private readonly SharpImage _source;
     private readonly SharpImage _previewSource;
     private readonly bool _sleeve;
+    private readonly bool _frameOnly;
+    private readonly SleeveFrameLibrary _library=new();
+    private readonly ComboBox _frames=new(){MinWidth=210,DisplayMemberPath="Label"};
+    private readonly Slider _opacity=new(){Minimum=0,Maximum=100,Value=100,Width=220};
+    private readonly TextBlock _frameInfo=new(){TextWrapping=TextWrapping.Wrap};
+    private SharpImage? _selectedFrame;
+    private string? _selectedFramePath;
+    private bool _refreshingFrames;
+    private sealed record FrameChoice(string Label,string? Path);
     private readonly ComboBox _mode=new();
     private readonly Slider _zoom=new(){Minimum=1,Maximum=4,Value=1,Width=220,TickFrequency=0.1};
     private readonly Slider _x=new(){Minimum=-1,Maximum=1,Value=0,Width=220};
@@ -30,28 +39,31 @@ internal sealed class AccessoryCropWindow : Window
     private readonly string _output;
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false)
     {
-        Owner=owner;Title=sleeve?"Adjust sleeve — card preview":"Adjust profile icon";
-        Width=720;Height=650;MinWidth=590;MinHeight=530;
+        Owner=owner;Title=frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":"Adjust profile icon";
+        Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
-        _source=source;_sleeve=sleeve;_output=output;
+        _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;
         _previewSource=source.Clone(ctx=>ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions
         {
             Size=new SixLabors.ImageSharp.Size(Math.Min(source.Width,1400),Math.Min(source.Height,1400)),
             Mode=SixLabors.ImageSharp.Processing.ResizeMode.Max
         }));
-        Closed+=(_,_)=>{_timer.Stop();_previewSource.Dispose();};
+        Closed+=(_,_)=>{_timer.Stop();_previewSource.Dispose();_selectedFrame?.Dispose();};
         var root=new DockPanel{Margin=new Thickness(14)};
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=new Button{Content="Cancel",IsCancel=true,Margin=new Thickness(4)};
-        var apply=new Button{Content="Use this framing",IsDefault=true,Margin=new Thickness(4)};
+        var apply=new Button{Content=frameOnly?"Use this frame":"Use this framing",IsDefault=true,Margin=new Thickness(4)};
         apply.Click+=(_,_)=>Save();
         buttons.Children.Add(cancel);buttons.Children.Add(apply);
         DockPanel.SetDock(buttons,Dock.Bottom);root.Children.Add(buttons);
         var panel=new StackPanel{Width=245,Margin=new Thickness(12,0,0,0)};
-        DockPanel.SetDock(panel,Dock.Right);root.Children.Add(panel);
+        var scroll=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        DockPanel.SetDock(scroll,Dock.Right);root.Children.Add(scroll);
+        if(!frameOnly)
+        {
         panel.Children.Add(new TextBlock{Text=sleeve?"Sleeve display ratio":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
@@ -66,13 +78,16 @@ internal sealed class AccessoryCropWindow : Window
         panel.Children.Add(reset);
         panel.Children.Add(_info);
         panel.Children.Add(new TextBlock{Text=sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
+        }
+        else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
+        if(sleeve) BuildFrameControls(panel);
         var frame=new Border{Background=System.Windows.Media.Brushes.DimGray,Padding=new Thickness(8),Child=_preview};
         root.Children.Add(frame);Content=root;
         _mode.SelectionChanged+=(_,_)=>Queue();
         _zoom.ValueChanged+=(_,_)=>Queue();_x.ValueChanged+=(_,_)=>Queue();_y.ValueChanged+=(_,_)=>Queue();
-        _timer.Tick+=(_,_)=>{_timer.Stop();Refresh();};
-        _preview.MouseWheel+=(_,e)=>{if(Mode==AccessoryFit.Cover){_zoom.Value=Math.Clamp(_zoom.Value+(e.Delta>0?0.12:-0.12),1,4);e.Handled=true;}};
-        _preview.MouseLeftButtonDown+=(_,e)=>{if(Mode==AccessoryFit.Cover){_drag=e.GetPosition(_preview);_preview.CaptureMouse();}};
+        _timer.Tick+=(_,_)=>{_timer.Stop();try{Refresh();}catch(Exception ex){_frameInfo.Text=ex.Message;}};
+        _preview.MouseWheel+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_zoom.Value=Math.Clamp(_zoom.Value+(e.Delta>0?0.12:-0.12),1,4);e.Handled=true;}};
+        _preview.MouseLeftButtonDown+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_drag=e.GetPosition(_preview);_preview.CaptureMouse();}};
         _preview.MouseLeftButtonUp+=(_,_)=>{_drag=null;_preview.ReleaseMouseCapture();};
         _preview.LostMouseCapture+=(_,_)=>_drag=null;
         _preview.MouseMove+=(_,e)=>{
@@ -88,14 +103,116 @@ internal sealed class AccessoryCropWindow : Window
             }
             _drag=next;
         };
-        Loaded+=(_,_)=>Refresh();
+        Loaded+=(_,_)=>{try{Refresh();}catch(Exception ex){_frameInfo.Text=ex.Message;}};
+    }
+    private void BuildFrameControls(StackPanel panel)
+    {
+        panel.Children.Add(new Separator{Margin=new Thickness(0,10,0,10)});
+        panel.Children.Add(new TextBlock{Text="Sleeve frame library",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
+        panel.Children.Add(new TextBlock{Text="PNG overlays • full-card Stretch • no cropping",TextWrapping=TextWrapping.Wrap});
+        panel.Children.Add(_frames);
+        var open=new Button{Content="Open frames folder",Margin=new Thickness(0,5,0,0)};
+        open.Click+=(_,_)=>{
+            try{_library.List();System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_library.DirectoryPath){UseShellExecute=true});}
+            catch(Exception ex){_frameInfo.Text=ex.Message;}
+        };
+        var import=new Button{Content="Add PNG to library…",Margin=new Thickness(0,5,0,0)};
+        import.Click+=(_,_)=>{
+            var dialog=new Microsoft.Win32.OpenFileDialog{Filter="PNG frames (*.png)|*.png",Multiselect=true};
+            if(dialog.ShowDialog(this)==true)ImportFrames(dialog.FileNames);
+        };
+        var reload=new Button{Content="Refresh frame list",Margin=new Thickness(0,5,0,0)};
+        reload.Click+=(_,_)=>RefreshFrames();
+        panel.Children.Add(open);panel.Children.Add(import);panel.Children.Add(reload);
+        var drop=new Border{AllowDrop=true,BorderThickness=new Thickness(1),BorderBrush=System.Windows.Media.Brushes.Gray,Padding=new Thickness(8),Margin=new Thickness(0,6,0,6),
+            Child=new TextBlock{Text="Drop transparent PNG frames here",TextWrapping=TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center}};
+        drop.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
+        drop.Drop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] paths)ImportFrames(paths);e.Handled=true;};
+        panel.Children.Add(drop);
+        panel.Children.Add(new TextBlock{Text="Frame opacity (%)"});panel.Children.Add(_opacity);panel.Children.Add(_frameInfo);
+        _frames.DropDownOpened+=(_,_)=>RefreshFrames();
+        _frames.SelectionChanged+=(_,_)=>{
+            if(!_refreshingFrames)SelectFrame((_frames.SelectedItem as FrameChoice)?.Path);
+        };
+        _opacity.ValueChanged+=(_,_)=>Queue();
+        RefreshFrames();
+    }
+
+    private void ImportFrames(IEnumerable<string> paths)
+    {
+        string? last=null;var errors=new List<string>();
+        foreach(var path in paths)
+        {
+            try{last=_library.Import(path);}
+            catch(Exception ex){errors.Add(System.IO.Path.GetFileName(path)+": "+ex.Message);}
+        }
+        RefreshFrames(last);
+        if(errors.Count>0)_frameInfo.Text=string.Join("\n",errors);
+    }
+
+    private void RefreshFrames(string? preferred=null)
+    {
+        try
+        {
+            var chosen=preferred??_selectedFramePath;
+            var choices=new List<FrameChoice>{new("No frame",null)};
+            choices.AddRange(_library.List().Select(p=>new FrameChoice(System.IO.Path.GetFileNameWithoutExtension(p),p)));
+            _refreshingFrames=true;
+            try
+            {
+                _frames.ItemsSource=choices;
+                _frames.SelectedItem=choices.FirstOrDefault(x=>string.Equals(x.Path,chosen,StringComparison.OrdinalIgnoreCase))??choices[0];
+            }
+            finally{_refreshingFrames=false;}
+            SelectFrame((_frames.SelectedItem as FrameChoice)?.Path);
+            _frameInfo.Text=$"{choices.Count-1} frame(s) available.\n{_library.DirectoryPath}";
+        }
+        catch(Exception ex){_frameInfo.Text="Frame library: "+ex.Message;}
+    }
+
+    private void SelectFrame(string? path)
+    {
+        try
+        {
+            var next=path is null?null:SleeveFrameLibrary.LoadFrame(path);
+            _selectedFrame?.Dispose();_selectedFrame=next;_selectedFramePath=path;
+        }
+        catch(Exception ex)
+        {
+            _selectedFrame?.Dispose();_selectedFrame=null;_selectedFramePath=null;
+            _frameInfo.Text="Cannot read frame: "+ex.Message;
+        }
+        Queue();
+    }
+
+    private SharpImage Compose(bool preview)
+    {
+        SharpImage artwork;
+        if(_frameOnly)
+        {
+            artwork=_source.Clone();
+            try
+            {
+                if(_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
+                if(!preview)return artwork;
+                var display=AccessoryFraming.SleevePresentation(artwork);artwork.Dispose();return display;
+            }
+            catch{artwork.Dispose();throw;}
+        }
+        artwork=AccessoryFraming.Render(preview?_previewSource:_source,512,_sleeve?AccessoryFraming.SleeveDisplayHeight:512,Mode,_zoom.Value,_x.Value,_y.Value);
+        try
+        {
+            if(_sleeve&&_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
+            return artwork;
+        }
+        catch{artwork.Dispose();throw;}
     }
     private void Queue(){_timer.Stop();_timer.Start();}
     private void Refresh()
     {
         bool cover=Mode==AccessoryFit.Cover;
         _zoom.IsEnabled=_x.IsEnabled=_y.IsEnabled=cover;
-        using var image=AccessoryFraming.Render(_previewSource,512,_sleeve?AccessoryFraming.SleeveDisplayHeight:512,Mode,_zoom.Value,_x.Value,_y.Value);
+        using var image=Compose(true);
         using var stream=new MemoryStream();image.Save(stream,new PngEncoder());stream.Position=0;
         var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
         _preview.Source=bitmap;
@@ -105,7 +222,8 @@ internal sealed class AccessoryCropWindow : Window
     {
         try
         {
-            using var image=AccessoryFraming.Render(_source,512,_sleeve?AccessoryFraming.SleeveDisplayHeight:512,Mode,_zoom.Value,_x.Value,_y.Value);
+            if(_frameOnly&&_selectedFrame is null)throw new InvalidOperationException("Select a frame first.");
+            using var image=Compose(false);
             image.Save(_output,new PngEncoder());DialogResult=true;
         }
         catch(Exception ex){MessageBox.Show(this,ex.Message,Title,MessageBoxButton.OK,MessageBoxImage.Warning);}

@@ -41,6 +41,15 @@ public static class AccessoryFraming
         }));
     }
 
+    // Frame is a separate, full-canvas RGBA overlay. Its aspect is independent of artwork fit.
+    public static void ApplySleeveFrame(Image<Rgba32> artwork,Image<Rgba32> frame,float opacity=1f)
+    {
+        opacity=float.IsFinite(opacity)?Math.Clamp(opacity,0f,1f):1f;
+        if(opacity==0)return;
+        using var overlay=Render(frame,artwork.Width,artwork.Height,AccessoryFit.Stretch);
+        artwork.Mutate(ctx=>ctx.DrawImage(overlay,new Point(0,0),opacity));
+    }
+
     public static Image<Rgba32> SleevePresentation(Image<Rgba32> native,int width=SleeveDisplayWidth)
         =>native.Clone(ctx=>ctx.Resize(new ResizeOptions
         {

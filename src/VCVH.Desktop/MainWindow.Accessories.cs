@@ -88,6 +88,7 @@ public partial class MainWindow
         if(_accessoryEditing)return;
         int generation=++_accessoryPreviewGeneration;
         _accessoryPreviewBytes=null;
+        if(AccessoryAddFrameButton is not null)AccessoryAddFrameButton.IsEnabled=false;
         if(AccessoryPreviewImage is null || AccessoryDetailText is null)return;
         AccessoryPreviewImage.Source=null;
         if(AccessoryList.SelectedItem is not AccessoryGroup group)return;
@@ -114,6 +115,7 @@ public partial class MainWindow
             }
             using var stream=new MemoryStream(displayBytes); image.StreamSource=stream;image.EndInit();image.Freeze();
             _accessoryPreviewBytes=bytes;AccessoryPreviewImage.Source=image;
+            AccessoryAddFrameButton.IsEnabled=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
             AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\nNative: {group.Sizes}\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\nCard ratio preview (raw PNG export unchanged)":"");
         }
         catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
@@ -139,6 +141,28 @@ public partial class MainWindow
         }
         catch(Exception ex){AccessoryStatusText.Text="Image preparation failed: "+ex.Message;}
         finally{try{File.Delete(temp);}catch{}}
+    }
+
+    private async void AccessoryAddFrame_Click(object sender,RoutedEventArgs e)
+    {
+        if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group||
+            !group.Category.StartsWith("Sleeve ",StringComparison.Ordinal))return;
+        string temp=Path.Combine(Path.GetTempPath(),$"vcvh-sleeve-frame-{Guid.NewGuid():N}.png");
+        string raw=Path.Combine(Path.GetTempPath(),$"vcvh-sleeve-source-{Guid.NewGuid():N}.png");
+        try
+        {
+            var target=AccessoryEditService.ValidateGroup(group).Single();
+            // Re-read the installed artwork; never use an old preview as the edit source.
+            using(var reader=new CardArtBundleService())
+                reader.ExtractTexturePng(target.Path,raw,target.Name,nativeSize:true);
+            using var source=SafeImage.Load<Rgba32>(raw);
+            var crop=new AccessoryCropWindow(this,source,true,temp,frameOnly:true);
+            if(crop.ShowDialog()!=true)return;
+            if(MessageBox.Show(this,$"Apply the frame to {group.Label}? Close the target application before continuing. Original backup will be retained.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            await EditAccessoryAsync(group,temp);
+        }
+        catch(Exception ex){AccessoryStatusText.Text="Frame preparation failed: "+ex.Message;}
+        finally{try{File.Delete(temp);File.Delete(raw);}catch{}}
     }
 
     private async void AccessoryRestore_Click(object sender,RoutedEventArgs e)
