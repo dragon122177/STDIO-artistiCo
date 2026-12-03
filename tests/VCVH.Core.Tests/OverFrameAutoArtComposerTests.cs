@@ -1615,9 +1615,7 @@ public class OverFrameAutoArtComposerTests
         Assert.Equal(1f, OverFrameAutoArtComposer.ClampBackgroundScale(1f));
         Assert.Equal(1.5f, OverFrameAutoArtComposer.ClampBackgroundScale(1.5f));
         Assert.Equal(4f, OverFrameAutoArtComposer.ClampBackgroundScale(4f));
-        Assert.Equal(
-            OverFrameAutoArtComposer.CustomArtScaleMin,
-            OverFrameAutoArtComposer.BackgroundScaleMin);
+        Assert.Equal(1f, OverFrameAutoArtComposer.BackgroundScaleMin);
         Assert.Equal(
             OverFrameAutoArtComposer.CustomArtScaleMax,
             OverFrameAutoArtComposer.SubjectScaleMax);
