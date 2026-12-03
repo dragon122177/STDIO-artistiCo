@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.61** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.62** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
@@ -56,3 +56,5 @@ Windows distribution: the CI release job builds a self-contained VH-Studio-Art.e
 Fast catalog startup: use the CRC32 of the observed logical illustration path to find local UnityFS candidates without decoding every bundle. Candidate artwork is validated lazily; registry verification is still required before writes. If no direct candidates are found, fall back to the full scanner. Catalog > Extract cards retains the exhaustive option for missing or ambiguous artwork.
 
 Stability: Load cards is always available for retry when idle; manual full scans share the progress/cancel workflow. Exact matches from a full scan promote provisional records without altering saved IDs. Release acceptance uses the real compiled candidate executable in an isolated updater store, including a corrupted download and preservation of existing library data. It does not substitute for updating an older installed binary over the public network or actual game validation.
+
+Preview hotfix: direct path candidates require the matching CRC32 route and exactly one matching Texture2D name, independent of the convenience container index for read-only preview. Registration still validates illustration container metadata, including a fallback to the serialized AssetBundle container. Preview errors can be copied locally; real Master Duel pixel decode has not yet been verified.

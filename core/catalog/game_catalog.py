@@ -137,8 +137,21 @@ def read_data(locations,overrides=None,loader=reader):
 
 def illustration_ids(env):
     # Container paths are a positive type check, not merely numeric Texture2D names.
-    if not any(ILLUSTRATION.search(str(p).replace("\\","/")) and "_info" not in str(p).lower() for p in env.container):
-        return set()
+    def is_illustration(path):
+        return isinstance(path,str) and bool(ILLUSTRATION.search(path.replace("\\","/"))) and "_info" not in path.lower()
+    # Inspect the serialized AssetBundle container if the convenience index is
+    # absent or cannot be built. Never infer a writeable identity from a bare ID.
+    try:confirmed=any(is_illustration(p) for p in env.container)
+    except Exception:confirmed=False
+    if not confirmed:
+        for obj in env.objects:
+            if obj.type.name!="AssetBundle":continue
+            try:
+                container=obj.read().m_Container
+                paths=container.keys() if isinstance(container,dict) else (entry[0] for entry in container)
+                if any(is_illustration(p) for p in paths):confirmed=True;break
+            except (AttributeError,TypeError,ValueError,IndexError,KeyError):continue
+    if not confirmed:return set()
     result=set()
     for obj in env.objects:
         if obj.type.name!="Texture2D":continue

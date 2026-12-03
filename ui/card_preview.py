@@ -1,6 +1,7 @@
 """Selected-card preview with bounded worker and stale-selection rejection."""
 import queue,threading
 from tkinter import ttk
+import tkinter as tk
 from PIL import Image,ImageTk
 from core.resources.asset_reader import roots
 from core.resources.thumbnails import selected_card_image
@@ -15,6 +16,8 @@ class CardPreview:
         self.status=ttk.Label(self.frame,wraplength=330);self.status.pack(fill="x",pady=5)
         self.open_button=ttk.Button(self.frame,text=workspace.t("open_overframe"),command=self.open_editor)
         self.open_button.pack(fill="x",pady=3)
+        self.copy_error_button=ttk.Button(self.frame,text=workspace.t("copy_preview_error"),command=self.copy_error,state="disabled")
+        self.copy_error_button.pack(fill="x",pady=3)
         ttk.Button(self.frame,text=workspace.t("textures"),command=lambda:workspace.preview(category)).pack(fill="x")
         self.events=queue.Queue();self.generation=0;self.inflight=False;self.pending=None
         self.image=None;self.photo=None;self.row=None;self.alive=True
@@ -27,6 +30,7 @@ class CardPreview:
             if self.timer is not None:self.frame.after_cancel(self.timer)
     def clear(self):
         self.generation+=1;self.pending=None;self.image=None;self.photo=None;self.row=None
+        self.error_detail=None;self.copy_error_button.configure(state="disabled")
         self.picture.configure(image="")
         self.title.configure(text="");self.meta.configure(text="")
         self.status.configure(text=self.ws.t("preview_select_card"))
@@ -50,10 +54,13 @@ class CardPreview:
         self.timer=None
         if not self.alive:return
         try:
-            generation,image=self.events.get_nowait();self.inflight=False
+            generation,image,error=self.events.get_nowait();self.inflight=False
             if generation==self.generation:
                 self.image=image
-                if image is None:self.status.configure(text=self.ws.t("preview_failed"))
+                if image is None:
+                    self.error_detail=f"{self.row['bundle']} / {self.row['id']}: {error}" if self.row else str(error)
+                    self.status.configure(text=self.ws.t("preview_failed_reason",error=str(error)[:320]))
+                    self.copy_error_button.configure(state="normal")
                 else:
                     thumb=image.copy();thumb.thumbnail((360,420),Image.Resampling.LANCZOS)
                     self.photo=ImageTk.PhotoImage(thumb,master=self.frame)
@@ -64,11 +71,15 @@ class CardPreview:
         if self.pending and not self.inflight and self.ws.ready():
             generation,lib,row,locations=self.pending;self.pending=None;self.inflight=True
             def work():
-                try:image=selected_card_image(lib,row,locations)
-                except Exception:image=None
-                self.events.put((generation,image))
+                try:image=selected_card_image(lib,row,locations);error=None
+                except Exception as exc:image=None;error=type(exc).__name__+": "+str(exc)
+                self.events.put((generation,image,error))
             threading.Thread(target=work,daemon=True).start()
         self.timer=self.frame.after(80,self.tick)
+    def copy_error(self):
+        if self.error_detail:
+            self.frame.clipboard_clear();self.frame.clipboard_append(self.error_detail)
+
     def open_editor(self):
         if not self.ws.ready() or self.row is None or self.image is None:return
         self.ws.open_editor(dict(self.row["card"]),self.image.copy(),auto_frame=not self.row.get("package"))

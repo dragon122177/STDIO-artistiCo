@@ -1,4 +1,5 @@
 import unittest,struct,zlib,tempfile
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace as N
 from core.catalog.game_catalog import transform,decode_payloads,parse_names,illustration_ids,scan_art,coverage_rows
@@ -51,3 +52,25 @@ class GameCatalogTests(unittest.TestCase):
             def cancel(*_):raise InterruptedError("cancelled")
             with self.assertRaises(InterruptedError):
                 scan_art([root],{123:"A"},lambda _:env,progress=cancel)
+
+    def test_raw_container_fallback(self):
+        texture=N(type=N(name="Texture2D"),read=lambda:N(m_Name="15287"))
+        bundle=N(type=N(name="AssetBundle"),read=lambda:N(m_Container=[("assets/card/images/illust/tcg/15287",None)]))
+        self.assertEqual(illustration_ids(N(container={},objects=[bundle,texture])),{15287})
+        bundle.read=lambda:N(m_Container=[("assets/card/images/illust/tcg/15287_info",None)])
+        self.assertEqual(illustration_ids(N(container={},objects=[bundle,texture])),set())
+
+    def test_direct_preview_checks_path_and_unique_texture_without_container_index(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=root/"ca"/"cae1e01a";p.parent.mkdir()
+            p.write_bytes(b"UnityFS\0fixture")
+            row={"id":"15287","bundle":p.name,"card":{"artId":15287,"catalogMethod":"direct_path"},"package":None}
+            texture=N(type=N(name="Texture2D"),path_id=7,read=lambda:N(m_Name="15287",m_Width=8,m_Height=8,image=Image.new("RGBA",(8,8),"red")))
+            env=N(container={},objects=[texture])
+            with patch("core.resources.thumbnails.reader",return_value=env):
+                self.assertEqual(selected_card_image(None,row,[root]).getpixel((0,0)),(255,0,0,255))
+                env.objects=[texture,texture]
+                with self.assertRaisesRegex(ValueError,"found 2"):selected_card_image(None,row,[root])
+                env.objects=[texture]
+                row["card"]["artId"]=123
+                with self.assertRaisesRegex(ValueError,"expected artwork path"):selected_card_image(None,row,[root])

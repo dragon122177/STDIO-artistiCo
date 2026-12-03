@@ -454,5 +454,7 @@
   "scan_direct_progress": "Looking up card paths {visited}/{total} · {matched} local candidates.",
   "scan_metadata_count": "Searching CARD data: {visited} resources · {matched}/3 tables.",
   "scan_direct_done": "Quick catalog: {matched} local candidates, {added} added, {unmapped} unmapped, {ambiguous} ambiguous. Illustration is verified when opened; use Catalog > Extract cards for a full scan.",
-  "retry_catalog": "Load cards"
+  "retry_catalog": "Load cards",
+  "copy_preview_error": "Copy diagnostic",
+  "preview_failed_reason": "Could not read illustration: {error}"
 }
