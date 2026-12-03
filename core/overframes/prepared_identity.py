@@ -13,7 +13,11 @@ def resolve_prepared(root,card,catalog,identifier=None,load=None):
     if ref in KNOWN or ref==gate:raise ValueError("Reserved registry resource.")
     path=target(root,ref);source=snapshot(path)
     candidates=[]
-    for obj in load(source).objects:
+    environment=load(source)
+    if card.get("catalogMethod")=="direct_path":
+        from core.catalog.game_catalog import illustration_ids
+        if card.get("artId") not in illustration_ids(environment):raise ValueError("Candidate is not a verified illustration.")
+    for obj in environment.objects:
         if obj.type.name!="Texture2D":continue
         tex=obj.read()
         try:art=art_identity(str(tex.m_Name))

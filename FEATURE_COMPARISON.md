@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.59
+# VH Studio Art — feature status v0.1.60
 
 
 | Function | VH Studio Art |
@@ -66,3 +66,5 @@ Startup and settings v0.1.57: move language and Git controls to Settings; automa
 Browsing v0.1.58: dark workspace, selected-card preview, direct composition entry, visible local catalog scan progress and automatic identity-resolution entry on Apply. Live game scan and apply remain unverified; automatic subject cutout/apply workflow is not yet integrated.
 
 Distribution v0.1.59: visible check button, determinate catalog inventory progress and cancellation, frozen Windows package and hash-checked release updates. Live game scan, packaged execution and update path require validation; no signed distribution yet.
+
+Catalog v0.1.60: direct CRC32 path lookup using local card names and known illustration paths, with lazy container/texture verification, explicit unmapped/ambiguous counts and exhaustive fallback. Real game performance and coverage remain unverified.

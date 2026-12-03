@@ -5,6 +5,7 @@ from core.resources.asset_reader import locate,reader
 from core.overframes.registration import art_identity
 from core.catalog.library import save_json
 from core.catalog.card_types import parse_types,backfill
+from core.catalog.fast_card_index import fast_card_index
 
 DATA_IDS={"indx":"414312b4","name":"650cbaa0","prop":"9441014c"}
 ALIASES={"card_indx":"indx","card_index":"indx","card_name":"name","card_prop":"prop"}
@@ -174,12 +175,18 @@ def scan_art(locations,names,loader=reader,include_candidates=False,progress=Non
     if include_candidates:report["candidates"]={art:sorted(refs) for art,refs in sorted(matches.items())}
     return cards,report
 
-def update_library(lib,locations,overrides=None,progress=None):
+def update_library(lib,locations,overrides=None,progress=None,fast=False):
     if progress:progress("metadata",0,0,0)
     names,props=decode_card_data(read_payloads(locations,overrides,progress=progress))
     types,ambiguous=parse_types(props)
-    if progress:progress("inventory",0,0,0)
-    cards,report=scan_art(locations,names,progress=progress)
+    cards=[]
+    if fast:
+        cards,report=fast_card_index(locations,names,progress=progress)
+    if not cards:
+        if progress:progress("inventory",0,0,0)
+        cards,report=scan_art(locations,names,progress=progress)
+        report["method"]="exhaustive"
+    report["unmapped"]=max(0,len(names)-len(cards)-report["ambiguous"])
     if not cards:raise ValueError("No verified illustration matches; prior catalog retained.")
     # Additive only: preserve all old rows, local registration IDs and imported names.
     db=lib.state.get("database_catalog",{})
@@ -196,7 +203,7 @@ def update_library(lib,locations,overrides=None,progress=None):
         current[ident]=c;used[ref]=ident;added+=1
     state={**lib.state,"database_catalog":{**db,"cards":list(current.values()),"resources":db.get("resources",[])}}
     state,classification=classify_state(state,names,types,ambiguous)
-    if progress:progress("art",report.get("visited",0),report["matched"],report.get("visited",0))
+    if progress:progress("direct" if report["method"]=="direct" else "art",report["visited"],report["matched"],report["visited"])
     save_json(lib.index,state);lib.state=state
     return {**report,"added":added,"conflicts":conflicts,**classification}
 

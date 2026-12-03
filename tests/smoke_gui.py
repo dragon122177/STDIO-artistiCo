@@ -97,7 +97,8 @@ def run_auto_connection():
         profile={"primary":primary,"fallback":None,"install":base/"game"}
         card={"cardId":123,"name":"Auto fixture","bundle":"ab123456","artId":123,"overframeBaseId":None,"cardType":"Link"}
         report={"decoded_names":1,"matched":1,"added":1,"ambiguous":0,"conflicts":0,"unreadable":0}
-        def extract(lib,locations,progress=None):
+        def extract(lib,locations,progress=None,fast=False):
+            assert fast
             assert locations==[primary]
             lib.state["cards"]=[card]
             return report

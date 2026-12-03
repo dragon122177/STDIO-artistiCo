@@ -450,5 +450,8 @@
   "scan_cancelling": "Cancelando lectura de cartas…",
   "scan_cancelled": "Lectura cancelada; catálogo anterior conservado.",
   "scan_inventory": "Contando recursos locales…",
-  "scan_progress_total": "Leyendo recursos {visited}/{total} · {matched} IDs encontrados."
+  "scan_progress_total": "Leyendo recursos {visited}/{total} · {matched} IDs encontrados.",
+  "scan_direct_progress": "Buscando rutas de cartas {visited}/{total} · {matched} candidatos locales.",
+  "scan_metadata_count": "Buscando datos CARD: {visited} recursos · {matched}/3 tablas.",
+  "scan_direct_done": "Catálogo rápido: {matched} candidatos locales, {added} añadidos, {unmapped} sin ruta, {ambiguous} ambiguos. La ilustración se verifica al abrirla; usa Catálogo > Extraer cartas para un escaneo completo."
 }

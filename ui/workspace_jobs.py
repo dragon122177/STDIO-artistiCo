@@ -33,11 +33,11 @@ class WorkspaceJobs:
             if latest:
                 stage,visited,matched,total=latest
                 if not getattr(self,"catalog_cancel",None) or not self.catalog_cancel.is_set():
-                    if stage=="art" and total:
+                    if stage in ("art","direct") and total:
                         self.catalog_bar.stop();self.catalog_bar.configure(mode="determinate",maximum=total,value=visited)
-                        self.status.set(self.t("scan_progress_total",visited=visited,total=total,matched=matched))
+                        self.status.set(self.t("scan_direct_progress" if stage=="direct" else "scan_progress_total",visited=visited,total=total,matched=matched))
                     else:
-                        self.status.set(self.t("game_read_metadata") if stage=="metadata" else self.t("scan_inventory"))
+                        self.status.set(self.t("scan_metadata_count",visited=visited,matched=matched) if stage=="metadata" and visited else self.t("game_read_metadata") if stage=="metadata" else self.t("scan_inventory"))
         try:ok,result=self.events.get_nowait()
         except queue.Empty:
             self.parent.after(100,self.poll);return
@@ -92,7 +92,7 @@ class WorkspaceJobs:
                 self.render();self.status.set(self.t("types_refresh_done",**result[1]))
             elif isinstance(result,tuple) and result[0]=="extracted":
                 self.availability={};self.availability_roots=();self.render()
-                self.status.set(self.t("extract_done",**result[1]))
+                self.status.set(self.t("scan_direct_done" if result[1].get("method")=="direct" else "extract_done",**result[1]))
                 if progress is not None:self.catalog_bar.configure(value=100)
             elif isinstance(result,tuple) and result[0]=="art_review":
                 self.status.set(self.t("library_hint"));self.show_art_review(result[1])

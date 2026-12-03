@@ -76,7 +76,7 @@ class ResourceActions:
             if cancel.is_set():raise InterruptedError("Catalog scan cancelled.")
             progress.put(event)
         def work():
-            try:return ("extracted",update_library(self.lib,locations,progress=report))
+            try:return ("extracted",update_library(self.lib,locations,progress=report,fast=True))
             except InterruptedError:return ("auto_catalog_cancelled",)
             except Exception as exc:return ("auto_catalog_error",str(exc))
         self.job(work)

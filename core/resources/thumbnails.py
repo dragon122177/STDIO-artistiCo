@@ -1,7 +1,7 @@
 """Bounded thumbnail generation; no ambiguous live texture selection."""
 import hashlib,os,tempfile
 from pathlib import Path
-from core.resources.asset_reader import locate,inspect,decode
+from core.resources.asset_reader import locate,inspect,decode,reader
 from core.catalog.library import load_applied
 from core.overframes.registration import art_identity
 
@@ -11,7 +11,14 @@ def selected_card_image(lib,row,locations):
         return load_applied(lib.package_path(row["package"]),int(row["id"]))
     source=locate(row["bundle"],locations)
     before=source.stat()
-    choices=inspect(source)
+    loader=reader
+    if (row.get("card") or {}).get("catalogMethod")=="direct_path":
+        from core.catalog.game_catalog import illustration_ids
+        environment=reader(source)
+        if (row["card"].get("artId") not in illustration_ids(environment)):
+            raise ValueError("Candidate is not a verified illustration.")
+        loader=lambda _:environment
+    choices=inspect(source,loader=loader)
     art=(row.get("card") or {}).get("artId")
     if art is not None:
         matches=[]
@@ -21,7 +28,7 @@ def selected_card_image(lib,row,locations):
             except ValueError:continue
         choices=matches
     if len(choices)!=1:raise ValueError("Select texture manually; no unique illustration.")
-    image=decode(source,choices[0])
+    image=decode(source,choices[0],loader=loader)
     after=source.stat()
     if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
         raise ValueError("Resource changed during preview.")
@@ -45,6 +52,7 @@ def thumbnail(lib,row,locations):
                 if im.width<=128 and im.height<=160:return im.convert("RGBA")
         except OSError:pass
     if row.get("package"):image=load_applied(source,int(row["id"]))
+    elif (row.get("card") or {}).get("catalogMethod")=="direct_path":image=selected_card_image(lib,row,locations)
     else:
         choices=inspect(source)
         art=(row.get("card") or {}).get("artId")
