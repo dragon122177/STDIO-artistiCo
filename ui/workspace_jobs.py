@@ -31,13 +31,22 @@ class WorkspaceJobs:
                 while True:latest=progress.get_nowait()
             except queue.Empty:pass
             if latest:
-                stage,visited,matched=latest
-                self.status.set(self.t("game_read_metadata") if stage=="metadata" else self.t("game_scan_progress",visited=visited,matched=matched))
+                stage,visited,matched,total=latest
+                if not getattr(self,"catalog_cancel",None) or not self.catalog_cancel.is_set():
+                    if stage=="art" and total:
+                        self.catalog_bar.stop();self.catalog_bar.configure(mode="determinate",maximum=total,value=visited)
+                        self.status.set(self.t("scan_progress_total",visited=visited,total=total,matched=matched))
+                    else:
+                        self.status.set(self.t("game_read_metadata") if stage=="metadata" else self.t("scan_inventory"))
         try:ok,result=self.events.get_nowait()
         except queue.Empty:
             self.parent.after(100,self.poll);return
         self.busy=False
         self.catalog_progress=None
+        if progress is not None:
+            self.catalog_bar.stop();self.catalog_bar.configure(mode="determinate",maximum=100,value=0)
+            self.catalog_cancel_button.configure(state="disabled")
+            self.catalog_cancel=None
         if ok:
             if isinstance(result,tuple) and result[0]=="transaction_preview":
                 confirm_apply(self,result)
@@ -68,6 +77,8 @@ class WorkspaceJobs:
             elif isinstance(result,tuple) and result[0]=="auto_discovery_error":
                 self.root_status.set(self.t("resource_disconnected"))
                 self.status.set(self.t("game_catalog_error",error=result[1]))
+            elif isinstance(result,tuple) and result[0]=="auto_catalog_cancelled":
+                self.status.set(self.t("scan_cancelled"))
             elif isinstance(result,tuple) and result[0]=="auto_catalog_error":
                 self.status.set(self.t("game_catalog_error",error=result[1]))
             elif isinstance(result,tuple) and result[0]=="profiles":
@@ -82,6 +93,7 @@ class WorkspaceJobs:
             elif isinstance(result,tuple) and result[0]=="extracted":
                 self.availability={};self.availability_roots=();self.render()
                 self.status.set(self.t("extract_done",**result[1]))
+                if progress is not None:self.catalog_bar.configure(value=100)
             elif isinstance(result,tuple) and result[0]=="art_review":
                 self.status.set(self.t("library_hint"));self.show_art_review(result[1])
             elif isinstance(result,tuple) and result[0]=="catalog_coverage":

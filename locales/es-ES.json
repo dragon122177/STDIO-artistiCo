@@ -443,5 +443,12 @@
   "preview_failed": "No se pudo obtener una ilustración única. Usa Ver texturas.",
   "preview_multiple": "Selecciona una sola carta.",
   "game_read_metadata": "Leyendo nombres y datos de cartas de Master Duel…",
-  "game_scan_progress": "Analizando recursos: {visited} archivos revisados · {matched} IDs de ilustración encontrados. Solo lectura; el catálogo se guardará al finalizar."
+  "game_scan_progress": "Analizando recursos: {visited} archivos revisados · {matched} IDs de ilustración encontrados. Solo lectura; el catálogo se guardará al finalizar.",
+  "check_updates": "Buscar actualizaciones",
+  "update_wait_idle": "Termina o cancela la tarea actual antes de instalar la actualización.",
+  "cancel_scan": "Cancelar lectura",
+  "scan_cancelling": "Cancelando lectura de cartas…",
+  "scan_cancelled": "Lectura cancelada; catálogo anterior conservado.",
+  "scan_inventory": "Contando recursos locales…",
+  "scan_progress_total": "Leyendo recursos {visited}/{total} · {matched} IDs encontrados."
 }

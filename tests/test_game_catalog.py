@@ -34,3 +34,20 @@ class GameCatalogTests(unittest.TestCase):
         rows=coverage_rows({1:"A",2:"B",3:"C"},{1:["ab123456","ab123456"],2:["cd123456","ab123456"]})
         self.assertEqual([r["status"] for r in rows],["unique","ambiguous","missing"])
         self.assertEqual(rows[1]["bundles"],["ab123456","cd123456"])
+
+    def test_inventory_progress_and_cancel(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);folder=root/"ab";folder.mkdir()
+            for ref in ("ab000001","ab000002"):
+                (folder/ref).write_bytes(b"UnityFS\0"+b"0"*16384)
+            obj=N(type=N(name="Texture2D"),read=lambda:N(m_Name="123"))
+            env=N(container={"assets/card/images/illust/tcg/a":None},objects=[obj])
+            events=[]
+            cards,report=scan_art([root],{123:"A"},lambda _:env,progress=lambda *e:events.append(e))
+            self.assertEqual(report["visited"],2)
+            self.assertEqual(report["ambiguous"],1)
+            self.assertEqual(events[0],("art",0,0,2))
+            self.assertEqual(events[-1],("art",2,1,2))
+            def cancel(*_):raise InterruptedError("cancelled")
+            with self.assertRaises(InterruptedError):
+                scan_art([root],{123:"A"},lambda _:env,progress=cancel)

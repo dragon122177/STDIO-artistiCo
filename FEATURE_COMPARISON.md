@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.58
+# VH Studio Art — feature status v0.1.59
 
 
 | Function | VH Studio Art |
@@ -64,3 +64,5 @@ Validation hotfix v0.1.56: normalize the temporary root in the bootstrap regress
 Startup and settings v0.1.57: move language and Git controls to Settings; automatic Steam profile discovery, safe selection on ambiguity, saved-root reuse and read-only initial catalog population in a worker. Existing catalogs are reused; live game extraction remains unverified.
 
 Browsing v0.1.58: dark workspace, selected-card preview, direct composition entry, visible local catalog scan progress and automatic identity-resolution entry on Apply. Live game scan and apply remain unverified; automatic subject cutout/apply workflow is not yet integrated.
+
+Distribution v0.1.59: visible check button, determinate catalog inventory progress and cancellation, frozen Windows package and hash-checked release updates. Live game scan, packaged execution and update path require validation; no signed distribution yet.

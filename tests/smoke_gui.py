@@ -21,6 +21,8 @@ def run(lang):
                 assert app.update_source_button.winfo_toplevel()==app
                 assert str(app.update_source_button).startswith(str(app.settings_tab)+".")
                 assert str(app.language_box).startswith(str(app.settings_tab)+".")
+                assert app.check_button.winfo_ismapped()
+                assert app.workspace.catalog_bar.winfo_exists()
                 with patch("studio.simpledialog.askstring",return_value="owner/project"),patch("studio.messagebox.askyesno",return_value=True):
                     app.update_source_button.invoke()
                 import updater

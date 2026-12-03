@@ -443,5 +443,12 @@
   "preview_failed": "No unique illustration found. Use View textures.",
   "preview_multiple": "Select one card.",
   "game_read_metadata": "Reading Master Duel card names and metadata…",
-  "game_scan_progress": "Scanning resources: {visited} files visited · {matched} illustration IDs found. Read-only; catalog will be saved when complete."
+  "game_scan_progress": "Scanning resources: {visited} files visited · {matched} illustration IDs found. Read-only; catalog will be saved when complete.",
+  "check_updates": "Check for updates",
+  "update_wait_idle": "Finish or cancel the current task before installing the update.",
+  "cancel_scan": "Cancel scan",
+  "scan_cancelling": "Cancelling card scan…",
+  "scan_cancelled": "Scan cancelled; previous catalog retained.",
+  "scan_inventory": "Counting local resources…",
+  "scan_progress_total": "Reading resources {visited}/{total} · {matched} IDs found."
 }

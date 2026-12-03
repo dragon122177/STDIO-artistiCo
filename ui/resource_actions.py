@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from core.resources.asset_reader import roots, set_roots
 from texture_window import TextureWindow
-import json,queue
+import json,queue,threading
 from core.catalog.library import safe_output
 from core.transactions.collection_export import checked_destination, forbidden_roots
 from core.resources.game_discovery import game_paths, profile_candidates, saved_resource_roots, is_game_install
@@ -70,12 +70,25 @@ class ResourceActions:
         locations=roots()
         if not locations:return
         self.catalog_progress=queue.Queue()
-        progress=self.catalog_progress
+        self.catalog_cancel=threading.Event()
+        progress=self.catalog_progress;cancel=self.catalog_cancel
+        def report(*event):
+            if cancel.is_set():raise InterruptedError("Catalog scan cancelled.")
+            progress.put(event)
         def work():
-            try:return ("extracted",update_library(self.lib,locations,progress=lambda *event:progress.put(event)))
+            try:return ("extracted",update_library(self.lib,locations,progress=report))
+            except InterruptedError:return ("auto_catalog_cancelled",)
             except Exception as exc:return ("auto_catalog_error",str(exc))
         self.job(work)
         self.status.set(self.t("game_catalog_loading"))
+        self.catalog_bar.configure(mode="indeterminate");self.catalog_bar.start(12)
+        self.catalog_cancel_button.configure(state="normal")
+
+    def cancel_catalog_scan(self):
+        cancel=getattr(self,"catalog_cancel",None)
+        if cancel is not None:
+            cancel.set();self.catalog_cancel_button.configure(state="disabled")
+            self.status.set(self.t("scan_cancelling"))
 
     def finish_auto_profiles(self,profiles):
         if not profiles:

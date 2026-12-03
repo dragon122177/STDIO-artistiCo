@@ -28,6 +28,7 @@ class Studio(tk.Tk):
         self.path=tk.StringVar(value=os.environ.pop("VH_STUDIO_RESOURCE",""))
         self.update_events=queue.Queue()
         self.update_busy=False
+        self.check_busy=False
         self.update_status=tk.StringVar(value=self.t("ready"))
         self.auto=tk.BooleanVar(value=updater.auto_enabled())
         self.status=tk.StringVar(value=self.t("select"))
@@ -41,6 +42,9 @@ class Studio(tk.Tk):
         header=ttk.Frame(outer);header.pack(fill="x",pady=(0,6))
         ttk.Label(header,text="VH Studio Art",font=("Segoe UI",20,"bold")).pack(side="left")
         ttk.Label(header,text="v"+VERSION).pack(side="left",padx=8)
+        self.check_button=ttk.Button(header,text=self.t("check_updates"),command=lambda:self.git_work(False))
+        self.check_button.pack(side="right")
+        ttk.Label(header,textvariable=self.update_status,wraplength=350).pack(side="right",padx=6)
         tabs=ttk.Notebook(outer);tabs.pack(fill="both",expand=True)
         library_tab=ttk.Frame(tabs,padding=8);tabs.add(library_tab,text=self.t("library_title"))
         editor_tab=ttk.Frame(tabs,padding=8);tabs.add(editor_tab,text=self.t("editor"))
@@ -92,15 +96,23 @@ class Studio(tk.Tk):
         row=ttk.Frame(updates);row.pack(fill="x")
         self.update_button=ttk.Button(row,text=self.t("update"),command=lambda:self.git_work(True))
         self.update_button.pack(side="left")
+        self.settings_check_button=ttk.Button(row,text=self.t("check_updates"),command=lambda:self.git_work(False))
+        self.settings_check_button.pack(side="left",padx=6)
         self.update_source_button=ttk.Button(row,text=self.t("update_source"),command=self.configure_update_source)
         self.update_source_button.pack(side="left",padx=6)
         ttk.Checkbutton(updates,text=self.t("auto"),variable=self.auto,command=self.save_auto).pack(anchor="w",pady=8)
         ttk.Label(updates,textvariable=self.update_status,wraplength=750).pack(anchor="w")
 
     def startup_update_check(self):
-        if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open or getattr(self.workspace,"profile_selection_open",False):
-            self.after(1000,self.startup_update_check);return
         self.git_work(False)
+
+    def apply_when_idle(self):
+        if not self.auto.get() or not updater.auto_enabled():return
+        if self.editor.active:
+            self.update_status.set(self.t("finish_editor"));return
+        if self.busy or self.workspace.busy or self.workspace.texture_open or self.check_busy or self.update_busy or getattr(self.workspace,"profile_selection_open",False):
+            self.after(1000,self.apply_when_idle);return
+        self.git_work(True)
 
     def open_card(self,tabs,tab,card,img,legacy=None,auto_frame=False):
         if self.editor.open_card(card,img,legacy,auto_frame):tabs.select(tab)
@@ -162,7 +174,7 @@ class Studio(tk.Tk):
             if not term or term in " ".join(map(str,translated)).casefold():
                 self.table.insert("","end",values=translated)
     def configure_update_source(self):
-        if self.update_busy or self.busy or self.workspace.busy or self.workspace.texture_open:return
+        if self.update_busy or self.check_busy or self.busy or self.workspace.busy or self.workspace.texture_open:return
         try:current=updater.load_source()
         except (OSError,ValueError):current=updater.REPOSITORY
         value=simpledialog.askstring(self.t("update_source"),self.t("update_source_prompt"),initialvalue=current,parent=self)
@@ -181,14 +193,20 @@ class Studio(tk.Tk):
             self.auto.set(updater.auto_enabled())
             messagebox.showerror(self.t("update"),str(e))
     def git_work(self,apply):
-        if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open or getattr(self.workspace,"profile_selection_open",False):return
+        if self.check_busy or self.update_busy:return
+        if apply and (self.busy or self.workspace.busy or self.workspace.texture_open or getattr(self.workspace,"profile_selection_open",False)):
+            self.update_status.set(self.t("update_wait_idle"));return
         if apply and self.editor.active:
             self.update_status.set(self.t("finish_editor"));return
-        self.update_busy=True
+        self.update_busy=bool(apply)
+        self.check_busy=not apply
+        self.check_button.configure(state="disabled")
+        self.settings_check_button.configure(state="disabled")
         self.update_button.configure(state="disabled")
         self.update_source_button.configure(state="disabled")
-        self.button.configure(state="disabled")
-        self.browse.configure(state="disabled")
+        if apply:
+            self.button.configure(state="disabled")
+            self.browse.configure(state="disabled")
         self.update_status.set(self.t("installing") if apply else self.t("checking"))
         def work():
             try:
@@ -199,18 +217,22 @@ class Studio(tk.Tk):
         try:kind,result=self.update_events.get_nowait()
         except queue.Empty:
             self.after(150,self.poll_update);return
-        self.update_busy=False
+        was_applying=self.update_busy
+        self.update_busy=False;self.check_busy=False
+        self.check_button.configure(state="normal")
+        self.settings_check_button.configure(state="normal")
         self.update_button.configure(state="normal")
         self.update_source_button.configure(state="normal")
-        self.button.configure(state="normal")
-        self.browse.configure(state="normal")
+        if was_applying:
+            self.button.configure(state="normal")
+            self.browse.configure(state="normal")
         if kind=="error":self.update_status.set(self.t("unavailable",error=result))
         elif kind=="checked":
             local,remote=result
             if local==remote:self.update_status.set(self.t("current",sha=local[:8]))
             else:
                 self.update_status.set(self.t("available",sha=remote[:8]))
-                if self.auto.get() and updater.auto_enabled():self.git_work(True)
+                if self.auto.get() and updater.auto_enabled():self.after_idle(self.apply_when_idle)
         elif result is None:self.update_status.set(self.t("already"))
         else:
             try:
@@ -250,4 +272,11 @@ class Studio(tk.Tk):
     def close(self):
         if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open:messagebox.showinfo("VH Studio Art",self.t("busy"))
         elif not self.editor.active or messagebox.askyesno("VH Studio Art",self.t("discard_editor")):self.destroy()
-if __name__=="__main__":Studio().mainloop()
+if __name__=="__main__":
+    import sys
+    if getattr(sys,"frozen",False):
+        import release_updater
+        if "--package-check" in sys.argv:
+            raise SystemExit(release_updater.package_check(ROOT))
+        if release_updater.forward_to_installed():raise SystemExit(0)
+    Studio().mainloop()

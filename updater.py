@@ -82,6 +82,9 @@ def parse_head(output):
     return parts[0]
 
 def check(root):
+    if getattr(sys,"frozen",False):
+        from release_updater import check
+        return check(load_source())
     source=load_source()
     local=checkout(root,source)
     remote=parse_head(git(root,"ls-remote","--exit-code",source_url(source),"refs/heads/main"))
@@ -95,6 +98,9 @@ def require_fast_forward(root,local,target):
         raise ValueError("Cannot verify a fast-forward update. Keep this checkout and install a fresh verified clone if the repository has moved or its history was rewritten. No local files were changed.") from exc
 
 def update(root):
+    if getattr(sys,"frozen",False):
+        from release_updater import update
+        return update(load_source())
     root=Path(root).resolve()
     # Cooperative lock shared by all updater instances in this checkout.
     lock=root/".git"/"vh-update.lock"
@@ -140,6 +146,9 @@ def restart(root, resource_path, full=False):
     # New process only after candidate tests and fast-forward succeed.
     env=dict(os.environ,VH_STUDIO_RESOURCE=resource_path,VH_STUDIO_FULL="1" if full else "0",
              VH_STUDIO_SKIP_CHECK="1")
+    if getattr(sys,"frozen",False):
+        from release_updater import restart
+        return restart(env)
     return subprocess.Popen([sys.executable,str(Path(root)/"studio.py")],cwd=root,env=env)
 
 def settings_path():
@@ -147,7 +156,7 @@ def settings_path():
 
 def auto_enabled():
     try:return settings_path().read_text(encoding="utf-8").strip()=="1"
-    except OSError:return False
+    except OSError:return bool(getattr(sys,"frozen",False))
 
 def save_auto(enabled):
     write_setting(settings_path(),"1" if enabled else "0")

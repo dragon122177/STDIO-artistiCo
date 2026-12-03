@@ -38,3 +38,37 @@ jobs:
       - name: GUI integration (Windows)
         if: runner.os == 'Windows'
         run: python -m tests.smoke_gui
+
+  windows-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: 'python -m pip install --only-binary=:all: --no-binary=tpk-ar -r requirements.txt -r requirements-ai.txt pyinstaller'
+      - name: Build single executable
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name VH-Studio-Art --add-data "frames;frames" --add-data "locales;locales" --collect-all UnityPy --collect-all tpk_ar --collect-all onnxruntime --copy-metadata UnityPy --copy-metadata Pillow --copy-metadata tpk-ar studio.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $p = Start-Process -FilePath (Resolve-Path dist/VH-Studio-Art.exe) -ArgumentList '--package-check' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VH-Studio-Art-Windows
+          path: dist/VH-Studio-Art.exe
+      - name: Publish validated release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = python -c "from version import VERSION; print(VERSION)"
+          gh release view "v$v" --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Release already exists; refusing overwrite." }
+          gh release create "v$v" dist/VH-Studio-Art.exe --target "${{ github.sha }}" --title "VH Studio Art $v" --notes "Windows standalone executable. Automated tests and frozen package check passed. Live game validation remains pending." --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

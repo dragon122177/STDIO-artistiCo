@@ -80,7 +80,7 @@ def read_known_payloads(locations,overrides=None,loader=reader):
     if set(found)!=set(DATA_IDS):raise ValueError("Required CARD TextAssets not found; supply current bundle IDs.")
     return found
 
-def discover_payloads(locations,loader=reader):
+def discover_payloads(locations,loader=reader,progress=None):
     """Find a mutually valid CARD set in one root, refusing conflicting candidates."""
     for location in locations:
         root=Path(location).resolve(strict=True)
@@ -91,6 +91,7 @@ def discover_payloads(locations,loader=reader):
                 ref=p.name
                 if not re.fullmatch("[0-9a-f]{8}",ref) or ref[:2]!=folder.name or p.is_symlink() or not p.is_file():continue
                 visited+=1
+                if progress and visited%100==0:progress("metadata",visited,len(found),0)
                 if visited>200000:raise ValueError("Resource inventory exceeds limit.")
                 try:
                     if not 64<=p.stat().st_size<=2*1024**2:continue
@@ -120,7 +121,7 @@ def discover_payloads(locations,loader=reader):
             return found,refs
     raise ValueError("No complete verified CARD set in a single root; supply current bundle IDs.")
 
-def read_payloads(locations,overrides=None,loader=reader):
+def read_payloads(locations,overrides=None,loader=reader,progress=None):
     # Explicit overrides never silently fall back to a different set.
     try:
         payloads=read_known_payloads(locations,overrides,loader)
@@ -128,7 +129,7 @@ def read_payloads(locations,overrides=None,loader=reader):
         return payloads
     except (OSError,RuntimeError,ValueError):
         if overrides:raise
-    return discover_payloads(locations,loader)[0]
+    return discover_payloads(locations,loader,progress=progress)[0]
 
 def read_data(locations,overrides=None,loader=reader):
     return decode_payloads(read_payloads(locations,overrides,loader))
@@ -145,7 +146,7 @@ def illustration_ids(env):
     return result
 
 def scan_art(locations,names,loader=reader,include_candidates=False,progress=None):
-    seen=set();matches={};failures=0;checked=0
+    seen=set();inventory=[];matches={};failures=0;checked=0
     for root in locations:
         root=Path(root).resolve(strict=True)
         for folder in sorted(root.iterdir()):
@@ -153,26 +154,31 @@ def scan_art(locations,names,loader=reader,include_candidates=False,progress=Non
             for p in sorted(folder.iterdir()):
                 ref=p.name
                 if ref in seen or not re.fullmatch("[0-9a-f]{8}",ref) or ref[:2]!=folder.name or p.is_symlink() or not p.is_file():continue
-                seen.add(ref)
-                if progress and len(seen)%250==0:progress("art",len(seen),len(matches))
+                seen.add(ref);inventory.append(p)
                 if len(seen)>200000:raise ValueError("Resource inventory exceeds limit.")
-                try:
-                    if not 16*1024<=p.stat().st_size<=16*1024**2:continue
-                    with p.open("rb") as stream:
-                        if stream.read(8)!=b"UnityFS\0":continue
-                    checked+=1
-                    for art in illustration_ids(loader(p))&names.keys():matches.setdefault(art,set()).add(ref)
-                except Exception:failures+=1
+                if progress and len(seen)%100==0:progress("inventory",len(seen),0,0)
+    total=len(inventory)
+    if progress:progress("art",0,0,total)
+    for index,p in enumerate(inventory,1):
+        if progress and index%25==0:progress("art",index-1,len(matches),total)
+        try:
+            if not 16*1024<=p.stat().st_size<=16*1024**2:continue
+            with p.open("rb") as stream:
+                if stream.read(8)!=b"UnityFS\0":continue
+            checked+=1
+            for art in illustration_ids(loader(p))&names.keys():matches.setdefault(art,set()).add(p.name)
+        except Exception:failures+=1
+    if progress:progress("art",total,len(matches),total)
     cards=[{"cardId":art,"artId":art,"overframeBaseId":None,"name":names[art],"bundle":next(iter(refs)),"cardType":""} for art,refs in sorted(matches.items()) if len(refs)==1]
-    report={"decoded_names":len(names),"matched":len(cards),"ambiguous":sum(len(r)>1 for r in matches.values()),"checked":checked,"unreadable":failures}
+    report={"visited":total,"decoded_names":len(names),"matched":len(cards),"ambiguous":sum(len(r)>1 for r in matches.values()),"checked":checked,"unreadable":failures}
     if include_candidates:report["candidates"]={art:sorted(refs) for art,refs in sorted(matches.items())}
     return cards,report
 
 def update_library(lib,locations,overrides=None,progress=None):
-    if progress:progress("metadata",0,0)
-    names,props=decode_card_data(read_payloads(locations,overrides))
+    if progress:progress("metadata",0,0,0)
+    names,props=decode_card_data(read_payloads(locations,overrides,progress=progress))
     types,ambiguous=parse_types(props)
-    if progress:progress("art",0,0)
+    if progress:progress("inventory",0,0,0)
     cards,report=scan_art(locations,names,progress=progress)
     if not cards:raise ValueError("No verified illustration matches; prior catalog retained.")
     # Additive only: preserve all old rows, local registration IDs and imported names.
@@ -190,6 +196,7 @@ def update_library(lib,locations,overrides=None,progress=None):
         current[ident]=c;used[ref]=ident;added+=1
     state={**lib.state,"database_catalog":{**db,"cards":list(current.values()),"resources":db.get("resources",[])}}
     state,classification=classify_state(state,names,types,ambiguous)
+    if progress:progress("art",report.get("visited",0),report["matched"],report.get("visited",0))
     save_json(lib.index,state);lib.state=state
     return {**report,"added":added,"conflicts":conflicts,**classification}
 

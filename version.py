@@ -1,2 +1,2 @@
 """Single application version for runtime surfaces."""
-VERSION="0.1.58"
+VERSION="0.1.59"
