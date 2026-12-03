@@ -1,0 +1,38 @@
+# Build
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+.vs/
+artifacts/
+
+# App runtime
+**/backups/
+**/images/
+**/bundles/
+*.log
+user.db
+**/user.db
+
+# Cloned reference trees (large) — keep local only
+.temp-refs/
+
+# Native / tooling
+*.dll
+!src/**/*.dll
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Secrets / local
+*.pfx
+.env
+.env.*
+
+# Large ML weights (downloaded on first use / via scripts/)
+**/models/sam2/
+**/models/realesrgan/
+*.onnx
+!src/**/*.onnx
