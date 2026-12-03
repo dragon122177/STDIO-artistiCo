@@ -1291,6 +1291,7 @@ LIMIT 1;";
                         var options = System.Text.Json.JsonSerializer.Deserialize<CustomOverframeStageState>(json);
                         if (options is not null)
                         {
+                            state.SubjectFit = Enum.IsDefined(options.SubjectFit) ? options.SubjectFit : SubjectFit.ArtWindowCover;
                             state.BackgroundStretch = options.BackgroundStretch;
                             state.CustomLore = options.CustomLore;
                             state.LoreColor = options.LoreColor;

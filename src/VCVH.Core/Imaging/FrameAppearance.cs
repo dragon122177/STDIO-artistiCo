@@ -5,6 +5,9 @@ using SixLabors.ImageSharp.Processing;
 
 namespace VCVH.Core.Imaging;
 
+public enum FrameTextureFit { Stretch, Cover, Contain, Tile }
+public enum SubjectFit { ArtWindowCover, CanvasFit, CanvasStretch }
+
 public enum FrameBlendMode { Normal, Multiply, Overlay, Screen, SoftLight }
 
 public sealed record FrameAppearanceSettings
@@ -18,12 +21,15 @@ public sealed record FrameAppearanceSettings
     public int TextureOpacity { get; init; } = 50;
     public int TextureScale { get; init; } = 100;
     public FrameBlendMode Blend { get; init; } = FrameBlendMode.Normal;
+    public FrameTextureFit TextureFit { get; init; } = FrameTextureFit.Stretch;
+    public bool TrimTexturePadding { get; init; } = true;
     public FrameAppearanceSettings Normalize() => this with
     {
         Red = Math.Clamp(Red, 0, 200), Green = Math.Clamp(Green, 0, 200),
         Blue = Math.Clamp(Blue, 0, 200), Mix = Math.Clamp(Mix, 0, 100),
         TextureOpacity = Math.Clamp(TextureOpacity, 0, 100), TextureScale = Math.Clamp(TextureScale, 25, 200),
-        Blend = Enum.IsDefined(Blend) ? Blend : FrameBlendMode.Normal
+        Blend = Enum.IsDefined(Blend) ? Blend : FrameBlendMode.Normal,
+        TextureFit = Enum.IsDefined(TextureFit) ? TextureFit : FrameTextureFit.Stretch
     };
 }
 
@@ -39,12 +45,11 @@ public static class FrameAppearance
         bool filter = s.FilterEnabled && s.Mix > 0 && (s.Red != 100 || s.Green != 100 || s.Blue != 100);
         bool overlay = s.TextureEnabled && s.TextureOpacity > 0 && texture is not null;
         if (!filter && !overlay) return;
-        using var tiled = overlay ? texture!.Clone(ctx => ctx.Resize(new ResizeOptions
-        {
-            Size = new Size(Math.Max(1, frame.Width * s.TextureScale / 100),
-                            Math.Max(1, frame.Height * s.TextureScale / 100)),
-            Mode = ResizeMode.Stretch, Sampler = KnownResamplers.Lanczos3
-        })) : null;
+        using var cropped = overlay && s.TrimTexturePadding ? TrimPadding(texture!) : null;
+        var input = cropped ?? texture;
+        using var tiled = overlay ? ResizeTexture(input!, frame.Width, frame.Height, s) : null;
+        int offsetX = tiled is null ? 0 : (frame.Width - tiled.Width) / 2;
+        int offsetY = tiled is null ? 0 : (frame.Height - tiled.Height) / 2;
         for (int y = 0; y < frame.Height; y++)
         {
             var row = frame.DangerousGetPixelRowMemory(y).Span;
@@ -62,7 +67,14 @@ public static class FrameAppearance
                 }
                 if (tiled is not null)
                 {
-                    var q = tiled[x % tiled.Width, y % tiled.Height];
+                    int sx = x - offsetX, sy = y - offsetY;
+                    if (s.TextureFit == FrameTextureFit.Tile)
+                    {
+                        sx = x % tiled.Width; sy = y % tiled.Height;
+                    }
+                    if ((uint)sx >= (uint)tiled.Width || (uint)sy >= (uint)tiled.Height)
+                    { row[x] = p; continue; }
+                    var q = tiled[sx, sy];
                     float t = mask * (q.A / 255f) * s.TextureOpacity / 100f;
                     p.R = Mix(p.R, Blend(p.R,q.R,s.Blend), t);
                     p.G = Mix(p.G, Blend(p.G,q.G,s.Blend), t);
@@ -73,6 +85,40 @@ public static class FrameAppearance
             }
         }
     }
+    private static Image<Rgba32>? TrimPadding(Image<Rgba32> image)
+    {
+        int left=image.Width, right=-1, top=image.Height, bottom=-1;
+        for(int y=0;y<image.Height;y++)
+        {
+            var row=image.DangerousGetPixelRowMemory(y).Span;
+            for(int x=0;x<row.Length;x++)
+                if(row[x].A>0) { left=Math.Min(left,x); right=Math.Max(right,x); top=Math.Min(top,y); bottom=Math.Max(bottom,y); }
+        }
+        if(right<left || bottom<top || (left==0 && top==0 && right==image.Width-1 && bottom==image.Height-1))
+            return null;
+        return image.Clone(ctx=>ctx.Crop(new Rectangle(left,top,right-left+1,bottom-top+1)));
+    }
+
+    private static Image<Rgba32> ResizeTexture(Image<Rgba32> texture, int w, int h, FrameAppearanceSettings s)
+    {
+        var zoom=s.TextureScale/100f;
+        int tw,th;
+        if(s.TextureFit==FrameTextureFit.Stretch)
+        { tw=w; th=h; } // exact full coverage; scale applies to the other modes
+        else if(s.TextureFit==FrameTextureFit.Tile)
+        { tw=Math.Max(1,(int)MathF.Round(w*zoom)); th=Math.Max(1,(int)MathF.Round(h*zoom)); }
+        else
+        {
+            float sx=w/(float)texture.Width, sy=h/(float)texture.Height;
+            float ratio=s.TextureFit==FrameTextureFit.Cover?Math.Max(sx,sy)*Math.Max(1f,zoom):Math.Min(sx,sy)*zoom;
+            tw=Math.Clamp((int)MathF.Round(texture.Width*ratio),1,4096);
+            th=Math.Clamp((int)MathF.Round(texture.Height*ratio),1,4096);
+            if(s.TextureFit==FrameTextureFit.Cover) { tw=Math.Max(w,tw); th=Math.Max(h,th); }
+        }
+        return texture.Clone(ctx=>ctx.Resize(new ResizeOptions
+        { Size=new Size(tw,th), Mode=ResizeMode.Stretch, Sampler=KnownResamplers.Lanczos3 }));
+    }
+
     private static byte Mix(byte original, float other, float t) =>
         (byte)Math.Clamp((int)MathF.Round(original + (other-original)*t), 0, 255);
 

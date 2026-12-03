@@ -252,6 +252,11 @@
                     <Slider x:Name="FrameTextureScaleSlider" Grid.Column="1" Minimum="25" Maximum="200" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FrameTextureScaleSlider, StringFormat={}{0:0}%}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                   </Grid>
+                    <TextBlock Text="Texture fit" Margin="0,6,0,3"/>
+                    <ComboBox x:Name="FrameTextureFitBox" SelectedIndex="0" Margin="0,0,0,4">
+                      <ComboBoxItem Content="Fill (Stretch)"/><ComboBoxItem Content="Cover"/><ComboBoxItem Content="Fit (Contain)"/><ComboBoxItem Content="Tile"/>
+                    </ComboBox>
+                    <CheckBox x:Name="TrimTexturePaddingBox" IsChecked="True" Content="Trim transparent outer padding" Margin="0,0,0,6"/>
                     <TextBlock Text="Blend mode" Margin="0,6,0,3"/>
                     <ComboBox x:Name="FrameBlendBox" SelectedIndex="0" Margin="0,0,0,6">
                       <ComboBoxItem Content="Normal"/><ComboBoxItem Content="Multiply"/><ComboBoxItem Content="Overlay"/><ComboBoxItem Content="Screen"/><ComboBoxItem Content="Soft Light"/>
@@ -283,6 +288,13 @@
                              Margin="8,0,0,0"
                              Foreground="{StaticResource TextBrush}"/>
                 </StackPanel>
+                <WrapPanel x:Name="SubjectFitControls" Margin="0,0,0,8">
+                  <Button Content="Center" Click="CenterSubject_Click"/>
+                  <Button Content="Art Cover" Click="CoverSubject_Click"/>
+                  <Button Content="Fit (Contain)" Click="FitSubject_Click"/>
+                  <Button Content="Fill (Stretch)" Click="StretchSubject_Click"/>
+                </WrapPanel>
+                <TextBlock x:Name="SubjectFitText" Text="Subject: Art Cover" Margin="0,0,0,6" Foreground="{StaticResource MutedBrush}"/>
                 <Expander x:Name="AdvancedSamExpander"
                           Header="Advanced"
                           IsExpanded="False"
@@ -315,7 +327,7 @@
                            FontWeight="SemiBold"
                            Foreground="{StaticResource TextBrush}"
                            Margin="0,0,0,6"/>
-                <TextBlock Text="Cover-fills the art hole only (lowest layer). Scale ×0.5–×4 (×1 = Cover, same as Art scale) and pan with H/V sliders (not drag). Stays matched to subject drag/scale when both layers come from card art (rembg subject). Defaults to this card's live art."
+                <TextBlock Text="Cover-fills the art hole only (lowest layer). Scale ×1–×4 (×1 = Cover) and pan with H/V sliders (not drag). Stays matched to subject drag/scale when both layers come from card art (rembg subject). Defaults to this card's live art."
                            Foreground="{StaticResource MutedBrush}"
                            TextWrapping="Wrap"
                            Margin="0,0,0,8"/>
@@ -333,9 +345,6 @@
                           ToolTip="Load this card's live art as the Cover background in the art hole."/>
                 </StackPanel>
                 <WrapPanel Margin="0,0,0,8" x:Name="ExtraBackgroundControls">
-                  <Button Content="Center" Click="CenterBackground_Click"/>
-                  <Button Content="Fit (Cover)" Click="FitBackground_Click"/>
-                  <Button Content="Fill (Stretch)" Click="StretchBackground_Click"/>
                   <Button Content="Export OF PNG" Click="ExportComposition_Click"/>
                   <Button Content="Export Frame PNG" Click="ExportFrame_Click"/>
                 </WrapPanel>
@@ -348,14 +357,14 @@
                              ToolTip="Shared with Art scale: ×1 = Cover fit into the art hole."/>
                   <Slider x:Name="BgScaleSlider"
                           Width="180"
-                          Minimum="0.5"
+                          Minimum="1"
                           Maximum="4"
                           Value="1"
                           TickFrequency="0.1"
                           IsSnapToTickEnabled="False"
                           VerticalAlignment="Center"
                           ValueChanged="BgScaleSlider_ValueChanged"
-                          ToolTip="×0.5–×4 relative to Cover (same range as Art scale). Below ×1 may not fill the hole."/>
+                          ToolTip="×0.5–×4 relative to Cover (same range as Art scale). Minimum ×1 keeps the art opening covered."/>
                   <TextBlock x:Name="BgScaleValueText"
                              Text="×1.00"
                              Width="48"

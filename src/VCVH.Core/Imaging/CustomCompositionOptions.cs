@@ -11,4 +11,5 @@ public sealed record CustomCompositionOptions(
     float LoreOpacity,
     Image<Rgba32>? LoreImage = null,
     FrameAppearanceSettings? FrameAppearance = null,
-    Image<Rgba32>? FrameTexture = null);
+    Image<Rgba32>? FrameTexture = null,
+    SubjectFit SubjectFit = SubjectFit.ArtWindowCover);

@@ -627,7 +627,8 @@ public static class OverFrameAutoArtComposer
         int subjectOffsetX = 0,
         int subjectOffsetY = 0,
         float subjectScale = 1f,
-        OverFrameComposeMode composeMode = OverFrameComposeMode.AutoFoilAndSubject)
+        OverFrameComposeMode composeMode = OverFrameComposeMode.AutoFoilAndSubject,
+        CustomCompositionOptions? custom = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(mask);
@@ -649,7 +650,8 @@ public static class OverFrameAutoArtComposer
             background: null,
             backgroundScale: 1f,
             backgroundOffsetX: 0,
-            backgroundOffsetY: 0);
+            backgroundOffsetY: 0,
+            custom: custom);
     }
 
     private enum SubjectComposeMode
@@ -745,40 +747,37 @@ public static class OverFrameAutoArtComposer
             EnsureArtWindowHole(frame, artWindow);
         }
 
-        var cover = Math.Max(
-            artWindow.Width / (float)source.Width,
-            artWindow.Height / (float)source.Height);
-        // CustomArtOnly: ×1 = Cover (same as background). Auto-create keeps the
-        // baked OverflowScale so rembg subjects still break the frame by default.
         var customArtOnly = composeMode == OverFrameComposeMode.CustomArtOnly;
-        var scale = customArtOnly
-            ? cover * subjectScale
-            : cover * OverflowScale * subjectScale;
-        var scaledSourceW = Math.Max(1, (int)MathF.Round(source.Width * scale));
-        var scaledSourceH = Math.Max(1, (int)MathF.Round(source.Height * scale));
-
-        var artCenterX = artWindow.Left + artWindow.Width / 2f;
-        var artCenterY = artWindow.Top + artWindow.Height / 2f;
-        // Pendulum-only: nudge the centered 3:4 cover down so the silhouette sits
-        // more naturally in the short art hole (see PendulumVerticalOffset).
-        // subjectOffsetX/Y move only the overflow subject; foil/frame base stay fixed
-        // (AutoFoilAndSubject). CustomArtOnly Cover background has its own scale/pan —
-        // subject offset moves Card Art only.
-        var verticalOffset = useSharedEffectLayout ? 0 : PendulumVerticalOffset;
-        var bgX = (int)MathF.Round(artCenterX - scaledSourceW / 2f);
-        var bgY = (int)MathF.Round(artCenterY - scaledSourceH / 2f) + verticalOffset;
-
-        var targetWidth = Math.Max(1, (int)MathF.Round(subject.Width * scale));
-        var targetHeight = Math.Max(1, (int)MathF.Round(subject.Height * scale));
+        var fit = customArtOnly ? custom?.SubjectFit ?? SubjectFit.ArtWindowCover : SubjectFit.ArtWindowCover;
+        var placement = fit == SubjectFit.ArtWindowCover
+            ? artWindow : new Rectangle(0, 0, Assets.OverFrameConstants.Width, Assets.OverFrameConstants.Height);
+        float sx = placement.Width / (float)source.Width;
+        float sy = placement.Height / (float)source.Height;
+        float scaleX, scaleY;
+        if (fit == SubjectFit.CanvasStretch)
+        { scaleX = sx * subjectScale; scaleY = sy * subjectScale; }
+        else
+        {
+            var uniform = fit == SubjectFit.CanvasFit ? Math.Min(sx, sy) : Math.Max(sx, sy);
+            scaleX = scaleY = uniform * subjectScale * (customArtOnly ? 1f : OverflowScale);
+        }
+        var scaledSourceW = Math.Max(1, (int)MathF.Round(source.Width * scaleX));
+        var scaledSourceH = Math.Max(1, (int)MathF.Round(source.Height * scaleY));
+        var centerX = placement.Left + placement.Width / 2f;
+        var centerY = placement.Top + placement.Height / 2f;
+        var verticalOffset = !useSharedEffectLayout && fit == SubjectFit.ArtWindowCover ? PendulumVerticalOffset : 0;
+        var bgX = (int)MathF.Round(centerX - scaledSourceW / 2f);
+        var bgY = (int)MathF.Round(centerY - scaledSourceH / 2f) + verticalOffset;
+        var targetWidth = Math.Max(1, (int)MathF.Round(subject.Width * scaleX));
+        var targetHeight = Math.Max(1, (int)MathF.Round(subject.Height * scaleY));
         using var resized = subject.Clone(ctx => ctx.Resize(new ResizeOptions
         {
             Size = new Size(targetWidth, targetHeight),
             Mode = ResizeMode.Stretch,
             Sampler = KnownResamplers.Lanczos3
         }));
-
-        var xOffset = bgX + (int)MathF.Round(bounds.Left * scale) + subjectOffsetX;
-        var yOffset = bgY + (int)MathF.Round(bounds.Top * scale) + subjectOffsetY;
+        var xOffset = bgX + (int)MathF.Round(bounds.Left * scaleX) + subjectOffsetX;
+        var yOffset = bgY + (int)MathF.Round(bounds.Top * scaleY) + subjectOffsetY;
 
         var writeLoreUnderlay = customArtOnly;
 

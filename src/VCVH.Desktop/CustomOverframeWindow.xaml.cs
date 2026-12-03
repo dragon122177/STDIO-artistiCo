@@ -266,7 +266,7 @@ public partial class CustomOverframeWindow : Window
             _offsetX = stage.SubjectOffsetX;
             _offsetY = stage.SubjectOffsetY;
 
-            _backgroundScale = OverFrameAutoArtComposer.ClampBackgroundScale(stage.BackgroundScale);
+            _backgroundScale = Math.Max(1f, OverFrameAutoArtComposer.ClampBackgroundScale(stage.BackgroundScale));
             _backgroundOffsetX = stage.BackgroundOffsetX;
             _backgroundOffsetY = stage.BackgroundOffsetY;
 
@@ -654,7 +654,7 @@ public partial class CustomOverframeWindow : Window
     /// while that pairing holds; skipped for custom BG / Pick manually… subject.
     /// </summary>
     private bool ShouldAutoMatchBackgroundToSubject() =>
-        !_stretchBackground && _backgroundIsCardArt
+        _subjectFit == SubjectFit.ArtWindowCover && !_stretchBackground && _backgroundIsCardArt
         && _subjectIsFromCardArt
         && _backgroundSource is not null
         && _subjectSource is not null;
@@ -684,7 +684,7 @@ public partial class CustomOverframeWindow : Window
         _updatingBgPanSliders = true;
         try
         {
-            BgScaleSlider.Value = matchedScale;
+            BgScaleSlider.Value = Math.Max(1f, matchedScale);
         }
         finally
         {
@@ -711,7 +711,7 @@ public partial class CustomOverframeWindow : Window
             _updatingBgPanSliders = false;
         }
 
-        _backgroundScale = matchedScale;
+        _backgroundScale = Math.Max(1f, matchedScale);
         _backgroundOffsetX = panX;
         _backgroundOffsetY = panY;
         UpdateBackgroundTransformLabels();
@@ -772,7 +772,7 @@ public partial class CustomOverframeWindow : Window
 
     private async Task ApplyBackgroundTransformChangeAsync()
     {
-        var scale = GetBackgroundScale();
+        var scale = Math.Max(1f, GetBackgroundScale());
         var panX = (int)Math.Round(BgPanHSlider.Value);
         var panY = (int)Math.Round(BgPanVSlider.Value);
         if (Math.Abs(scale - _backgroundScale) < 0.0001f
@@ -1417,6 +1417,8 @@ public partial class CustomOverframeWindow : Window
         _offsetX = 0;
         _offsetY = 0;
         _subjectScale = DefaultSubjectScale;
+        _subjectFit = SubjectFit.ArtWindowCover;
+        UpdateSubjectFitLabel();
         ArtScaleSlider.Value = DefaultSubjectScale;
         UpdateArtScaleLabel();
         ClearSubjectOverlay();
@@ -1610,7 +1612,7 @@ public partial class CustomOverframeWindow : Window
                     subjectOffsetX: offsetX,
                     subjectOffsetY: offsetY,
                     subjectScale: subjectScale,
-                    composeMode: OverFrameComposeMode.CustomArtOnly);
+                    composeMode: OverFrameComposeMode.CustomArtOnly, custom: custom);
                 return (EncodePreviewPng(baseLayer), EncodePreviewPng(subjectLayer));
             });
         }
@@ -1851,6 +1853,7 @@ public partial class CustomOverframeWindow : Window
         {
             FrameStyle = frameStyle.ToString(),
             SubjectScale = _subjectScale,
+            SubjectFit = _subjectFit,
             SubjectOffsetX = _offsetX,
             SubjectOffsetY = _offsetY,
             BackgroundScale = _backgroundScale,
@@ -1896,6 +1899,7 @@ public partial class CustomOverframeWindow : Window
         _busy = busy;
         RecoveryControls.IsEnabled = !busy;
         FrameStylingPanel.IsEnabled = !busy;
+        SubjectFitControls.IsEnabled = !busy;
         ExtraBackgroundControls.IsEnabled = !busy;
         LoreControls.IsEnabled = !busy;
         PickBackgroundButton.IsEnabled = !busy;

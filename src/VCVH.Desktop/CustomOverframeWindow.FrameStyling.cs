@@ -37,7 +37,11 @@ public partial class CustomOverframeWindow
         FrameTextureBox.Checked += (_, _) => FrameControlsChanged();
         FrameTextureBox.Unchecked += (_, _) => FrameControlsChanged();
         FrameBlendBox.SelectionChanged += (_, _) => FrameControlsChanged();
+        FrameTextureFitBox.SelectionChanged += (_, _) => FrameControlsChanged();
+        TrimTexturePaddingBox.Checked += (_, _) => FrameControlsChanged();
+        TrimTexturePaddingBox.Unchecked += (_, _) => FrameControlsChanged();
         FramePresetBox.SelectionChanged += (_, _) => ApplyFramePreset();
+        FrameTextureScaleSlider.IsEnabled = false;
     }
 
     private void FrameControlsChanged()
@@ -50,8 +54,11 @@ public partial class CustomOverframeWindow
             Mix = (int)FrameMixSlider.Value,
             TextureEnabled = FrameTextureBox.IsChecked == true,
             TextureOpacity = (int)FrameTextureOpacitySlider.Value, TextureScale = (int)FrameTextureScaleSlider.Value,
-            Blend = (FrameBlendMode)Math.Max(0, FrameBlendBox.SelectedIndex)
+            Blend = (FrameBlendMode)Math.Max(0, FrameBlendBox.SelectedIndex),
+            TextureFit = (FrameTextureFit)Math.Max(0, FrameTextureFitBox.SelectedIndex),
+            TrimTexturePadding = TrimTexturePaddingBox.IsChecked == true
         }.Normalize();
+        FrameTextureScaleSlider.IsEnabled = _frameAppearance.TextureFit != FrameTextureFit.Stretch;
         QueueFramePreview();
     }
 
@@ -77,6 +84,9 @@ public partial class CustomOverframeWindow
             FrameTextureOpacitySlider.Value = _frameAppearance.TextureOpacity;
             FrameTextureScaleSlider.Value = _frameAppearance.TextureScale;
             FrameBlendBox.SelectedIndex = (int)_frameAppearance.Blend;
+            FrameTextureFitBox.SelectedIndex = (int)_frameAppearance.TextureFit;
+            TrimTexturePaddingBox.IsChecked = _frameAppearance.TrimTexturePadding;
+            FrameTextureScaleSlider.IsEnabled = _frameAppearance.TextureFit != FrameTextureFit.Stretch;
             FramePresetBox.SelectedIndex = 0;
         }
         finally { _restoringFrameControls = false; }
@@ -156,7 +166,7 @@ public partial class CustomOverframeWindow
     {
         _frameTextureImage?.Dispose(); _frameTextureImage = null; _frameTexturePng = null;
         FrameTextureName.Text = "No texture selected";
-        ShowFrameControls(_frameAppearance with { TextureEnabled=false,TextureOpacity=50,TextureScale=100,Blend=FrameBlendMode.Normal });
+        ShowFrameControls(_frameAppearance with { TextureEnabled=false,TextureOpacity=50,TextureScale=100,Blend=FrameBlendMode.Normal,TextureFit=FrameTextureFit.Stretch,TrimTexturePadding=true });
         QueueFramePreview();
     }
 

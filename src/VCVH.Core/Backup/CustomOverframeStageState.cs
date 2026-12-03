@@ -15,6 +15,7 @@ public sealed class CustomOverframeStageState
     /// <summary>Frame style name (solid or OfGradient*); compose maps via <see cref="CardFrameTemplates.ToOfGradientStyle"/>.</summary>
     public string FrameStyle { get; set; } = nameof(CardFrameStyle.Effect);
 
+    public SubjectFit SubjectFit { get; set; } = SubjectFit.ArtWindowCover;
     public float SubjectScale { get; set; } = 1.5f;
     public int SubjectOffsetX { get; set; }
     public int SubjectOffsetY { get; set; }
