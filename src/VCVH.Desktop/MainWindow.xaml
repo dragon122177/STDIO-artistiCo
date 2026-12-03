@@ -120,6 +120,7 @@
                 <Button x:Name="SelectImageButton" Content="Select image…" Click="SelectImage_Click"/>
                 <Button x:Name="ReplaceArtButton" Content="Replace art" Click="Replace_Click" Background="{StaticResource AccentBrush}"
                         ToolTip="Opens a before/after comparison. Confirm writes to the game (with backup); Cancel aborts."/>
+                <Button Content="Add to ZIP" Click="AddCardToZip_Click" ToolTip="Queue the current standard card artwork"/>
                 <Button x:Name="ExtractPngButton" Content="Extract PNG" Click="Extract_Click"/>
                 <Button x:Name="RestoreBackupButton" Content="Restore backup" Click="Restore_Click"/>
                 <Button x:Name="CardArtOpenOfButton" Content="Open in Over-Frame" Click="CardArtOpenInOverFrame_Click" Margin="12,0,0,0"
@@ -465,6 +466,7 @@
                   <Button x:Name="AccessoryAddFrameButton" Content="Add sleeve frame…" Click="AccessoryAddFrame_Click" IsEnabled="False" ToolTip="Overlay a PNG frame on the existing sleeve without recropping the artwork"/>
                   <Button Content="Restore backup" Click="AccessoryRestore_Click"/>
                   <Button Content="Export preview PNG" Click="AccessoryExport_Click"/>
+                  <Button Content="Add to ZIP" Click="AddAccessoryToZip_Click"/>
                 </WrapPanel>
                 <Image x:Name="AccessoryPreviewImage" Stretch="Uniform" MaxHeight="520" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
               </DockPanel>
@@ -810,6 +812,33 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
           <StackPanel>
             <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="Standard mod ZIP" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="Use Add to ZIP in Card Art and Accessories. Mix normal cards, sleeves and profile icons. The archive includes the actual installed bundles and a mandatory resource list." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <DataGrid x:Name="StandardZipList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" Height="200">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="*"/>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*"/>
+                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="*"/>
+                    <DataGridTextColumn Header="Bundle codes" Binding="{Binding Codes}" Width="2*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <WrapPanel Margin="0,8,0,8">
+                  <Button Content="Remove selected" Click="StandardZipRemove_Click"/>
+                  <Button Content="Clear queue" Click="StandardZipClear_Click"/>
+                </WrapPanel>
+                <TextBlock Text="README description (appears first)" FontWeight="SemiBold"/>
+                <TextBox x:Name="StandardZipDescription" AcceptsReturn="True" TextWrapping="Wrap" Height="95" VerticalScrollBarVisibility="Auto" Margin="0,4,0,8"/>
+                <TextBlock Text="Additional README notes (optional)" FontWeight="SemiBold"/>
+                <TextBox x:Name="StandardZipNotes" AcceptsReturn="True" TextWrapping="Wrap" Height="65" VerticalScrollBarVisibility="Auto" Margin="0,4,0,8"/>
+                <WrapPanel>
+                  <Button Content="Preview README" Click="StandardZipPreview_Click"/>
+                  <Button Content="Export mod ZIP…" Click="StandardZipExport_Click" Background="{StaticResource AccentBrush}"/>
+                </WrapPanel>
+                <TextBlock x:Name="StandardZipStatus" Text="Queue is empty." TextWrapping="Wrap" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
               <DockPanel>
                 <TextBlock x:Name="ImportExportHeader" DockPanel.Dock="Top" Text="Mod pack/unpack"
                            FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -880,7 +909,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.19"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.20"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

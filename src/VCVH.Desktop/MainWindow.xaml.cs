@@ -280,6 +280,7 @@ public partial class MainWindow : Window
 
     private void SetGamePath(string path)
     {
+        if(!string.Equals(GamePathBox.Text,path,StringComparison.OrdinalIgnoreCase)) ClearStandardZipQueue();
         GamePathBox.Text = path;
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();

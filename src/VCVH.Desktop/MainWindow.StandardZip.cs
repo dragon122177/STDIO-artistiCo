@@ -1,0 +1,95 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using VCVH.Core.Services;
+
+namespace VCVH.Desktop;
+
+public partial class MainWindow
+{
+    private readonly List<StandardModItem> _standardZipQueue=new();
+
+    private void ClearStandardZipQueue()
+    {
+        _standardZipQueue.Clear();RefreshStandardZipList();
+    }
+    private void RefreshStandardZipList()
+    {
+        if(StandardZipList is null||StandardZipStatus is null)return;
+        StandardZipList.ItemsSource=_standardZipQueue.ToArray();
+        StandardZipStatus.Text=$"{_standardZipQueue.Count} resources queued.";
+    }
+
+    private void QueueStandardItem(StandardModItem item)
+    {
+        var updated=_standardZipQueue.Where(x=>x.Category!=item.Category||x.Id!=item.Id).Append(item).ToArray();
+        StandardModZip.ValidateSelection(updated);
+        _standardZipQueue.Clear();_standardZipQueue.AddRange(updated);
+        RefreshStandardZipList();
+        Status($"Added to ZIP: {item.Name} ({_standardZipQueue.Count} resources)");
+    }
+    private void AddCardToZip_Click(object sender,RoutedEventArgs e)
+    {
+        if(_selected is null||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
+        try{QueueStandardItem(StandardModItem.Card(_selected));}
+        catch(Exception ex){MessageBox.Show(this,ex.Message,"ZIP export",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    }
+    private void AddAccessoryToZip_Click(object sender,RoutedEventArgs e)
+    {
+        if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not VCVH.Core.Data.AccessoryGroup group)return;
+        try{QueueStandardItem(StandardModItem.Accessory(group));}
+        catch(Exception ex){MessageBox.Show(this,ex.Message,"ZIP export",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    }
+    private void StandardZipRemove_Click(object sender,RoutedEventArgs e)
+    {
+        foreach(var item in StandardZipList.SelectedItems.Cast<StandardModItem>().ToArray())_standardZipQueue.Remove(item);
+        RefreshStandardZipList();
+    }
+    private void StandardZipClear_Click(object sender,RoutedEventArgs e)=>ClearStandardZipQueue();
+
+    private void StandardZipPreview_Click(object sender,RoutedEventArgs e)
+    {
+        var preview=new Window{Owner=this,Title="README preview",Width=690,Height=620,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+        preview.Content=new TextBox{Text=StandardModZip.BuildReadme(StandardZipDescription.Text,_standardZipQueue,StandardZipNotes.Text),
+            IsReadOnly=true,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(12)};
+        preview.ShowDialog();
+    }
+
+    private async void StandardZipExport_Click(object sender,RoutedEventArgs e)
+    {
+        if(_uiBusyDepth>0||_accessoryEditing||_accessoryScan is not null)return;
+        if(_standardZipQueue.Count==0){StandardZipStatus.Text="Add resources to the ZIP first.";return;}
+        string player=GamePathBox.Text,description=StandardZipDescription.Text,notes=StandardZipNotes.Text;
+        var items=_standardZipQueue.ToArray();
+        var dialog=new SaveFileDialog{Filter="Mod archive (*.zip)|*.zip",DefaultExt=".zip",AddExtension=true,FileName="VCVH mods.zip"};
+        if(dialog.ShowDialog(this)!=true)return;
+        SetUiBusy(true);
+        try
+        {
+            // Explicitly verify the live gate before exporting any normal card; never package OF resources by accident.
+            if(items.Any(x=>x.Category=="Card"))
+            {
+                if(_database is null||_overFrameService is null)throw new InvalidOperationException("Open the card database first.");
+                var database=_database;var service=_overFrameService;
+                var gate=await Task.Run(()=>service.ReadGate(player,database,allowFullScan:true));
+                if(gate is null)throw new InvalidOperationException("Cannot verify the over-frame gate. Locate it in Tools before exporting standard cards.");
+                foreach(var item in items.Where(x=>x.Category=="Card"))
+                {
+                    if(!int.TryParse(item.Id,out int id))throw new InvalidDataException("Invalid card ID.");
+                    var card=database.GetById(id);
+                    if(card is null||card.IsOverframe||gate.Contains(id)||gate.Contains(card.ArtId??id)||
+                        !string.Equals(card.Bundle,item.Files[0].Bundle,StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Card is over-framed or its catalog entry changed: "+item.Name);
+                }
+            }
+            var progress=new Progress<string>(s=>{StandardZipStatus.Text=s;Status(s);});
+            await Task.Run(()=>StandardModZip.Export(player,items,dialog.FileName,description,notes,progress));
+            StandardZipStatus.Text=$"Exported {items.Length} resources to {dialog.FileName}";
+            Status(StandardZipStatus.Text);
+        }
+        catch(Exception ex){StandardZipStatus.Text="Export failed: "+ex.Message;Status(StandardZipStatus.Text);}
+        finally{SetUiBusy(false);}
+    }
+}
