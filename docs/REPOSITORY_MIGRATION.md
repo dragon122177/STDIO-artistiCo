@@ -24,7 +24,7 @@ The official destination is https://github.com/dragon122177/STDIO-artistiCo. A n
 
 ## Fresh-install acceptance checklist
 
-1. Fresh clone, Python 3.12 with Tk and Git. Run Instalar-Editor.bat; do not copy a venv from another folder.
-2. Run Diagnosticar-Instalacion.bat or `python preflight.py --json`. READY verifies pinned packages, startup imports, 34 frames and translation keys, not actual model or game compatibility.
+1. Fresh clone, Python 3.13 or 3.12 with Tk and Git. Run Start-VH-Studio-Art.bat; do not copy a venv from another folder.
+2. Run `Start-VH-Studio-Art.bat --check`. READY verifies pinned packages, startup imports, 34 frames and translation keys, not actual model or game compatibility.
 3. Run Start-VH-Studio-Art.bat and confirm the version. Explicitly select the new trusted update source if an old local setting persists. Check existing library and backup locations.
 4. Open/export/reopen a synthetic Custom Overframe project, then follow GAME_VALIDATION.md before touching live resources. Keep the prior checkout until the new install passes.

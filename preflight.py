@@ -12,7 +12,7 @@ def report(root=ROOT):
     def run(name,fn):
         try:add(name,"pass",**fn())
         except Exception as exc:add(name,"fail",error_type=type(exc).__name__)
-    add("python","pass" if sys.version_info[:2]==(3,12) else "warn",version=platform.python_version(),tested="3.12")
+    add("python","pass" if sys.version_info[:2] in ((3,12),(3,13)) else "warn",version=platform.python_version(),tested="3.12 / 3.13")
     try:
         pins=dict(line.split("==",1) for line in (root/"requirements.txt").read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#"))
         if not pins:raise ValueError("Empty requirements")

@@ -8,13 +8,18 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
+        python: ["3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
       - run: 'python -m pip install --only-binary=:all: --no-binary=tpk-ar -r requirements.txt'
+      - name: Windows single-launcher fresh installation
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call Start-VH-Studio-Art.bat --check
       - name: Base installation preflight
         run: python preflight.py --json
       - name: Base unit tests (AI optional)

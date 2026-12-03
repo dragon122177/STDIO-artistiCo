@@ -1,10 +1,10 @@
 # VH Studio Art
 
-Development preview **0.1.54** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.55** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
-- Windows: run `Instalar-Editor.bat`, then `Start-VH-Studio-Art.bat`.
-- Python 3.12 with Tk, pinned dependencies in `requirements.txt`.
+- Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
+- Run the same BAT with `--check` for installation diagnostics or `--ai` to install optional ONNX dependencies. A healthy environment is reused without reinstalling.
 - Git clone required for the built-in updater; local data stays outside Git. See [repository migration](docs/REPOSITORY_MIGRATION.md) before changing the update origin.
 
 ## Workspace
@@ -41,8 +41,8 @@ Optional SAM 3 text segmentation and ViTMatte boundary refinement use trusted lo
 
 CARD data: known bundle IDs first, then read-only discovery of a complete consistent set when no explicit override is entered. Pendulum texture tools support explicit 512 × 683 PNG export and verified 512 × 1024 replacement ZIP conversion for catalog-confirmed Pendulum cards. Native export remains unchanged.
 
-Fresh installation: Python 3.12 + Git, then Instalar-Editor.bat, Diagnosticar-Instalacion.bat, Start-VH-Studio-Art.bat. Optional AI dependencies install separately. The preflight report does not include local paths or access game assets.
+Fresh installation: Python 3.13 or 3.12 + Git, then Start-VH-Studio-Art.bat. The preflight report does not include local paths or access game assets.
 
 ## Repository
 
-The official update source is `dragon122177/STDIO-artistiCo`. Clone this repository into a new folder, run the installer, then the diagnostic and launcher. If you previously saved a different update source, select this repository explicitly in Configure update source. Keep local projects, library and backups outside Git. Do not force-reset an unrelated checkout.
+The official update source is `dragon122177/STDIO-artistiCo`. Clone this repository into a new folder, run the single launcher. If you previously saved a different update source, select this repository explicitly in Configure update source. Keep local projects, library and backups outside Git. Do not force-reset an unrelated checkout.

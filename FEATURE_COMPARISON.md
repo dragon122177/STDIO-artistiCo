@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.54
+# VH Studio Art — feature status v0.1.55
 
 
 | Function | VH Studio Art |
@@ -56,3 +56,5 @@ Hotfix v0.1.52: correct NUL byte literals in discovery and regression fixtures.
 Installation v0.1.53: RGBA resampling regression fix, optional AI tests skip without numpy, read-only preflight, explicit Python 3.12 venv and base/AI checks on both OSes.
 
 Migration v0.1.54: application snapshot, new default updater origin, existing tests and frame assets retained. Local model weights and actual game behavior remain unverified.
+
+Launcher v0.1.55: one Windows BAT, Python 3.13/3.12 detection, isolated dependency repair, optional --check and --ai, no automatic deletion of existing environments. CI matrix expanded to both Python versions.
