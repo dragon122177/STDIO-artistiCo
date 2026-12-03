@@ -24,10 +24,20 @@ class WorkspaceJobs:
         threading.Thread(target=run,daemon=True).start()
 
     def poll(self):
+        progress=getattr(self,"catalog_progress",None)
+        if progress is not None:
+            latest=None
+            try:
+                while True:latest=progress.get_nowait()
+            except queue.Empty:pass
+            if latest:
+                stage,visited,matched=latest
+                self.status.set(self.t("game_read_metadata") if stage=="metadata" else self.t("game_scan_progress",visited=visited,matched=matched))
         try:ok,result=self.events.get_nowait()
         except queue.Empty:
             self.parent.after(100,self.poll);return
         self.busy=False
+        self.catalog_progress=None
         if ok:
             if isinstance(result,tuple) and result[0]=="transaction_preview":
                 confirm_apply(self,result)

@@ -436,5 +436,12 @@
   "game_catalog_cached": "Juego conectado. Catálogo local cargado; puedes actualizarlo desde Catálogo.",
   "game_catalog_loading": "Leyendo cartas de Master Duel en segundo plano (solo lectura). La primera carga puede tardar.",
   "game_catalog_error": "No se pudo completar la carga automática: {error}. Usa Juego > Conectar recursos o Catálogo > Extraer cartas para reintentar.",
-  "game_or_resource_folder": "Selecciona la carpeta de Master Duel o la carpeta de recursos 0000"
+  "game_or_resource_folder": "Selecciona la carpeta de Master Duel o la carpeta de recursos 0000",
+  "selected_card_preview": "Carta seleccionada",
+  "preview_select_card": "Selecciona una carta para ver su ilustración.",
+  "preview_reading": "Leyendo ilustración…",
+  "preview_failed": "No se pudo obtener una ilustración única. Usa Ver texturas.",
+  "preview_multiple": "Selecciona una sola carta.",
+  "game_read_metadata": "Leyendo nombres y datos de cartas de Master Duel…",
+  "game_scan_progress": "Analizando recursos: {visited} archivos revisados · {matched} IDs de ilustración encontrados. Solo lectura; el catálogo se guardará al finalizar."
 }

@@ -464,8 +464,18 @@ class Editor:
         if not self.allowed() or not self.active or self.apply_callback is None:return
         if self.art is None and self.background is None:
             messagebox.showinfo("VH Studio Art",self.t("apply_needs_art"));return
-        if not self.card or not self.card.get("artId") or not self.card.get("overframeBaseId"):
-            messagebox.showinfo("VH Studio Art",self.t("identity_pending_export"));return
+        if not self.card:
+            messagebox.showinfo("VH Studio Art",self.t("choose_card_first"));return
+        if not self.card.get("artId") or not self.card.get("overframeBaseId"):
+            if self.identity_callback is None:
+                messagebox.showinfo("VH Studio Art",self.t("identity_pending_export"));return
+            original=self.card
+            def resolved(meta):
+                if self.card is not original:return
+                self.card={**original,**meta}
+                if self.card.get("artId") and self.card.get("overframeBaseId"):
+                    self.parent.after_idle(self.apply_current)
+            self.identity_callback(dict(original),resolved);return
         try:
             card=card_meta(self.card)
             image=self.result()

@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.57** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.58** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
@@ -48,3 +48,5 @@ Fresh installation: Python 3.13 or 3.12 + Git, then Start-VH-Studio-Art.bat. The
 ## Repository
 
 The official update source is `dragon122177/STDIO-artistiCo`. Clone this repository into a new folder, run the single launcher. If you previously saved a different update source, select this repository explicitly in Configure update source. Keep local projects, library and backups outside Git. Do not force-reset an unrelated checkout.
+
+Card browsing: select a card for an asynchronous full-resolution illustration preview. Open the selected art directly in the composition editor, or inspect textures manually. Initial catalog scanning reports file counts and discovered illustration IDs; ambiguous identities are not published as verified cards. Dark workspace theme; applying still requires verified registration identity and a confirmed backup transaction.

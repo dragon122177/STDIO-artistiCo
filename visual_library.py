@@ -24,7 +24,7 @@ class Gallery:
     def __init__(self,parent,tree,t,ready,open_card):
         self.tree,self.t,self.ready,self.open_card=tree,t,ready,open_card
         self.frame=ttk.Frame(parent)
-        self.canvas=tk.Canvas(self.frame,highlightthickness=0,takefocus=True)
+        self.canvas=tk.Canvas(self.frame,highlightthickness=0,takefocus=True,bg="#151b22")
         scroll=ttk.Scrollbar(self.frame,orient="vertical",command=self.canvas.yview)
         scroll.pack(side="right",fill="y");self.canvas.pack(fill="both",expand=True)
         self.canvas.configure(yscrollcommand=scroll.set)
@@ -64,19 +64,19 @@ class Gallery:
         height=math.ceil(len(self.rows)/self.columns)*TILE_H
         self.canvas.configure(scrollregion=(0,0,self.columns*TILE_W,max(height,1)))
         if not self.rows:
-            self.canvas.create_text(12,15,anchor="nw",text=self.t("gallery_empty"),fill="#68717d");return
+            self.canvas.create_text(12,15,anchor="nw",text=self.t("gallery_empty"),fill="#9ba9b8");return
         for i,row in enumerate(self.rows):
             x=(i%self.columns)*TILE_W;y=(i//self.columns)*TILE_H
             tag="tile"+str(i)
-            box=self.canvas.create_rectangle(x+4,y+4,x+TILE_W-4,y+TILE_H-4,fill="#f1f3f5",outline="#c7cdd4",width=1,tags=(tag,))
+            box=self.canvas.create_rectangle(x+4,y+4,x+TILE_W-4,y+TILE_H-4,fill="#232d38",outline="#3c4a58",width=1,tags=(tag,))
             photo=self.canvas.create_image(x+TILE_W//2,y+86,image=self.photos.get(i,""),tags=(tag,))
-            placeholder=self.canvas.create_text(x+TILE_W//2,y+86,text="" if i in self.photos else self.t("thumbnail_unavailable" if i in self.failed else "gallery_loading"),width=126,justify="center",fill="#596371",tags=(tag,))
+            placeholder=self.canvas.create_text(x+TILE_W//2,y+86,text="" if i in self.photos else self.t("thumbnail_unavailable" if i in self.failed else "gallery_loading"),width=126,justify="center",fill="#aab7c5",tags=(tag,))
             name=row["name"]
             if len(name)>37:name=name[:36]+"…"
-            self.canvas.create_text(x+TILE_W//2,y+172,text=("★ " if row.get("favorite") else "")+name,width=136,anchor="n",justify="center",fill="#20252b",font=("Segoe UI",9),tags=(tag,))
-            self.canvas.create_text(x+TILE_W//2,y+213,text=row["id"],anchor="s",fill="#596371",font=("Segoe UI",8),tags=(tag,))
+            self.canvas.create_text(x+TILE_W//2,y+172,text=("★ " if row.get("favorite") else "")+name,width=136,anchor="n",justify="center",fill="#e9eef5",font=("Segoe UI",9),tags=(tag,))
+            self.canvas.create_text(x+TILE_W//2,y+213,text=row["id"],anchor="s",fill="#aab7c5",font=("Segoe UI",8),tags=(tag,))
             state=row.get("registry","")
-            if state:self.canvas.create_text(x+TILE_W//2,y+TILE_H-8,text=self.t(state),width=138,anchor="s",justify="center",fill="#596371",font=("Segoe UI",8),tags=(tag,))
+            if state:self.canvas.create_text(x+TILE_W//2,y+TILE_H-8,text=self.t(state),width=138,anchor="s",justify="center",fill="#aab7c5",font=("Segoe UI",8),tags=(tag,))
             self.tiles[i]=(box,photo,placeholder)
         self.highlight()
 
@@ -84,7 +84,7 @@ class Gallery:
         if not self.alive:return
         selected=set(self.tree.selection())
         for i,(box,_,_) in self.tiles.items():
-            self.canvas.itemconfigure(box,fill="#dceaff" if str(i) in selected else "#f1f3f5",outline="#326bc1" if str(i) in selected else "#c7cdd4",width=2 if str(i) in selected else 1)
+            self.canvas.itemconfigure(box,fill="#254b42" if str(i) in selected else "#232d38",outline="#55c4a0" if str(i) in selected else "#3c4a58",width=2 if str(i) in selected else 1)
 
     def index_at(self,event):
         x=self.canvas.canvasx(event.x);y=self.canvas.canvasy(event.y)

@@ -8,6 +8,7 @@ from core.imaging.frames_library import discover
 from editor import Editor
 from workspace import Workspace
 from version import VERSION
+from ui.studio_theme import configure_theme
 
 ROOT=Path(__file__).resolve().parent
 
@@ -35,12 +36,7 @@ class Studio(tk.Tk):
         if os.name=="nt" and icon.is_file():
             try: self.iconbitmap(str(icon))
             except tk.TclError: pass
-        style=ttk.Style(self)
-        style.theme_use("clam")
-        style.configure("Treeview",rowheight=28,font=("Segoe UI",10))
-        style.configure("Treeview.Heading",font=("Segoe UI",10,"bold"))
-        style.configure("TNotebook.Tab",padding=(14,8))
-        style.configure("TButton",padding=(8,5))
+        configure_theme(self)
         outer=ttk.Frame(self,padding=10);outer.pack(fill="both",expand=True)
         header=ttk.Frame(outer);header.pack(fill="x",pady=(0,6))
         ttk.Label(header,text="VH Studio Art",font=("Segoe UI",20,"bold")).pack(side="left")

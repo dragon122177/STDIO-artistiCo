@@ -436,5 +436,12 @@
   "game_catalog_cached": "Game connected. Local catalog loaded; refresh it from Catalog.",
   "game_catalog_loading": "Reading Master Duel cards in the background (read-only). First load may take time.",
   "game_catalog_error": "Automatic loading could not complete: {error}. Use Game > Connect resources or Catalog > Extract cards to retry.",
-  "game_or_resource_folder": "Select the Master Duel folder or the 0000 resource folder"
+  "game_or_resource_folder": "Select the Master Duel folder or the 0000 resource folder",
+  "selected_card_preview": "Selected card",
+  "preview_select_card": "Select a card to view its illustration.",
+  "preview_reading": "Reading illustration…",
+  "preview_failed": "No unique illustration found. Use View textures.",
+  "preview_multiple": "Select one card.",
+  "game_read_metadata": "Reading Master Duel card names and metadata…",
+  "game_scan_progress": "Scanning resources: {visited} files visited · {matched} illustration IDs found. Read-only; catalog will be saved when complete."
 }

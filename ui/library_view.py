@@ -80,6 +80,7 @@ class LibraryView:
             else:
                 gallery.frame.pack_forget()
                 self.list_areas[category].pack(fill="both",expand=True)
+        if category in self.card_previews:self.card_previews[category].clear()
         tree.delete(*tree.get_children())
         term=self.query.get().strip().casefold()
         rows=self.lib.rows(category) if self.lib else []

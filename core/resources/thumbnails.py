@@ -5,6 +5,28 @@ from core.resources.asset_reader import locate,inspect,decode
 from core.catalog.library import load_applied
 from core.overframes.registration import art_identity
 
+def selected_card_image(lib,row,locations):
+    """Full-resolution preview; refuse ambiguous textures and changed sources."""
+    if row.get("package"):
+        return load_applied(lib.package_path(row["package"]),int(row["id"]))
+    source=locate(row["bundle"],locations)
+    before=source.stat()
+    choices=inspect(source)
+    art=(row.get("card") or {}).get("artId")
+    if art is not None:
+        matches=[]
+        for item in choices:
+            try:
+                if art_identity(item["name"])==art:matches.append(item)
+            except ValueError:continue
+        choices=matches
+    if len(choices)!=1:raise ValueError("Select texture manually; no unique illustration.")
+    image=decode(source,choices[0])
+    after=source.stat()
+    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+        raise ValueError("Resource changed during preview.")
+    return image
+
 def thumbnail(lib,row,locations):
     from PIL import Image
     if row.get("package"):

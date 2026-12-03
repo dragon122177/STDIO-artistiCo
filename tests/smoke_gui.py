@@ -30,6 +30,7 @@ def run(lang):
                 app.workspace.lib.state["cards"]=[card]
                 app.workspace.render()
                 assert len(app.workspace.views["cards"])==1
+                assert "cards" in app.workspace.card_previews
                 ws=app.workspace
                 assert ws.page_size==PAGE_SIZE
                 ws.lib.state["cards"]=[card,{**card,"cardId":9,"artId":9,"overframeBaseId":9,"name":"Zeta","bundle":"cd123456"}]
@@ -94,7 +95,7 @@ def run_auto_connection():
         profile={"primary":primary,"fallback":None,"install":base/"game"}
         card={"cardId":123,"name":"Auto fixture","bundle":"ab123456","artId":123,"overframeBaseId":None,"cardType":"Link"}
         report={"decoded_names":1,"matched":1,"added":1,"ambiguous":0,"conflicts":0,"unreadable":0}
-        def extract(lib,locations):
+        def extract(lib,locations,progress=None):
             assert locations==[primary]
             lib.state["cards"]=[card]
             return report

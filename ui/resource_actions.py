@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from core.resources.asset_reader import roots, set_roots
 from texture_window import TextureWindow
-import json
+import json,queue
 from core.catalog.library import safe_output
 from core.transactions.collection_export import checked_destination, forbidden_roots
 from core.resources.game_discovery import game_paths, profile_candidates, saved_resource_roots, is_game_install
@@ -69,8 +69,10 @@ class ResourceActions:
         if not self.ready():return
         locations=roots()
         if not locations:return
+        self.catalog_progress=queue.Queue()
+        progress=self.catalog_progress
         def work():
-            try:return ("extracted",update_library(self.lib,locations))
+            try:return ("extracted",update_library(self.lib,locations,progress=lambda *event:progress.put(event)))
             except Exception as exc:return ("auto_catalog_error",str(exc))
         self.job(work)
         self.status.set(self.t("game_catalog_loading"))

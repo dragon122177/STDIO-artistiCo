@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 from core.resources.asset_reader import roots
 from visual_library import Gallery
+from ui.card_preview import CardPreview
 from core.overframes.registry_sync import FILTERS
 from core.catalog.library_order import MODES
 from transaction_ui import apply_dialog,restore_dialog,overframe_dialog,restore_selected
@@ -40,7 +41,10 @@ def build_workspace(self):
         (t("scan_mods"),self.scan_modifications),(t("restore_transaction"),lambda:restore_dialog(self)),
         (t("patch_recovery"),lambda:patch_recovery_ui.start(self))])
     self.root_status=tk.StringVar(value=t("resource_connected") if roots() else t("resource_disconnected"))
-    ttk.Label(parent,textvariable=self.root_status).pack(anchor="w")
+    connection=ttk.Frame(parent);connection.pack(fill="x",pady=(0,4))
+    ttk.Label(connection,textvariable=self.root_status).pack(side="left")
+    ttk.Button(connection,text=t("detect_game"),command=self.detect_game).pack(side="right",padx=3)
+    ttk.Button(connection,text=t("connect_resources"),command=self.connect).pack(side="right",padx=3)
     sync=ttk.Frame(parent);sync.pack(fill="x",pady=(3,5))
     self.availability_filter=tk.StringVar(value="all")
     ttk.Label(sync,text=t("availability_filter")).pack(side="left",padx=5)
@@ -63,7 +67,7 @@ def build_workspace(self):
     self.query=tk.StringVar()
     self.page=0;self.page_size=400;self.render_pending=None
     self.gallery_enabled=tk.BooleanVar(value=True)
-    self.galleries={};self.list_areas={}
+    self.galleries={};self.list_areas={};self.card_previews={}
     self.page_text=tk.StringVar()
     search=ttk.Frame(parent);search.pack(fill="x",pady=(0,8))
     ttk.Label(search,text=t("library_search")).pack(side="left")
@@ -119,7 +123,13 @@ def build_workspace(self):
             advanced.append((t("restore_selected"),lambda c=category:restore_selected(self,c)))
         if advanced:menu_button(actions,t("menu_advanced"),advanced)
         view_area=ttk.Frame(tab);view_area.pack(fill="both",expand=True)
-        table_area=ttk.Frame(view_area);table_area.pack(fill="both",expand=True)
+        browse_area=view_area
+        if category in ("cards","overframes"):
+            split=ttk.Panedwindow(view_area,orient="horizontal");split.pack(fill="both",expand=True)
+            browse_area=ttk.Frame(split);split.add(browse_area,weight=3)
+            preview=CardPreview(split,self,category);split.add(preview.frame,weight=2)
+            self.card_previews[category]=preview
+        table_area=ttk.Frame(browse_area);table_area.pack(fill="both",expand=True)
         self.list_areas[category]=table_area
         tree=ttk.Treeview(table_area,columns=("favorite","name","id","bundle","detail","availability","mod","registry"),show="headings",selectmode="extended")
         for col,width in (("favorite",45),("name",250),("id",85),("bundle",100),("detail",140),("availability",125),("mod",145),("registry",150)):
@@ -132,7 +142,8 @@ def build_workspace(self):
         if category in ("cards","overframes"):tree.bind("<Double-1>",lambda _,c=category:self.open(c))
         self.tables[category]=tree
         if category in ("cards","overframes"):
-            self.galleries[category]=Gallery(view_area,tree,t,self.ready,lambda c=category:self.open(c))
+            self.galleries[category]=Gallery(browse_area,tree,t,self.ready,lambda c=category:self.open(c))
+            tree.bind("<<TreeviewSelect>>",lambda _,c=category:self.card_previews[c].selection_changed(),add="+")
         ttk.Label(tab,text=t("card_hint" if category in ("cards","overframes") else "zip_hint"),wraplength=950).pack(anchor="w",pady=(8,0))
     ttk.Label(parent,textvariable=self.status,wraplength=950).pack(anchor="w",pady=(8,0))
     self.query.trace_add("write",lambda *_:self.schedule_search())

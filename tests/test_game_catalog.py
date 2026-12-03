@@ -2,7 +2,7 @@ import unittest,struct,zlib,tempfile
 from pathlib import Path
 from types import SimpleNamespace as N
 from core.catalog.game_catalog import transform,decode_payloads,parse_names,illustration_ids,scan_art,coverage_rows
-from core.resources.thumbnails import thumbnail
+from core.resources.thumbnails import thumbnail,selected_card_image
 from core.catalog.library import Library,write_overframe
 from PIL import Image
 
@@ -24,6 +24,7 @@ class GameCatalogTests(unittest.TestCase):
             write_overframe(p,{"cardId":1,"artId":1,"overframeBaseId":1,"name":"A","bundle":"ab123456"},Image.new("RGBA",(704,1024),"red"))
             lib.import_package(p,"overframes")
             row=lib.rows("overframes")[0]
+            self.assertEqual(selected_card_image(lib,row,[]).size,(704,1024))
             a=thumbnail(lib,row,[])
             b=thumbnail(lib,row,[])
             self.assertLessEqual(a.height,160)

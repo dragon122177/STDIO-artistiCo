@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.57
+# VH Studio Art — feature status v0.1.58
 
 
 | Function | VH Studio Art |
@@ -62,3 +62,5 @@ Launcher v0.1.55: one Windows BAT, Python 3.13/3.12 detection, isolated dependen
 Validation hotfix v0.1.56: normalize the temporary root in the bootstrap regression test to handle Windows 8.3 path aliases; verify equivalent paths resolve to the same environment. No launcher or dependency changes.
 
 Startup and settings v0.1.57: move language and Git controls to Settings; automatic Steam profile discovery, safe selection on ambiguity, saved-root reuse and read-only initial catalog population in a worker. Existing catalogs are reused; live game extraction remains unverified.
+
+Browsing v0.1.58: dark workspace, selected-card preview, direct composition entry, visible local catalog scan progress and automatic identity-resolution entry on Apply. Live game scan and apply remain unverified; automatic subject cutout/apply workflow is not yet integrated.

@@ -144,7 +144,7 @@ def illustration_ids(env):
         except ValueError:continue
     return result
 
-def scan_art(locations,names,loader=reader,include_candidates=False):
+def scan_art(locations,names,loader=reader,include_candidates=False,progress=None):
     seen=set();matches={};failures=0;checked=0
     for root in locations:
         root=Path(root).resolve(strict=True)
@@ -154,6 +154,7 @@ def scan_art(locations,names,loader=reader,include_candidates=False):
                 ref=p.name
                 if ref in seen or not re.fullmatch("[0-9a-f]{8}",ref) or ref[:2]!=folder.name or p.is_symlink() or not p.is_file():continue
                 seen.add(ref)
+                if progress and len(seen)%250==0:progress("art",len(seen),len(matches))
                 if len(seen)>200000:raise ValueError("Resource inventory exceeds limit.")
                 try:
                     if not 16*1024<=p.stat().st_size<=16*1024**2:continue
@@ -167,10 +168,12 @@ def scan_art(locations,names,loader=reader,include_candidates=False):
     if include_candidates:report["candidates"]={art:sorted(refs) for art,refs in sorted(matches.items())}
     return cards,report
 
-def update_library(lib,locations,overrides=None):
+def update_library(lib,locations,overrides=None,progress=None):
+    if progress:progress("metadata",0,0)
     names,props=decode_card_data(read_payloads(locations,overrides))
     types,ambiguous=parse_types(props)
-    cards,report=scan_art(locations,names)
+    if progress:progress("art",0,0)
+    cards,report=scan_art(locations,names,progress=progress)
     if not cards:raise ValueError("No verified illustration matches; prior catalog retained.")
     # Additive only: preserve all old rows, local registration IDs and imported names.
     db=lib.state.get("database_catalog",{})
