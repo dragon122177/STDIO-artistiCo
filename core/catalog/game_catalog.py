@@ -198,6 +198,9 @@ def update_library(lib,locations,overrides=None,progress=None,fast=False):
         ident=c["cardId"];ref=c["bundle"];old=manual.get(ident) or current.get(ident)
         if old:
             if old["bundle"]!=ref:conflicts+=1
+            elif report["method"]=="exhaustive" and ident not in manual and old.get("catalogMethod")=="direct_path":
+                # Promote only an exact confirmed identity; retain names, IDs and edits.
+                current[ident]={**old,"catalogMethod":"verified_scan"}
             continue
         if ref in used:conflicts+=1;continue
         current[ident]=c;used[ref]=ident;added+=1

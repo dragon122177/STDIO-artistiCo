@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.60** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.61** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
@@ -54,3 +54,5 @@ Card browsing: select a card for an asynchronous full-resolution illustration pr
 Windows distribution: the CI release job builds a self-contained VH-Studio-Art.exe, validates its bundled resources and publishes a versioned GitHub Release only after the matrix passes. The executable checks versioned releases, validates the asset SHA-256 and runs a package smoke check before selecting a new executable. Source mode retains the Git updater. Release assets are not Authenticode-signed. Local library, preferences and backups are not included in updates. Initial catalog scans have an activity indicator, real inventory-based progress and cancellation.
 
 Fast catalog startup: use the CRC32 of the observed logical illustration path to find local UnityFS candidates without decoding every bundle. Candidate artwork is validated lazily; registry verification is still required before writes. If no direct candidates are found, fall back to the full scanner. Catalog > Extract cards retains the exhaustive option for missing or ambiguous artwork.
+
+Stability: Load cards is always available for retry when idle; manual full scans share the progress/cancel workflow. Exact matches from a full scan promote provisional records without altering saved IDs. Release acceptance uses the real compiled candidate executable in an isolated updater store, including a corrupted download and preservation of existing library data. It does not substitute for updating an older installed binary over the public network or actual game validation.

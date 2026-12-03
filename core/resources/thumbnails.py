@@ -41,7 +41,7 @@ def thumbnail(lib,row,locations):
         token="package:"+row["id"]+":"+row["package"]["sha256"]
     else:
         source=locate(row["bundle"],locations)
-        token="live:"+str(source)+":"+str(row.get("card",{}).get("artId"))
+        token="live:"+str(source)+":"+str((row.get("card") or {}).get("artId"))+":"+str((row.get("card") or {}).get("catalogMethod",""))
     info=source.stat()
     key=hashlib.sha256((token+f":{info.st_size}:{info.st_mtime_ns}:v1").encode()).hexdigest()
     cache=lib.root/"thumbnails";cache.mkdir(parents=True,exist_ok=True)

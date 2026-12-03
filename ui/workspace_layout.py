@@ -43,6 +43,7 @@ def build_workspace(self):
     self.root_status=tk.StringVar(value=t("resource_connected") if roots() else t("resource_disconnected"))
     connection=ttk.Frame(parent);connection.pack(fill="x",pady=(0,4))
     ttk.Label(connection,textvariable=self.root_status).pack(side="left")
+    ttk.Button(connection,text=t("retry_catalog"),command=self.load_game_cards).pack(side="right",padx=3)
     ttk.Button(connection,text=t("detect_game"),command=self.detect_game).pack(side="right",padx=3)
     ttk.Button(connection,text=t("connect_resources"),command=self.connect).pack(side="right",padx=3)
     sync=ttk.Frame(parent);sync.pack(fill="x",pady=(3,5))

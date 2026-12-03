@@ -57,7 +57,7 @@ class CatalogActions:
         try:
             ids=[v.strip().lower() for v in override.split(",") if v.strip()]
             if ids and len(ids)!=3:raise ValueError("Expected three bundle IDs.")
-            self.job(lambda:("extracted",update_library(self.lib,locations,dict(zip(("indx","name","prop"),ids)))))
+            self.load_game_cards(fast=False,overrides=dict(zip(("indx","name","prop"),ids)))
         except Exception as e:self.error(e)
 
     def review_alternate_art(self):

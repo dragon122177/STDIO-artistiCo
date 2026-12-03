@@ -32,7 +32,7 @@ def release_info(source,fetch=request):
     if data.get("draft") or data.get("prerelease"):raise ValueError("Only published stable releases are accepted.")
     tag=data["tag_name"]
     version_tuple(tag)
-    if tag!="v"+tag.lstrip("v"):raise ValueError("Invalid release tag.")
+    if not tag.startswith("v"):raise ValueError("Invalid release tag.")
     assets=[a for a in data.get("assets",[]) if a.get("name")==ASSET]
     if len(assets)!=1:raise ValueError("Release must contain exactly one Windows executable.")
     asset=assets[0];digest=asset.get("digest") or "";size=asset.get("size")
@@ -51,7 +51,7 @@ def digest_file(path):
         return hashlib.file_digest(stream,"sha256").hexdigest()
 
 def path_for(source,record):
-    version_tuple(record["version"])
+    if not re.fullmatch(r"\d+\.\d+\.\d+",record["version"]):raise ValueError("Invalid stored version.")
     if not DIGEST_RE.fullmatch(record["sha256"]):raise ValueError("Invalid release digest.")
     return store(source)/(record["version"]+"-"+record["sha256"][:16])/ASSET
 
@@ -109,7 +109,7 @@ def update(source):
         path=download(source,record)
         p=subprocess.run([str(path),"--package-check",record["version"]],env=child_env(),timeout=180)
         if p.returncode:raise RuntimeError("Downloaded executable failed startup validation.")
-        if updater.load_source()!=source:raise ValueError("Update source changed.")
+        if updater.load_source().casefold()!=source.casefold():raise ValueError("Update source changed.")
         validated_path(source,record)
         updater.write_setting(root/"current.json",json.dumps(record))
         return record["version"]

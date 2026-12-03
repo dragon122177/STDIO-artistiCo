@@ -97,7 +97,7 @@ def run_auto_connection():
         profile={"primary":primary,"fallback":None,"install":base/"game"}
         card={"cardId":123,"name":"Auto fixture","bundle":"ab123456","artId":123,"overframeBaseId":None,"cardType":"Link"}
         report={"decoded_names":1,"matched":1,"added":1,"ambiguous":0,"conflicts":0,"unreadable":0}
-        def extract(lib,locations,progress=None,fast=False):
+        def extract(lib,locations,overrides=None,progress=None,fast=False):
             assert fast
             assert locations==[primary]
             lib.state["cards"]=[card]
@@ -117,6 +117,8 @@ def run_auto_connection():
                     assert read.call_count==1
                     app.workspace.auto_connect_game();pump(app)
                     assert read.call_count==1,"Cached catalog must not rescan"
+                    app.workspace.load_game_cards();pump(app)
+                    assert read.call_count==2,"Explicit retry must rescan"
                     with patch.object(app.workspace,"select_profile") as choose:
                         app.workspace.finish_auto_profiles([profile,profile])
                         choose.assert_called_once()

@@ -58,6 +58,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $p = Start-Process -FilePath (Resolve-Path dist/VH-Studio-Art.exe) -ArgumentList '--package-check' -Wait -PassThru
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+      - name: Real executable update acceptance
+        run: python -m tests.release_acceptance dist/VH-Studio-Art.exe
       - uses: actions/upload-artifact@v4
         with:
           name: VH-Studio-Art-Windows

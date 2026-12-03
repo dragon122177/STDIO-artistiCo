@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.60
+# VH Studio Art — feature status v0.1.61
 
 
 | Function | VH Studio Art |
@@ -68,3 +68,5 @@ Browsing v0.1.58: dark workspace, selected-card preview, direct composition entr
 Distribution v0.1.59: visible check button, determinate catalog inventory progress and cancellation, frozen Windows package and hash-checked release updates. Live game scan, packaged execution and update path require validation; no signed distribution yet.
 
 Catalog v0.1.60: direct CRC32 path lookup using local card names and known illustration paths, with lazy container/texture verification, explicit unmapped/ambiguous counts and exhaustive fallback. Real game performance and coverage remain unverified.
+
+Stability v0.1.61: shared scan progress, explicit retry, verified-candidate promotion, isolated real-executable updater acceptance before release. Live-game and public-network update validation still pending.

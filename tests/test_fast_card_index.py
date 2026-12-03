@@ -33,3 +33,15 @@ class FastCardIndexTests(unittest.TestCase):
             with patch("core.catalog.game_catalog.read_payloads"),patch("core.catalog.game_catalog.decode_card_data",return_value=({1:"A"},b"\0"*8)),patch("core.catalog.game_catalog.fast_card_index",return_value=([],{})),patch("core.catalog.game_catalog.scan_art",return_value=([card],report)) as full:
                 self.assertEqual(update_library(lib,[Path(d)],fast=True)["method"],"exhaustive")
                 full.assert_called_once()
+
+    def test_exhaustive_promotes_exact_candidate_without_losing_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib=Library(Path(d)/"lib")
+            old={"cardId":1,"artId":1,"overframeBaseId":42,"name":"A","bundle":"ab123456","cardType":"Link","catalogMethod":"direct_path"}
+            lib.state["database_catalog"]={"cards":[old],"resources":[]}
+            candidate={**old,"overframeBaseId":None,"catalogMethod":"verified_scan"}
+            report={"visited":1,"decoded_names":1,"matched":1,"ambiguous":0,"checked":1,"unreadable":0}
+            with patch("core.catalog.game_catalog.read_payloads"),patch("core.catalog.game_catalog.decode_card_data",return_value=({1:"A"},b"\0"*8)),patch("core.catalog.game_catalog.scan_art",return_value=([candidate],report)):
+                update_library(lib,[Path(d)])
+            stored=Library(lib.root).state["database_catalog"]["cards"][0]
+            self.assertEqual(stored,{**old,"catalogMethod":"verified_scan"})
