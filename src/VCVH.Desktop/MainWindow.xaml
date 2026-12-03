@@ -438,7 +438,8 @@
             <ComboBox x:Name="AccessoryTypeBox" Width="156" SelectedIndex="0" SelectionChanged="AccessoryFilter_Changed">
               <ComboBoxItem Content="All"/><ComboBoxItem Content="Sleeves"/><ComboBoxItem Content="Profile icons"/>
             </ComboBox>
-            <TextBox x:Name="AccessorySearchBox" Width="220" Margin="6,0" TextChanged="AccessoryFilter_Changed" ToolTip="Search internal identifier or bundle"/>
+            <TextBox x:Name="AccessorySearchBox" Width="220" Margin="6,0" TextChanged="AccessoryFilter_Changed" ToolTip="Search official item name in any detected language, ID or bundle"/>
+            <ComboBox x:Name="AccessoryLanguageBox" Width="100" Margin="0,0,6,0" SelectionChanged="AccessoryFilter_Changed" ToolTip="Name language (English fallback)"/>
             <Button Content="Refresh discovery" Click="AccessoryRefresh_Click"/>
             <Button Content="Cancel scan" Click="AccessoryCancel_Click"/>
           </WrapPanel>
@@ -447,6 +448,7 @@
             <DataGrid x:Name="AccessoryList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="AccessorySelection_Changed">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="*"/>
+                <DataGridTextColumn Header="Name" Binding="{Binding Label}" Width="2*"/>
                 <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="*"/>
                 <DataGridTextColumn Header="Sizes" Binding="{Binding Sizes}" Width="2*"/>
                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*"/>
@@ -844,7 +846,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.14"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.15"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

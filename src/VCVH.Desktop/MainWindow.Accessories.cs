@@ -43,12 +43,17 @@ public partial class MainWindow
         try
         {
             string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
-            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v1-"+key+".json");
+            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v2-"+key+".json");
             var result=await Task.Run(()=>CardCatalogExtractor.DiscoverAccessories(path,cache,progress,cts.Token),cts.Token);
             if(cts.IsCancellationRequested || !string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _accessories=result.Groups;_discoveredAccessoryPath=path;
+            var languages=_accessories.SelectMany(g=>g.Names.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>x).ToList();
+            if(!languages.Contains("en-us"))languages.Insert(0,"en-us");
+            var previous=AccessoryLanguageBox.SelectedItem as string;
+            AccessoryLanguageBox.ItemsSource=languages;
+            AccessoryLanguageBox.SelectedItem=previous is not null&&languages.Contains(previous)?previous:"en-us";
             FilterAccessories();
-            AccessoryStatusText.Text=$"{result.Groups.Count:N0} resources • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Read-only discovery.";
+            AccessoryStatusText.Text=$"{result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Read-only discovery.";
         }
         catch(OperationCanceledException){AccessoryStatusText.Text="Discovery cancelled.";}
         catch(Exception ex){AccessoryStatusText.Text="Discovery failed: "+ex.Message;}
@@ -63,10 +68,11 @@ public partial class MainWindow
         if(AccessoryList is null||AccessoryTypeBox is null||AccessorySearchBox is null)return;
         var query=AccessorySearchBox.Text.Trim();
         int type=AccessoryTypeBox.SelectedIndex;
+        string language=AccessoryLanguageBox?.SelectedItem as string ?? "en-us";
         AccessoryList.ItemsSource=_accessories.Where(x=>
             (type==0 || (type==1 && x.Category.StartsWith("Sleeve")) || (type==2 && x.Category=="Profile icon"))
-            && (query.Length==0 || x.Label.Contains(query,StringComparison.OrdinalIgnoreCase)
-                || x.Bundles.Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
+            && x.Matches(query)).Select(x=>x.InLanguage(language))
+            .OrderBy(x=>x.Label,StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
     private async void AccessorySelection_Changed(object sender,SelectionChangedEventArgs e)
@@ -77,7 +83,7 @@ public partial class MainWindow
         if(AccessoryPreviewImage is null || AccessoryDetailText is null)return;
         AccessoryPreviewImage.Source=null;
         if(AccessoryList.SelectedItem is not AccessoryGroup group)return;
-        AccessoryDetailText.Text=$"{group.Label}\n{group.Sizes}\n{group.Bundles}\nLoading preview…";
+        AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}\nLoading preview…";
         var target=group.Textures.OrderByDescending(x=>x.Width).First();
         string temp=Path.Combine(Path.GetTempPath(),$"vcvh-accessory-{Guid.NewGuid():N}.png");
         try
@@ -92,7 +98,7 @@ public partial class MainWindow
             image.BeginInit(); image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             using var stream=new MemoryStream(bytes); image.StreamSource=stream;image.EndInit();image.Freeze();
             _accessoryPreviewBytes=bytes;AccessoryPreviewImage.Source=image;
-            AccessoryDetailText.Text=$"{group.Label}\n{group.Sizes}\n{group.Bundles}";
+            AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}";
         }
         catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
         finally{try{File.Delete(temp);}catch{}}
@@ -141,7 +147,7 @@ public partial class MainWindow
     private void AccessoryExport_Click(object sender,RoutedEventArgs e)
     {
         if(_accessoryPreviewBytes is null || AccessoryList.SelectedItem is not AccessoryGroup group)return;
-        var dialog=new SaveFileDialog{Filter="PNG (*.png)|*.png",FileName=group.Label+".png"};
+        var dialog=new SaveFileDialog{Filter="PNG (*.png)|*.png",FileName=VCVH.Core.Imaging.ImagePreparation.Slugify(group.Label)+"-"+group.Id+".png"};
         if(dialog.ShowDialog(this)!=true)return;
         try{File.WriteAllBytes(dialog.FileName,_accessoryPreviewBytes);}
         catch(Exception ex){AccessoryStatusText.Text="Export failed: "+ex.Message;}

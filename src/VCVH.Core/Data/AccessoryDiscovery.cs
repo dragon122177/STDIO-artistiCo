@@ -14,12 +14,25 @@ public sealed record AccessoryGroup(string Category, string Id, IReadOnlyList<Ac
 {
     public string Sizes => string.Join(", ", Textures.Select(x => $"{x.Width}×{x.Height}").Distinct());
     public string Bundles => string.Join(", ", Textures.Select(x => x.Bundle).Distinct());
-    public string Label => $"{Category} {Id}";
+    public IReadOnlyDictionary<string,string> Names { get; init; } = new Dictionary<string,string>();
+    public string? DisplayName { get; init; }
+    public string Label => DisplayName ?? $"{Category} {Id}";
+    public AccessoryGroup InLanguage(string locale) => this with
+    {
+        DisplayName = Names.TryGetValue(locale,out var name) ? name :
+            Names.TryGetValue("en-us",out var english) ? english : null
+    };
+    public bool Matches(string query) =>
+        string.IsNullOrWhiteSpace(query) || Id.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+        Category.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+        Bundles.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+        Names.Values.Any(n=>n.Contains(query,StringComparison.OrdinalIgnoreCase));
     public string Status => Category == "Profile icon" ? 
         (new[] {128,256,512}.All(n => Textures.Any(t=>t.Width==n && t.Height==n)) ? "3 sizes" : "Partial") : "Detected";
 }
 public sealed record AccessoryDiscoveryResult(IReadOnlyList<AccessoryGroup> Groups, int Scanned, int Cached, int Skipped);
-public sealed record AccessoryCacheEntry(long Length, long Modified, AccessoryTexture[] Textures);
+public sealed record AccessoryNameTable(string Locale, Dictionary<string,string> Items);
+public sealed record AccessoryCacheEntry(long Length, long Modified, AccessoryTexture[] Textures, AccessoryNameTable[]? Names = null);
 
 public sealed partial class CardCatalogExtractor
 {
@@ -81,7 +94,7 @@ public sealed partial class CardCatalogExtractor
                     else
                     {
                         var found=ReadAccessoryBundle(worker,path);
-                        next[path]=new(length,modified,found);
+                        next[path]=new(length,modified,found.Textures,found.Names);
                         Interlocked.Increment(ref scanned);
                     }
                 }
@@ -103,42 +116,64 @@ public sealed partial class CardCatalogExtractor
             File.Move(temp,cachePath,true);
         }
         finally { if(File.Exists(temp)) File.Delete(temp); }
-        return new(GroupAccessories(next.Values.SelectMany(e=>e.Textures)),scanned,cached,skipped);
+        var names=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
+        // A local table wins over a shipped table. Deterministic within the same tier.
+        foreach(var path in files)
+        {
+            if(!next.TryGetValue(path,out var entry))continue;
+            foreach(var table in entry.Names ?? Array.Empty<AccessoryNameTable>())
+            {
+                if(!names.TryGetValue(table.Locale,out var map))
+                    names[table.Locale]=map=new(StringComparer.OrdinalIgnoreCase);
+                foreach(var item in table.Items)map.TryAdd(item.Key,item.Value);
+            }
+        }
+        var groups=GroupAccessories(next.Values.SelectMany(e=>e.Textures)).Select(g=>
+        {
+            string key=AccessoryNames.ItemKey(g.Id);
+            var localized=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var pair in names)
+                if(pair.Value.TryGetValue(key,out var label))localized[pair.Key]=label;
+            return (g with { Names=localized }).InLanguage("en-us");
+        }).ToArray();
+        return new(groups,scanned,cached,skipped);
     }
 
-    private static AccessoryTexture[] ReadAccessoryBundle(ScanWorker worker,string path)
+    private static (AccessoryTexture[] Textures, AccessoryNameTable[] Names) ReadAccessoryBundle(ScanWorker worker,string path)
     {
         var result=new List<AccessoryTexture>();
+        var names=new List<AccessoryNameTable>();
         try
         {
             foreach(var file in worker.Reader.Read(path))
             {
                 using var stream=file.OpenRead();
                 var assets=new AssetsFileInstance(stream,path+"/"+file.Name);
-                CollectAccessories(worker,assets,path,result);
+                CollectAccessories(worker,assets,path,result,names);
             }
         }
         catch(UnsupportedBundleCompressionException)
         {
-            result.Clear();
+            result.Clear(); names.Clear();
             var bundle=worker.Manager.LoadBundleFile(path,unpackIfPacked:true);
             if(bundle?.file is null) throw new InvalidDataException("Unreadable bundle");
             for(int i=0;i<bundle.file.BlockAndDirInfo.DirectoryInfos.Count;i++)
             {
                 if(!bundle.file.IsAssetsFile(i)) continue;
                 var assets=worker.Manager.LoadAssetsFileFromBundle(bundle,i,false);
-                if(assets?.file is not null) CollectAccessories(worker,assets,path,result);
+                if(assets?.file is not null) CollectAccessories(worker,assets,path,result,names);
             }
         }
         finally { worker.Manager.UnloadAll(unloadClassData:false); }
-        return result.Distinct().ToArray();
+        return (result.Distinct().ToArray(),names.ToArray());
     }
 
-    private static void CollectAccessories(ScanWorker worker,AssetsFileInstance assets,string path,List<AccessoryTexture> result)
+    private static void CollectAccessories(ScanWorker worker,AssetsFileInstance assets,string path,List<AccessoryTexture> result,List<AccessoryNameTable> names)
     {
         worker.EnsureTypesFor(assets);
         var manager=worker.Manager;
         var containers=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var locales=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var info in assets.file.GetAssetsOfType(AssetClassID.AssetBundle))
         {
             var field=manager.GetBaseField(assets,info);
@@ -149,8 +184,19 @@ public sealed partial class CardCatalogExtractor
             {
                 var key=entry["first"].AsString;
                 if(string.IsNullOrWhiteSpace(key)) continue;
-                var lower=key.ToLowerInvariant();
+                var lower=key.Replace('\\','/').ToLowerInvariant();
+                var locale=Regex.Match(lower, @"/texts/(?<lang>[a-z]{2}(?:-[a-z]{2})?)/ids_item\.bytes$");
+                if(locale.Success)locales.Add(locale.Groups["lang"].Value);
                 if(lower.Contains("/protector/")||lower.Contains("images/profileicon/")) containers.Add(key);
+            }
+        }
+        if(locales.Count==1)
+        {
+            foreach(var info in assets.file.GetAssetsOfType(AssetClassID.TextAsset))
+            {
+                var field=manager.GetBaseField(assets,info);
+                if(!string.Equals(field["m_Name"].AsString,"IDS_ITEM",StringComparison.OrdinalIgnoreCase))continue;
+                names.Add(new(locales.Single(),AccessoryNames.Decode(ReadTextAssetBytes(field))));
             }
         }
         if(containers.Count==0) return;
