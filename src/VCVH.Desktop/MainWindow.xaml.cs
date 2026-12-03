@@ -281,6 +281,7 @@ public partial class MainWindow : Window
     private void SetGamePath(string path)
     {
         GamePathBox.Text = path;
+        InvalidateAccessoryDiscovery();
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }
         _ofGateReady = false;
         _ofKnownGateBindStarted = false;
@@ -1567,6 +1568,12 @@ public partial class MainWindow : Window
         if (!IsLoaded)
             return;
 
+        if (ReferenceEquals(e.Source, MainTabs) && AccessoriesTab is not null && ReferenceEquals(MainTabs.SelectedItem, AccessoriesTab))
+        {
+            _ = DiscoverAccessoriesAsync();
+            return;
+        }
+
         if (ToolsTab is not null && ReferenceEquals(MainTabs.SelectedItem, ToolsTab))
         {
             EnsureAndRefreshBackupBrowser();
@@ -2806,6 +2813,7 @@ public partial class MainWindow : Window
 
     private void Cleanup()
     {
+        CancelAccessoryDiscovery();
         _cardArtThumbLoader.Dispose();
         _ofCardThumbLoader.Dispose();
         _cardSearchDebounceTimer.Stop();

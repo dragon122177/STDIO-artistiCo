@@ -38,7 +38,7 @@ namespace VCVH.Core.Data;
 /// type tree instead of the class database, so a full scan of ~40k files takes seconds.
 /// </para>
 /// </summary>
-public sealed class CardCatalogExtractor
+public sealed partial class CardCatalogExtractor
 {
     // LZ4-packed bundles rarely expose path/asset strings as plaintext, so we open
     // size-filtered candidates with AssetsTools instead of relying on ASCII scans.

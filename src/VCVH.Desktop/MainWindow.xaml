@@ -430,6 +430,39 @@
         </Grid>
       </TabItem>
 
+      <TabItem x:Name="AccessoriesTab" Header="Accessories">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="Automatic asset discovery" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+          <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+            <ComboBox x:Name="AccessoryTypeBox" Width="156" SelectedIndex="0" SelectionChanged="AccessoryFilter_Changed">
+              <ComboBoxItem Content="All"/><ComboBoxItem Content="Sleeves"/><ComboBoxItem Content="Profile icons"/>
+            </ComboBox>
+            <TextBox x:Name="AccessorySearchBox" Width="220" Margin="6,0" TextChanged="AccessoryFilter_Changed" ToolTip="Search internal identifier or bundle"/>
+            <Button Content="Refresh discovery" Click="AccessoryRefresh_Click"/>
+            <Button Content="Cancel scan" Click="AccessoryCancel_Click"/>
+          </WrapPanel>
+          <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+            <DataGrid x:Name="AccessoryList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="AccessorySelection_Changed">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="*"/>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="*"/>
+                <DataGridTextColumn Header="Sizes" Binding="{Binding Sizes}" Width="2*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Column="1" Margin="8,0,0,0" Background="{StaticResource PanelBrush}" Padding="12">
+              <DockPanel>
+                <TextBlock x:Name="AccessoryDetailText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Text="Select a detected resource."/>
+                <Button DockPanel.Dock="Bottom" Content="Export preview PNG" Click="AccessoryExport_Click"/>
+                <Image x:Name="AccessoryPreviewImage" Stretch="Uniform"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <TextBlock x:Name="AccessoryStatusText" Grid.Row="3" Text="Discovery starts when this tab opens." Margin="0,8,0,0" TextWrapping="Wrap"/>
+        </Grid>
+      </TabItem>
       <TabItem x:Name="DatabaseTab" Header="Database">
         <Grid Margin="0,8,0,0">
           <Grid.RowDefinitions>
@@ -807,7 +840,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.12"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.13"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

@@ -1,0 +1,169 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using AssetsTools.NET;
+using AssetsTools.NET.Extra;
+using VCVH.Core.Assets;
+using VCVH.Core.Game;
+
+namespace VCVH.Core.Data;
+
+public sealed record AccessoryTexture(string Category, string Id, string Name, string Bundle,
+    string Path, int Width, int Height);
+public sealed record AccessoryGroup(string Category, string Id, IReadOnlyList<AccessoryTexture> Textures)
+{
+    public string Sizes => string.Join(", ", Textures.Select(x => $"{x.Width}×{x.Height}").Distinct());
+    public string Bundles => string.Join(", ", Textures.Select(x => x.Bundle).Distinct());
+    public string Label => $"{Category} {Id}";
+    public string Status => Category == "Profile icon" ? 
+        (new[] {128,256,512}.All(n => Textures.Any(t=>t.Width==n && t.Height==n)) ? "3 sizes" : "Partial") : "Detected";
+}
+public sealed record AccessoryDiscoveryResult(IReadOnlyList<AccessoryGroup> Groups, int Scanned, int Cached, int Skipped);
+public sealed record AccessoryCacheEntry(long Length, long Modified, AccessoryTexture[] Textures);
+
+public sealed partial class CardCatalogExtractor
+{
+    // Match both the resource family and texture name. Never classify from dimensions alone.
+    public static AccessoryTexture? IdentifyAccessory(string container, string name, string bundle,
+        string path, int width, int height)
+    {
+        if (width<=0 || height<=0) return null;
+        string key=container.Replace('\\','/').ToLowerInvariant();
+        if (key.Contains("/protector/common/") || key.Contains("/protector/tcg/") || key.Contains("/protector/ocg/"))
+        {
+            var m=Regex.Match(name,@"^ProtectorIcon(?<id>[0-9]+)(?:$|[_-])",RegexOptions.IgnoreCase);
+            if(!m.Success) return null;
+            var category=key.Contains("/protector/ocg/")?"Sleeve OCG":
+                key.Contains("/protector/tcg/")?"Sleeve TCG":"Sleeve common";
+            return new(category,m.Groups["id"].Value,name,bundle,path,width,height);
+        }
+        if (key.Contains("images/profileicon/") && width==height)
+        {
+            var m=Regex.Match(name,@"^ProfileIcon[_-]?(?<id>[0-9]{7})(?![0-9])",RegexOptions.IgnoreCase);
+            if(m.Success) return new("Profile icon",m.Groups["id"].Value,name,bundle,path,width,height);
+        }
+        return null;
+    }
+
+    public static IReadOnlyList<AccessoryGroup> GroupAccessories(IEnumerable<AccessoryTexture> items) =>
+        items.GroupBy(x=>(x.Category,x.Id)).Select(g=>new AccessoryGroup(g.Key.Category,g.Key.Id,
+            g.DistinctBy(x=>(x.Bundle,x.Name,x.Width,x.Height)).OrderBy(x=>x.Width).ToArray()))
+        .OrderBy(g=>g.Category).ThenBy(g=>g.Id,StringComparer.Ordinal).ToArray();
+
+    public static AccessoryDiscoveryResult DiscoverAccessories(string playerPath, string cachePath,
+        IProgress<string>? progress=null, CancellationToken token=default)
+    {
+        var files=EnumerateBundleFiles(playerPath)
+            .Where(p=>Regex.IsMatch(Path.GetFileName(p),@"^[0-9a-fA-F]{8}$"))
+            .DistinctBy(p=>Path.GetFileName(p).ToLowerInvariant()).ToArray(); // local before base
+        var old=new Dictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if(File.Exists(cachePath))
+                old=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath))
+                    ?? old;
+        }
+        catch(JsonException) { }
+        catch(IOException) { }
+        var next=new ConcurrentDictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
+        int scanned=0,cached=0,skipped=0,done=0;
+        var classData=ClassDataLocator.FindClassDataPath();
+        Parallel.ForEach(files,new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount/2,1,4)},
+            ()=>new ScanWorker(classData),
+            (path,_,worker)=>
+            {
+                try
+                {
+                    var fi=new FileInfo(path);
+                    long length=fi.Length,modified=fi.LastWriteTimeUtc.Ticks;
+                    if(old.TryGetValue(path,out var prior)&&prior.Length==length&&prior.Modified==modified)
+                    { next[path]=prior; Interlocked.Increment(ref cached); }
+                    else
+                    {
+                        var found=ReadAccessoryBundle(worker,path);
+                        next[path]=new(length,modified,found);
+                        Interlocked.Increment(ref scanned);
+                    }
+                }
+                catch(Exception ex) when(ex is not OperationCanceledException)
+                { Interlocked.Increment(ref skipped); } // don't cache unreadable files
+                int completed=Interlocked.Increment(ref done);
+                if(completed%250==0 || completed==files.Length)
+                    progress?.Report($"Discovering assets: {completed:N0}/{files.Length:N0}");
+                return worker;
+            },
+            worker=>worker.Dispose());
+        token.ThrowIfCancellationRequested();
+        var folder=Path.GetDirectoryName(Path.GetFullPath(cachePath))!;
+        Directory.CreateDirectory(folder);
+        string temp=cachePath+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            File.WriteAllText(temp,JsonSerializer.Serialize(next));
+            File.Move(temp,cachePath,true);
+        }
+        finally { if(File.Exists(temp)) File.Delete(temp); }
+        return new(GroupAccessories(next.Values.SelectMany(e=>e.Textures)),scanned,cached,skipped);
+    }
+
+    private static AccessoryTexture[] ReadAccessoryBundle(ScanWorker worker,string path)
+    {
+        var result=new List<AccessoryTexture>();
+        try
+        {
+            foreach(var file in worker.Reader.Read(path))
+            {
+                using var stream=file.OpenRead();
+                var assets=new AssetsFileInstance(stream,path+"/"+file.Name);
+                CollectAccessories(worker,assets,path,result);
+            }
+        }
+        catch(UnsupportedBundleCompressionException)
+        {
+            result.Clear();
+            var bundle=worker.Manager.LoadBundleFile(path,unpackIfPacked:true);
+            if(bundle?.file is null) throw new InvalidDataException("Unreadable bundle");
+            for(int i=0;i<bundle.file.BlockAndDirInfo.DirectoryInfos.Count;i++)
+            {
+                if(!bundle.file.IsAssetsFile(i)) continue;
+                var assets=worker.Manager.LoadAssetsFileFromBundle(bundle,i,false);
+                if(assets?.file is not null) CollectAccessories(worker,assets,path,result);
+            }
+        }
+        finally { worker.Manager.UnloadAll(unloadClassData:false); }
+        return result.Distinct().ToArray();
+    }
+
+    private static void CollectAccessories(ScanWorker worker,AssetsFileInstance assets,string path,List<AccessoryTexture> result)
+    {
+        worker.EnsureTypesFor(assets);
+        var manager=worker.Manager;
+        var containers=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var info in assets.file.GetAssetsOfType(AssetClassID.AssetBundle))
+        {
+            var field=manager.GetBaseField(assets,info);
+            var container=field["m_Container"];
+            if(container.IsDummy) continue;
+            var list=container["Array"]; if(list.IsDummy) list=container;
+            foreach(var entry in list)
+            {
+                var key=entry["first"].AsString;
+                if(string.IsNullOrWhiteSpace(key)) continue;
+                var lower=key.ToLowerInvariant();
+                if(lower.Contains("/protector/")||lower.Contains("images/profileicon/")) containers.Add(key);
+            }
+        }
+        if(containers.Count==0) return;
+        foreach(var info in assets.file.GetAssetsOfType(AssetClassID.Texture2D))
+        {
+            var field=manager.GetBaseField(assets,info);
+            var name=field["m_Name"].AsString ?? "";
+            foreach(var key in containers)
+            {
+                var item=IdentifyAccessory(key,name,Path.GetFileName(path),path,
+                    field["m_Width"].AsInt,field["m_Height"].AsInt);
+                if(item is not null) result.Add(item);
+            }
+        }
+    }
+}
