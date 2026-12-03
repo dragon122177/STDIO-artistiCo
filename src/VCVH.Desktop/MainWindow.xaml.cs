@@ -2128,7 +2128,7 @@ public partial class MainWindow : Window
 
         OfCustomOverframeButton.Content = Loc.T("overframe.edit_art");
         OfCustomOverframeButton.IsEnabled = true;
-        OfCustomOverframeWarningText.Text = "No saved layers. Edit installed artwork or rebuild from original inside the editor."
+        OfCustomOverframeWarningText.Text = "No saved layers. Edit installed artwork or rebuild from original inside the editor.";
         OfCustomOverframeWarningText.Visibility = Visibility.Visible;
     }
 
@@ -2634,11 +2634,14 @@ public partial class MainWindow : Window
         if (!_ofGateReady)
             await EnsureOfGateAsync(showErrors: true);
 
+        if (!_ofGateReady || _ofSelected is null) return;
+        if (MessageBox.Show(this, "Restore the original illustration and remove this composition registration? Other compositions will not be changed. A verified original backup is required.", AppCaption,
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         var gamePath = GamePathBox.Text;
         var card = _ofSelected;
         SetUiBusy(true);
         ClearOfActionStatus();
-        Status("Restoring over-frame backups?");
+        Status("Restoring original artwork and verifying registration…");
         try
         {
             var result = await Task.Run(() =>
@@ -2652,6 +2655,7 @@ public partial class MainWindow : Window
                 _thumbnailCache.Invalidate(card);
                 RunOfSearch();
                 ReselectOfCard(card.Id);
+                UpdateOfCustomOverframeActionUi();
             }
         }
         finally

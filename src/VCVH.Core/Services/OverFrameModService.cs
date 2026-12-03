@@ -310,57 +310,113 @@ public sealed class OverFrameModService : IDisposable
         if (!GamePathLocator.IsValidGamePath(playerDataPath, out var pathError))
             return OverFrameResult.Fail(pathError ?? "Invalid game path.");
 
-        var messages = new List<string>();
+        string? recovery = null;
+        string? cardPath = null;
+        string? gatePath = null;
+        bool writesStarted = false, retainRecovery = false;
         try
         {
-            var cardPath = BundlePathResolver.ResolveExistingBundlePath(playerDataPath, card.Bundle);
-            if (_backupService.TryRestoreBundleFile(cardPath, card.Bundle))
-                messages.Add("card bundle");
+            cardPath = BundlePathResolver.ResolveExistingBundlePath(playerDataPath, card.Bundle);
+            var liveInfo = _bundleService.ReadTextureInfo(cardPath);
+            var bundleBackup = _backupService.GetBundleBackupPath(card.Bundle);
+            var pngBackup = _backupService.GetOverFrameTextureBackupPath(card.Name);
+            var useBundle = false;
+            int width = 0, height = 0;
+
+            if (File.Exists(bundleBackup))
+            {
+                var info = _bundleService.ReadTextureInfo(bundleBackup);
+                if (string.Equals(info.Name, liveInfo.Name, StringComparison.Ordinal) &&
+                    IsRestorableIllustrationSize(info.Width, info.Height))
+                {
+                    useBundle = true;
+                    width = info.Width;
+                    height = info.Height;
+                }
+            }
+
+            // A known pre-composition PNG can recover normal artwork if the exact
+            // bundle is absent. Do not assume a 3:4 PNG reveals native storage height.
+            if (!useBundle && File.Exists(pngBackup))
+            {
+                using var png = SafeImage.Load<Rgba32>(pngBackup);
+                if (CardArtTextureSizes.IsNormal(png.Width, png.Height) ||
+                    CardArtTextureSizes.IsPendulumNativeCanvas(png.Width, png.Height))
+                {
+                    width = png.Width;
+                    height = png.Height;
+                }
+            }
+            if (width == 0 || height == 0)
+                return OverFrameResult.Fail("No verified original bundle or native-size pre-composition artwork was found. Installed texture and registration were not changed. Use a clean original backup or rebuild the editable artwork.");
+
+            var gateLocate = _locator.Locate(playerDataPath, database);
+            if (!gateLocate.Success || gateLocate.BundlePath is null)
+                return OverFrameResult.Fail("Registration could not be located. No files changed.");
+            gatePath = gateLocate.BundlePath;
+            var artId = ResolveAndCacheArtId(playerDataPath, card, database);
+            var gate = OfCardAssetGate.Parse(_textAssets.ReadTextAssetBytes(gatePath));
+            var removed = gate.Remove(artId);
+            removed |= TryRemoveLegacyPkGateEntry(gate, card.Id, artId, database);
+
+            // Preserve the exact live files before any writes, not an old shared gate.
+            recovery = Path.Combine(Path.GetTempPath(), $"vcvh-restore-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(recovery);
+            File.Copy(cardPath, Path.Combine(recovery, "card.bundle"));
+            File.Copy(gatePath, Path.Combine(recovery, "registration.bundle"));
+
+            writesStarted = true;
+            if (useBundle)
+                File.Copy(bundleBackup, cardPath, overwrite: true);
+            else
+                _bundleService.ReplaceTexture(cardPath, pngBackup, TextureReplaceOptions.Default with
+                {
+                    Width = width, Height = height, Compression = packer
+                });
+
+            var verify = _bundleService.ReadTextureInfo(cardPath);
+            if (verify.Width != width || verify.Height != height ||
+                !string.Equals(verify.Name, liveInfo.Name, StringComparison.Ordinal))
+                throw new InvalidDataException("Original texture verification failed.");
+
+            if (removed)
+                _textAssets.WriteTextAssetBytes(gatePath, gate.ToBytes(), compression: packer);
+            var verifiedGate = OfCardAssetGate.Parse(_textAssets.ReadTextAssetBytes(gatePath));
+            if (verifiedGate.Contains(artId) || !verifiedGate.ToBytes().SequenceEqual(gate.ToBytes()))
+                throw new InvalidDataException("Registration verification failed.");
+
+            // Update the catalog only after both on-disk operations passed.
+            database?.SetVCVHOverframe(card.Id, applied: false);
+            database?.ClearOfEditLayer(card.Id);
+            _backupService.TryDeleteAppliedOverFrameBackup(card.Name);
+            _backupService.TryDeleteCustomOverframeStage(card.Name);
+            return OverFrameResult.Ok($"Restored original artwork ({width}×{height}) and removed only this composition registration. Ready to edit again.");
         }
         catch (Exception ex)
         {
-            return OverFrameResult.Fail($"Card restore failed: {ex.Message}");
+            if (writesStarted && recovery is not null && cardPath is not null && gatePath is not null)
+            {
+                try { File.Copy(Path.Combine(recovery, "card.bundle"), cardPath, overwrite: true); }
+                catch { retainRecovery = true; }
+                try { File.Copy(Path.Combine(recovery, "registration.bundle"), gatePath, overwrite: true); }
+                catch { retainRecovery = true; }
+            }
+            return OverFrameResult.Fail(retainRecovery
+                ? $"Restore failed: {ex.Message}. Recovery files retained at {recovery}."
+                : $"Restore failed: {ex.Message}");
         }
-
-        // Never restore the shared one-time gate backup here — that snapshot is from before the
-        // first OF and would unregister every other over-framed card. Only drop this card's rows.
-        var gateLocate = _locator.Locate(playerDataPath, database);
-        if (gateLocate.Success && gateLocate.BundlePath is not null)
+        finally
         {
-            try
-            {
-                var gate = OfCardAssetGate.Parse(_textAssets.ReadTextAssetBytes(gateLocate.BundlePath));
-                var removed = false;
-                int? artId = null;
-                try { artId = ResolveAndCacheArtId(playerDataPath, card, database); }
-                catch { /* bundle may already be restored / missing name */ }
-
-                if (artId is int id && gate.Remove(id))
-                    removed = true;
-                if (TryRemoveLegacyPkGateEntry(gate, card.Id, artId, database))
-                    removed = true;
-
-                if (removed)
-                {
-                    _textAssets.WriteTextAssetBytes(gateLocate.BundlePath, gate.ToBytes(), compression: packer);
-                    messages.Add("gate entry");
-                }
-            }
-            catch (Exception ex)
-            {
-                return OverFrameResult.Fail($"Gate cleanup failed: {ex.Message}");
-            }
+            if (!retainRecovery && recovery is not null)
+                try { Directory.Delete(recovery, true); } catch { }
         }
-
-        if (messages.Count == 0)
-            return OverFrameResult.Fail("No over-frame backups found for this card/gate.");
-
-        database?.SetVCVHOverframe(card.Id, applied: false);
-        database?.ClearOfEditLayer(card.Id);
-        _backupService.TryDeleteAppliedOverFrameBackup(card.Name);
-        _backupService.TryDeleteCustomOverframeStage(card.Name);
-        return OverFrameResult.Ok($"Restored {string.Join(" + ", messages)} from backup.");
     }
+
+    public static bool IsRestorableIllustrationSize(int width, int height) =>
+        !OverFrameAutoArtComposer.IsOverFrameTextureSize(width, height) &&
+        (CardArtTextureSizes.IsNormal(width, height) ||
+         CardArtTextureSizes.IsPendulumNativeCanvas(width, height) ||
+         CardArtTextureSizes.IsPendulum(width, height));
 
     /// <summary>
     /// Re-applies VCVH over-frames after an MD patch replaced <c>of_card_asset</c> / art.

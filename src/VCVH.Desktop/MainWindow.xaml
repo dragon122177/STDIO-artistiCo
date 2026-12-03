@@ -203,7 +203,7 @@
               <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Button x:Name="OfAutoCreateButton" Content="Auto-create &amp; apply" Click="OfAutoCreateAndApply_Click" Background="{StaticResource AccentBrush}"/>
                 <Button x:Name="OfPreviewButton" Content="Preview" Click="OfPreview_Click"/>
-                <Button x:Name="OfRestoreButton" Content="Restore backups" Click="OfRestore_Click"/>
+                <Button x:Name="OfRestoreButton" Content="Restore original" Click="OfRestore_Click"/>
                 <Button x:Name="OfOpenCardArtButton" Content="Open in Card Art" Click="OfOpenInCardArt_Click" Margin="12,0,0,0"
                         ToolTip="Switch to Card Art with this card selected."/>
                 <Button x:Name="OfOpenDbButton" Content="Open in Database View" Click="OfOpenInDatabase_Click"
@@ -807,7 +807,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.8"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.9"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
