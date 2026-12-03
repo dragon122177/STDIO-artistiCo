@@ -5,6 +5,9 @@ using Microsoft.Win32;
 using VCVH.Core.Assets;
 using VCVH.Core.Data;
 using VCVH.Core.Services;
+using VCVH.Core.Imaging;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Formats.Png;
 
 namespace VCVH.Desktop;
 
@@ -101,9 +104,17 @@ public partial class MainWindow
             if(generation!=_accessoryPreviewGeneration)return;
             var image=new System.Windows.Media.Imaging.BitmapImage();
             image.BeginInit(); image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            using var stream=new MemoryStream(bytes); image.StreamSource=stream;image.EndInit();image.Freeze();
+            byte[] displayBytes=bytes;
+            if(group.Category.StartsWith("Sleeve ",StringComparison.Ordinal))
+            {
+                using var raw=SafeImage.Load<Rgba32>(bytes);
+                using var display=AccessoryFraming.SleevePresentation(raw);
+                using var buffer=new MemoryStream();
+                display.Save(buffer,new PngEncoder());displayBytes=buffer.ToArray();
+            }
+            using var stream=new MemoryStream(displayBytes); image.StreamSource=stream;image.EndInit();image.Freeze();
             _accessoryPreviewBytes=bytes;AccessoryPreviewImage.Source=image;
-            AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}";
+            AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\nNative: {group.Sizes}\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\nCard ratio preview (raw PNG export unchanged)":"");
         }
         catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
         finally{try{File.Delete(temp);}catch{}}
@@ -114,8 +125,20 @@ public partial class MainWindow
         if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group)return;
         var dialog=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.webp;*.bmp",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
-        if(MessageBox.Show(this,$"Replace {group.Label} in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        await EditAccessoryAsync(group,dialog.FileName);
+        string temp=Path.Combine(Path.GetTempPath(),$"vcvh-framing-{Guid.NewGuid():N}.png");
+        try
+        {
+            AccessoryEditService.ValidateGroup(group);
+            var info=SafeImage.Identify(dialog.FileName);
+            if((long)info.Width*info.Height>100_000_000)throw new InvalidDataException("Image exceeds the 100 megapixel editing limit.");
+            using var source=SafeImage.Load<Rgba32>(dialog.FileName);
+            var crop=new AccessoryCropWindow(this,source,group.Category.StartsWith("Sleeve "),temp);
+            if(crop.ShowDialog()!=true)return;
+            if(MessageBox.Show(this,$"Replace {group.Label} in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            await EditAccessoryAsync(group,temp);
+        }
+        catch(Exception ex){AccessoryStatusText.Text="Image preparation failed: "+ex.Message;}
+        finally{try{File.Delete(temp);}catch{}}
     }
 
     private async void AccessoryRestore_Click(object sender,RoutedEventArgs e)
