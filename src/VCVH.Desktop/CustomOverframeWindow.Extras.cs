@@ -113,7 +113,7 @@ public partial class CustomOverframeWindow
             using var image = SafeImage.Load<Rgba32>(dialog.FileName);
             using var resized = image.Clone(ctx => ctx.Resize(new ResizeOptions
             {
-                Size = new SixLabors.ImageSharp.Size(704, 1024), Mode = ResizeMode.Max,
+                Size = new SixLabors.ImageSharp.Size(704, 1024), Mode = SixLabors.ImageSharp.Processing.ResizeMode.Max,
                 Sampler = KnownResamplers.Lanczos3
             }));
             using var ms = new MemoryStream();
