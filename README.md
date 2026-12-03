@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.55** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.56** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.

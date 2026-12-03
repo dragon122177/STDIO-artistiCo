@@ -1,4 +1,4 @@
-# VH Studio Art — feature status v0.1.55
+# VH Studio Art — feature status v0.1.56
 
 
 | Function | VH Studio Art |
@@ -58,3 +58,5 @@ Installation v0.1.53: RGBA resampling regression fix, optional AI tests skip wit
 Migration v0.1.54: application snapshot, new default updater origin, existing tests and frame assets retained. Local model weights and actual game behavior remain unverified.
 
 Launcher v0.1.55: one Windows BAT, Python 3.13/3.12 detection, isolated dependency repair, optional --check and --ai, no automatic deletion of existing environments. CI matrix expanded to both Python versions.
+
+Validation hotfix v0.1.56: normalize the temporary root in the bootstrap regression test to handle Windows 8.3 path aliases; verify equivalent paths resolve to the same environment. No launcher or dependency changes.

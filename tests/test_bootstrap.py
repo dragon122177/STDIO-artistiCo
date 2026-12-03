@@ -6,10 +6,11 @@ from bootstrap import ensure_environment,ensure_base,VERIFY_BASE,VERIFY_PYTHON
 class BootstrapTests(unittest.TestCase):
     def test_reuses_healthy_venv(self):
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);python=root/".venv"/"Scripts"/"python.exe"
+            # Windows TEMP may use an 8.3 alias; bootstrap resolves its root.
+            root=Path(d).resolve();python=root/".venv"/"Scripts"/"python.exe"
             python.parent.mkdir(parents=True);python.touch()
             run=Mock(return_value=0)
-            self.assertEqual(ensure_environment(root,run=run),python)
+            self.assertEqual(ensure_environment(root/".."/root.name,run=run),python)
             run.assert_called_once_with(python,"-c",VERIFY_PYTHON,root=root.resolve(),quiet=True)
             run.reset_mock()
             self.assertFalse(ensure_base(python,root,run))
