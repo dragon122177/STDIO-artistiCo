@@ -113,6 +113,10 @@
                            Foreground="{StaticResource MutedBrush}"
                            TextWrapping="Wrap"
                            Margin="0,0,0,8"/>
+                <WrapPanel x:Name="RecoveryControls" Margin="0,0,0,8">
+                  <Button Content="Use installed artwork" Click="RecoverInstalled_Click"/>
+                  <Button Content="Reset editor to original" Click="ResetEditor_Click"/>
+                </WrapPanel>
                 <TextBlock Text="Choose one"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource MutedBrush}"

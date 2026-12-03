@@ -73,6 +73,8 @@ public sealed class OverFrameModService : IDisposable
 
         string? cardBackup = null;
         byte[]? gateRollbackBytes = null;
+        string? liveRollback = null;
+        bool writeStarted = false;
         try
         {
             PrepareOverFrameWriteBackups(
@@ -83,9 +85,13 @@ public sealed class OverFrameModService : IDisposable
                 database,
                 out cardBackup);
 
+            liveRollback = Path.Combine(Path.GetTempPath(), $"vcvh-apply-{Guid.NewGuid():N}.bundle");
+            File.Copy(cardBundlePath, liveRollback, overwrite: false);
+
             // Per-apply rollback snapshot of the live gate (includes all prior OF registrations).
             gateRollbackBytes = _textAssets.ReadTextAssetBytes(gateLocate.BundlePath);
 
+            writeStarted = true;
             _bundleService.ReplaceTexture(cardBundlePath, replacementImagePath, TextureReplaceOptions.OverFrame with
             {
                 Compression = packer
@@ -139,9 +145,15 @@ public sealed class OverFrameModService : IDisposable
         }
         catch (Exception ex)
         {
-            if (cardBackup is not null)
+            if (writeStarted && liveRollback is not null)
             {
-                try { _backupService.TryRestoreBundleFile(cardBundlePath, card.Bundle); } catch { /* best effort */ }
+                try { File.Copy(liveRollback, cardBundlePath, overwrite: true); }
+                catch (Exception restoreError)
+                {
+                    var saved = liveRollback;
+                    liveRollback = null; // retain the snapshot for manual recovery
+                    return OverFrameResult.Fail($"Apply failed: {ex.Message}; rollback failed: {restoreError.Message}. Recovery copy: {saved}");
+                }
             }
 
             if (gateRollbackBytes is not null && gateLocate.BundlePath is not null)
@@ -154,6 +166,10 @@ public sealed class OverFrameModService : IDisposable
             }
 
             return OverFrameResult.Fail($"Over-frame apply failed: {ex.Message}");
+        }
+        finally
+        {
+            if (liveRollback is not null) { try { File.Delete(liveRollback); } catch { } }
         }
     }
 

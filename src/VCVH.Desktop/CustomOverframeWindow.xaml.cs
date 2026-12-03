@@ -159,7 +159,10 @@ public partial class CustomOverframeWindow : Window
                 : "Background: current card art (Cover). Pick a subject…");
 
         if (alreadyOf && _subjectSource is null)
+        {
             await TryShowCurrentOverFramePreviewAsync();
+            StatusText.Text = "Installed composition shown. Use installed artwork to recover a movable layer, or reset editor to original. Nothing is written until Apply.";
+        }
     }
 
     /// <summary>
@@ -1887,6 +1890,7 @@ public partial class CustomOverframeWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        RecoveryControls.IsEnabled = !busy;
         ExtraBackgroundControls.IsEnabled = !busy;
         LoreControls.IsEnabled = !busy;
         PickBackgroundButton.IsEnabled = !busy;

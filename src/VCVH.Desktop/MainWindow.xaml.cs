@@ -2126,9 +2126,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        OfCustomOverframeButton.Content = Loc.T("overframe.custom_art");
-        OfCustomOverframeButton.IsEnabled = false;
-        OfCustomOverframeWarningText.Text = Loc.T("overframe.no_editable_layers");
+        OfCustomOverframeButton.Content = Loc.T("overframe.edit_art");
+        OfCustomOverframeButton.IsEnabled = true;
+        OfCustomOverframeWarningText.Text = "No saved layers. Edit installed artwork or rebuild from original inside the editor."
         OfCustomOverframeWarningText.Visibility = Visibility.Visible;
     }
 
@@ -2417,19 +2417,6 @@ public partial class MainWindow : Window
 
         var isOverframe = _ofSelected.IsOverframe || _ofLiveTextureIsOverframe;
         var hasEditableLayers = _database.HasOfEditLayer(_ofSelected.Id);
-        if (isOverframe && !hasEditableLayers)
-        {
-            MessageBox.Show(
-                $"'{_ofSelected.DisplayName}' is already over-framed with no editable layers.\n\n" +
-                "Restore backups first, then open Custom overframe art again.",
-                AppCaption,
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            Status("Custom overframe art blocked — already OF without editable layers. Restore first.");
-            UpdateOfCustomOverframeActionUi();
-            return;
-        }
-
         var card = _ofSelected;
         if (!_ofGateReady)
             await EnsureOfGateAsync(showErrors: true);
@@ -2457,7 +2444,7 @@ public partial class MainWindow : Window
             linkMarkers)
         {
             Owner = this,
-            Title = hasEditableLayers
+            Title = isOverframe || hasEditableLayers
                 ? $"Edit overframe — {card.DisplayName}"
                 : $"Custom overframe art — {card.DisplayName}"
         };
