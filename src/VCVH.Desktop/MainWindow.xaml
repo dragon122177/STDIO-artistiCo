@@ -48,7 +48,7 @@
         <Expander.Header>
           <StackPanel Orientation="Vertical" Margin="4,0,0,0">
             <TextBlock x:Name="HomeTitleText" Text="VCVH Studio Art" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
-            <TextBlock x:Name="HomeSubtitleText" Text="Card art replacement for Yu-Gi-Oh! Master Duel"
+            <TextBlock x:Name="HomeSubtitleText" Text="Image composition and asset editing"
                        Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
           </StackPanel>
         </Expander.Header>
@@ -72,6 +72,9 @@
     </Border>
 
     <StatusBar DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StatusBarItem DockPanel.Dock="Right">
+        <Button x:Name="UpdateButton" Content="Check for updates" Click="Update_Click" Padding="10,4"/>
+      </StatusBarItem>
       <StatusBarItem>
         <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"/>
       </StatusBarItem>
@@ -804,9 +807,9 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.4"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.6"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutTaglineText" Text="Card art and over-frame modding for Yu-Gi-Oh! Master Duel."
+                <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="AboutOpenGitHubButton" Content="Open on GitHub" Click="AboutOpenProjectGitHub_Click"

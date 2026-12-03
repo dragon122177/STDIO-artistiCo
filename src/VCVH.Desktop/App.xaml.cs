@@ -6,9 +6,21 @@ namespace VCVH.Desktop;
 
 public partial class App : Application
 {
+    private FileStream? _session;
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _session?.Dispose();
+        base.OnExit(e);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Length == 3 && e.Args[0] == "--install-update")
+        {
+            Shutdown(StudioUpdater.Install(e.Args[1], e.Args[2]));
+            return;
+        }
         if (e.Args.Length == 2 && e.Args[0] == "--package-check")
         {
             try
@@ -26,6 +38,8 @@ public partial class App : Application
         }
         try
         {
+            _session = StudioUpdater.Lock(AppContext.BaseDirectory);
+            StudioUpdater.Recover(AppContext.BaseDirectory);
             PackageHealth.CheckRequiredFiles(AppContext.BaseDirectory);
             Localization.Loc.Initialize(Localization.Loc.CreateDefault());
             MainWindow = new MainWindow();

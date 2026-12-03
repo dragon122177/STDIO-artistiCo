@@ -4,8 +4,8 @@
 app:
   title: "VCVH Studio Art"
   caption: "Master Duel Modding"
-  subtitle: "Card art replacement for Yu-Gi-Oh! Master Duel"
-  tagline: "Card art and over-frame modding for Yu-Gi-Oh! Master Duel."
+  subtitle: "Image composition and asset editing"
+  tagline: "Personal image composition and asset processing."
   version: "Version {0}"
   working: "Working…"
   please_wait: "Please wait…"

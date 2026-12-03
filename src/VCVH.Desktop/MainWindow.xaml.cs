@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         _ofActionStatusClearTimer.Tick += (_, _) => ClearOfActionStatus();
         Loaded += OnLoaded;
         Closed += (_, _) => Cleanup();
+        InitializeUpdates();
     }
 
     private ViewportThumbnailLoader<CardRecord> CreateListThumbnailLoader(ListBox list) =>
