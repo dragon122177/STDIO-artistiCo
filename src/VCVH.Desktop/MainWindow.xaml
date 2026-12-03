@@ -804,7 +804,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.3"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.4"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Card art and over-frame modding for Yu-Gi-Oh! Master Duel."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

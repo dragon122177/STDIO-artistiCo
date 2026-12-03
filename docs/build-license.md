@@ -1,21 +1,8 @@
-# Six Labors build license
+# Dependency compatibility and license policy
 
-ImageSharp 3.2.0 and later enforce their existing license terms at build time.
-VCVH Studio Art uses the security-maintained 3.2.1 line.
+Version 0.5.4 restores ImageSharp 3.1.12, exactly matching the supplied original executable. The original NuGet package is unmodified. Its Six Labors Split License applies; this baseline is intended for local noncommercial use. No 3.2.x license enforcement is altered or bypassed.
 
-If eligible, request a community license at https://licensing.sixlabors.com/.
-Use these exact assembly names (case-sensitive, no extension):
-- VCVH.Core
-- VCVH.Core.Tests
+ImageSharp 3.1.12 has known security advisories. Retain SafeImage's decoder allowlist and metadata restrictions, but use only trusted local images. The restore audit remains enabled and warnings are reported. This is a validation artifact, not a new public release. A maintained replacement or a properly licensed upgrade is required before wider distribution.
 
-For a local build, place the issued sixlabors.lic file unchanged at the repository root. It is ignored by Git.
-For CI, open Settings > Secrets and variables > Actions > New repository secret.
-Name: SIXLABORS_LICENSE_KEY
-Value: the complete issued license string, unchanged.
-The workflow maps the secret to the official MSBuild property. Do not share the
-license in chat, commit an unrestricted key, or include it in the distribution.
-Once configured, re-run Native checks. A valid key is required to pass.
-If ineligible for a community license, obtain the applicable commercial license.
-
-Official configuration:
-https://docs-v3.sixlabors.com/articles/imagesharp/index.html
+For future upgrades to 3.2.x or later, obtain and configure the official license key as documented at https://docs-v3.sixlabors.com/articles/imagesharp/index.html.
+Never store a private build license in source control.
