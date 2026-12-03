@@ -1,0 +1,22 @@
+#Requires -Version 7
+[CmdletBinding()]
+param([string]$Output = "artifacts/VCVH-Native-Windows")
+$ErrorActionPreference = "Stop"
+Set-Location (Resolve-Path (Join-Path $PSScriptRoot ".."))
+$root = [IO.Path]::GetFullPath((Get-Location).Path)
+$dest = [IO.Path]::GetFullPath((Join-Path $root $Output))
+$allowed = [IO.Path]::GetFullPath((Join-Path $root "artifacts")) + [IO.Path]::DirectorySeparatorChar
+if (!$dest.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase)) { throw "Output must be under artifacts/" }
+if (Test-Path $dest) { throw "Output already exists. Use a fresh artifacts subdirectory." }
+dotnet publish src/VCVH.Desktop/VCVH.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $dest
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Copy-Item LICENSE,THIRD_PARTY_NOTICES.txt $dest -Force
+foreach ($item in @("VCVH-Studio-Art.exe","database.db","classdata.tpk","LICENSE","THIRD_PARTY_NOTICES.txt","DirectML.dll","frames","locales","licenses/SAM_LICENSE.txt","locales/en-US.yaml")) {
+    if (!(Test-Path (Join-Path $dest $item))) { throw "Missing distribution item: $item" }
+}
+$frames = @(Get-ChildItem (Join-Path $dest "frames") -File -Filter *.png)
+if ($frames.Count -ne 34) { throw "Expected 34 frames, found $($frames.Count)" }
+# Keep every runtime DLL; symbols/import libraries are not needed to run the app.
+Get-ChildItem $dest -Recurse -File | Where-Object Extension -in '.pdb','.lib' | Remove-Item
+Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring($dest.Length+1) }
+Write-Host "Distribution ready: $dest"

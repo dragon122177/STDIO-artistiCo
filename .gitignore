@@ -1,11 +1,52 @@
-__pycache__/
-*.db
-*.sqlite*
-*.exe
-*.dll
-*.pdb
-*.ico
-private/
+# Build
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+.vs/
 artifacts/
 
-.venv/
+# App runtime
+**/backups/
+**/images/
+**/bundles/
+*.log
+user.db
+**/user.db
+
+# Cloned reference trees (large) — keep local only
+.temp-refs/
+
+# Native / tooling
+*.dll
+!src/**/*.dll
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Secrets / local
+*.pfx
+.env
+.env.*
+
+# Large ML weights (downloaded on first use / via scripts/)
+**/models/sam2/
+**/models/realesrgan/
+*.onnx
+!src/**/*.onnx
+
+# Generated Windows packages and diagnostics
+/dist/
+/publish/
+*.exe
+*.pdb
+*.lib
+*.zip
+*.rar
+*.7z
+*.db-wal
+*.db-shm
+*.db-journal
+**/models/
