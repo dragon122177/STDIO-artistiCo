@@ -10,7 +10,7 @@ The updater trusts a user-selected GitHub repository and fast-forward history. A
 
 ## Prepare the destination
 
-- Set the default `REPOSITORY` in the destination source snapshot for new users. Existing users can choose Configure update source in the header and confirm the trusted GitHub owner/repository; automatic updates are disabled on every change. Only GitHub repository URLs are accepted.
+- Set the default `REPOSITORY` in the destination source snapshot for new users. Existing users can choose Configure update source in Settings and confirm the trusted GitHub owner/repository; automatic updates are disabled on every change. Only GitHub repository URLs are accepted.
 - Review all repository-specific URLs and rerun `python -m unittest discover -v` and `python -m tests.smoke_gui` with a display. Verify the Windows launch scripts and dependencies.
 - Publish only the reviewed source tree. Verify the new main commit and its CI before using it as the update origin.
 

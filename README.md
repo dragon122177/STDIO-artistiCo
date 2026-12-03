@@ -1,6 +1,6 @@
 # VH Studio Art
 
-Development preview **0.1.56** — VCVH artwork and Master Duel resource workflow.
+Development preview **0.1.57** — VCVH artwork and Master Duel resource workflow.
 
 ## Start
 - Windows: double-click `Start-VH-Studio-Art.bat`. It selects an installed 64-bit Python 3.13 or 3.12 with Tk, creates the local environment if needed, installs missing pinned dependencies and launches Studio.
@@ -8,6 +8,8 @@ Development preview **0.1.56** — VCVH artwork and Master Duel resource workflo
 - Git clone required for the built-in updater; local data stays outside Git. See [repository migration](docs/REPOSITORY_MIGRATION.md) before changing the update origin.
 
 ## Workspace
+On startup, Studio detects a local Steam installation or reuses valid saved resource roots. A single profile connects automatically; multiple profiles require selection. An empty catalog is populated in the background using read-only local bundle scanning. Existing catalogs are reused. If detection fails, Game > Connect resources accepts the installation folder or the 0000 bundle folder. Game-format compatibility remains experimental.
+
 Use Cards / Overframes / Sleeves / Accessories / Animations / Standard in the library. The main actions are organized into Game, Catalog, Registration and Maintenance menus, with contextual Import, Export and Advanced menus. Custom Overframe keeps Affinity-prepared background and subject layers, 34 frames, Link arrows and editable .vhproject files. Export .overframes or ordinary ZIPs; live application and restoration use explicit previews and private verified backups.
 
 ## Validation
@@ -27,7 +29,7 @@ Link markers now fit the inactive silhouettes in the shipped Link.png, with anti
 
 Library ordering applies to the entire filtered collection before pagination, in both gallery and list views. Reset filters clears search, favorites, type, availability, modification and registration filters and restores name order.
 
-Update settings: use Configure update source to choose a trusted GitHub repository. Changing the source disables automatic updates; incompatible history requires a fresh clone. Add locale JSON files named xx-XX.json in locales/; missing keys fall back to English. Restart to select a new language.
+Update settings: open Settings > Configure update source to choose a trusted GitHub repository. Changing the source disables automatic updates; incompatible history requires a fresh clone. Add locale JSON files named xx-XX.json in locales/; missing keys fall back to English. Restart to select a new language.
 
 Registry menu: enable or disable up to 100 selected, verified card registrations in one backed-up transaction; ambiguous or unknown base IDs block batch enabling. Catalog coverage exports local candidate bundle IDs, including missing and ambiguous records, without altering the catalog.
 

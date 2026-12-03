@@ -203,7 +203,7 @@
   "dependency_catalog": "Selecciona manifest_tcg (70e201b4) de la versión correspondiente o JSON decodificado",
   "animation_ids_prompt": "IDs de cartas opcionales, separados por comas. Deja vacío para detectar IDs desde metadatos y rutas de recursos coincidentes.",
   "detect_game": "Detectar perfiles Steam",
-  "choose_profile": "Selecciona tu perfil activo. No se selecciona ninguna cuenta automáticamente.",
+  "choose_profile": "Se encontraron varios perfiles. Selecciona el que utilizas.",
   "no_profiles": "No se encontraron perfiles Steam compatibles. Conecta los recursos manualmente.",
   "refresh_database": "Actualizar base vinculada",
   "check_availability": "Comprobar recursos",
@@ -429,5 +429,12 @@
   "pendulum_export": "Exportar Péndulo 3:4",
   "pendulum_import": "Importar Péndulo 3:4 (ZIP)",
   "pendulum_required": "Requiere una carta Péndulo identificada en el catálogo y una textura nativa de 512 × 1024.",
-  "pendulum_confirm": "¿Adaptar el arte de 512 × 683 al lienzo nativo de 512 × 1024 y exportar un ZIP verificado? No se modifica el juego."
+  "pendulum_confirm": "¿Adaptar el arte de 512 × 683 al lienzo nativo de 512 × 1024 y exportar un ZIP verificado? No se modifica el juego.",
+  "settings_updates": "Actualizaciones",
+  "settings_update_hint": "Configura el repositorio de confianza y las actualizaciones del editor.",
+  "game_detecting": "Buscando Master Duel en Steam…",
+  "game_catalog_cached": "Juego conectado. Catálogo local cargado; puedes actualizarlo desde Catálogo.",
+  "game_catalog_loading": "Leyendo cartas de Master Duel en segundo plano (solo lectura). La primera carga puede tardar.",
+  "game_catalog_error": "No se pudo completar la carga automática: {error}. Usa Juego > Conectar recursos o Catálogo > Extraer cartas para reintentar.",
+  "game_or_resource_folder": "Selecciona la carpeta de Master Duel o la carpeta de recursos 0000"
 }

@@ -48,8 +48,22 @@ class WorkspaceJobs:
                 messagebox.showinfo("VH Studio Art",message)
             elif isinstance(result,tuple) and result[0]=="overframe_preview":
                 confirm_overframe(self,result)
+            elif isinstance(result,tuple) and result[0] in ("auto_profiles","auto_saved_roots"):
+                try:
+                    if result[0]=="auto_profiles":self.finish_auto_profiles(result[1])
+                    else:self.use_game_roots(*result[1])
+                except Exception as exc:
+                    self.root_status.set(self.t("resource_disconnected"))
+                    self.status.set(self.t("game_catalog_error",error=str(exc)))
+            elif isinstance(result,tuple) and result[0]=="auto_discovery_error":
+                self.root_status.set(self.t("resource_disconnected"))
+                self.status.set(self.t("game_catalog_error",error=result[1]))
+            elif isinstance(result,tuple) and result[0]=="auto_catalog_error":
+                self.status.set(self.t("game_catalog_error",error=result[1]))
             elif isinstance(result,tuple) and result[0]=="profiles":
-                self.status.set(self.t("library_hint"));self.select_profile(result[1])
+                self.status.set(self.t("library_hint"))
+                try:self.finish_auto_profiles(result[1])
+                except Exception as exc:self.error(exc)
             elif isinstance(result,tuple) and result[0]=="availability":
                 _,self.availability_roots,self.availability=result
                 self.render();self.status.set(self.t("availability_done",count=len(self.availability)))

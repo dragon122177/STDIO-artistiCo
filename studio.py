@@ -45,23 +45,14 @@ class Studio(tk.Tk):
         header=ttk.Frame(outer);header.pack(fill="x",pady=(0,6))
         ttk.Label(header,text="VH Studio Art",font=("Segoe UI",20,"bold")).pack(side="left")
         ttk.Label(header,text="v"+VERSION).pack(side="left",padx=8)
-        language=ttk.Frame(header);language.pack(side="right")
-        ttk.Label(language,text=self.t("language")).pack(side="left")
-        self.language_box=ttk.Combobox(language,values=available_languages(),state="readonly",width=8)
-        self.language_box.set(self.lang);self.language_box.pack(side="left",padx=8)
-        self.language_box.bind("<<ComboboxSelected>>",self.change_language)
-        updates=ttk.Frame(outer);updates.pack(fill="x",pady=(0,5))
-        self.update_button=ttk.Button(updates,text=self.t("update"),command=lambda:self.git_work(True))
-        self.update_button.pack(side="right")
-        self.update_source_button=ttk.Button(updates,text=self.t("update_source"),command=self.configure_update_source)
-        self.update_source_button.pack(side="right",padx=4)
-        ttk.Checkbutton(updates,text=self.t("auto"),variable=self.auto,command=self.save_auto).pack(side="right",padx=8)
-        ttk.Label(updates,textvariable=self.update_status,wraplength=430).pack(side="left")
         tabs=ttk.Notebook(outer);tabs.pack(fill="both",expand=True)
         library_tab=ttk.Frame(tabs,padding=8);tabs.add(library_tab,text=self.t("library_title"))
         editor_tab=ttk.Frame(tabs,padding=8);tabs.add(editor_tab,text=self.t("editor"))
         frame_tab=ttk.Frame(tabs,padding=8);tabs.add(frame_tab,text=self.t("frames"))
         catalog_tab=ttk.Frame(tabs,padding=8);tabs.add(catalog_tab,text=self.t("diagnostics"))
+        settings_tab=ttk.Frame(tabs,padding=16);tabs.add(settings_tab,text=self.t("settings"))
+        self.settings_tab=settings_tab
+        self.build_settings(settings_tab)
         self.editor=Editor(editor_tab,self.t,ROOT,lambda:not self.update_busy and not self.busy and not (getattr(self,"workspace",None) and (self.workspace.busy or self.workspace.texture_open)))
         self.workspace=Workspace(library_tab,self.t,ROOT,lambda:not self.update_busy and not self.busy,
             lambda card,img,legacy=None,auto_frame=False:self.open_card(tabs,editor_tab,card,img,legacy,auto_frame))
@@ -89,8 +80,32 @@ class Studio(tk.Tk):
         self.protocol("WM_DELETE_WINDOW",self.close)
         self.after(100,self.poll)
         self.after(150,self.poll_update)
+        if os.environ.pop("VH_STUDIO_SKIP_GAME","0")!="1":
+            self.after(100,self.workspace.auto_connect_game)
         if os.environ.pop("VH_STUDIO_SKIP_CHECK","0")!="1":
-            self.after(500,lambda:self.git_work(False))
+            self.after(500,self.startup_update_check)
+    def build_settings(self,parent):
+        language=ttk.LabelFrame(parent,text=self.t("language"),padding=12)
+        language.pack(fill="x",pady=(0,12))
+        self.language_box=ttk.Combobox(language,values=available_languages(),state="readonly",width=12)
+        self.language_box.set(self.lang);self.language_box.pack(anchor="w")
+        self.language_box.bind("<<ComboboxSelected>>",self.change_language)
+        updates=ttk.LabelFrame(parent,text=self.t("settings_updates"),padding=12)
+        updates.pack(fill="x",pady=(0,12))
+        ttk.Label(updates,text=self.t("settings_update_hint"),wraplength=750).pack(anchor="w",pady=(0,8))
+        row=ttk.Frame(updates);row.pack(fill="x")
+        self.update_button=ttk.Button(row,text=self.t("update"),command=lambda:self.git_work(True))
+        self.update_button.pack(side="left")
+        self.update_source_button=ttk.Button(row,text=self.t("update_source"),command=self.configure_update_source)
+        self.update_source_button.pack(side="left",padx=6)
+        ttk.Checkbutton(updates,text=self.t("auto"),variable=self.auto,command=self.save_auto).pack(anchor="w",pady=8)
+        ttk.Label(updates,textvariable=self.update_status,wraplength=750).pack(anchor="w")
+
+    def startup_update_check(self):
+        if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open or getattr(self.workspace,"profile_selection_open",False):
+            self.after(1000,self.startup_update_check);return
+        self.git_work(False)
+
     def open_card(self,tabs,tab,card,img,legacy=None,auto_frame=False):
         if self.editor.open_card(card,img,legacy,auto_frame):tabs.select(tab)
     def t(self,key,**kwargs):
@@ -170,7 +185,7 @@ class Studio(tk.Tk):
             self.auto.set(updater.auto_enabled())
             messagebox.showerror(self.t("update"),str(e))
     def git_work(self,apply):
-        if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open:return
+        if self.busy or self.update_busy or self.workspace.busy or self.workspace.texture_open or getattr(self.workspace,"profile_selection_open",False):return
         if apply and self.editor.active:
             self.update_status.set(self.t("finish_editor"));return
         self.update_busy=True

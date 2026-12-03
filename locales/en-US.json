@@ -203,7 +203,7 @@
   "dependency_catalog": "Select matching manifest_tcg (70e201b4) or decoded JSON",
   "animation_ids_prompt": "Optional card IDs separated by commas. Leave blank to infer IDs from package metadata and matching asset paths.",
   "detect_game": "Find Steam profiles",
-  "choose_profile": "Select your active game profile. No account is selected automatically.",
+  "choose_profile": "Multiple profiles found. Select the one you use.",
   "no_profiles": "No compatible Steam profile found. Connect resources manually.",
   "refresh_database": "Refresh linked database",
   "check_availability": "Check local resources",
@@ -429,5 +429,12 @@
   "pendulum_export": "Export Pendulum 3:4",
   "pendulum_import": "Import Pendulum 3:4 (ZIP)",
   "pendulum_required": "Requires a catalog-confirmed Pendulum card and a native 512 × 1024 texture.",
-  "pendulum_confirm": "Stretch canonical 512 × 683 art to the native 512 × 1024 canvas and export a verified replacement ZIP? No game files will be changed."
+  "pendulum_confirm": "Stretch canonical 512 × 683 art to the native 512 × 1024 canvas and export a verified replacement ZIP? No game files will be changed.",
+  "settings_updates": "Updates",
+  "settings_update_hint": "Configure the trusted repository and editor updates.",
+  "game_detecting": "Looking for Master Duel in Steam…",
+  "game_catalog_cached": "Game connected. Local catalog loaded; refresh it from Catalog.",
+  "game_catalog_loading": "Reading Master Duel cards in the background (read-only). First load may take time.",
+  "game_catalog_error": "Automatic loading could not complete: {error}. Use Game > Connect resources or Catalog > Extract cards to retry.",
+  "game_or_resource_folder": "Select the Master Duel folder or the 0000 resource folder"
 }

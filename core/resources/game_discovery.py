@@ -1,4 +1,4 @@
-"""Local Steam profile detection; never silently select an account."""
+"""Local Steam profile detection; ambiguous accounts require explicit selection."""
 from pathlib import Path
 import os,re
 from core.resources.asset_reader import IDENT
@@ -39,6 +39,22 @@ def library_paths(steam):
     except (OSError,ValueError):pass
     return roots
 
+def is_game_install(path):
+    path=Path(path)
+    data=path/"masterduel_Data"
+    return (path/"LocalData").is_dir() and ((data/"data.unity3d").is_file() or ((path/"masterduel.exe").is_file() and data.is_dir()))
+
+def valid_resource_root(path):
+    try:
+        path=Path(path)
+        return path.is_dir() and any(p.is_dir() and not p.is_symlink() and re.fullmatch("[0-9a-fA-F]{2}",p.name) for p in path.iterdir())
+    except OSError:return False
+
+def saved_resource_roots(paths):
+    # A stale primary is not interchangeable with the shared fallback.
+    if not paths or not valid_resource_root(paths[0]):return []
+    return [Path(paths[0]),*(Path(p) for p in paths[1:2] if valid_resource_root(p))]
+
 def game_paths(steam_roots=None):
     seen=set()
     for steam in steam_candidates() if steam_roots is None else steam_roots:
@@ -54,21 +70,21 @@ def game_paths(steam_roots=None):
                 path=(apps/"common"/name).resolve()
                 if path in seen:continue
                 seen.add(path)
-                if (path/"masterduel_Data"/"data.unity3d").is_file() and (path/"LocalData").is_dir():yield path
+                if is_game_install(path):yield path
 
 def profile_candidates(installs):
     seen=set();result=[]
     for install in installs:
         install=Path(install).resolve()
         local=install/"LocalData"
-        if not (install/"masterduel_Data"/"data.unity3d").is_file() or not local.is_dir():continue
+        if not is_game_install(install):continue
         fallback=install/"masterduel_Data"/"StreamingAssets"/"AssetBundle"
         for directory in sorted(local.iterdir()):
             if directory.name.lower()=="00000000" or not IDENT.fullmatch(directory.name.lower()) or directory.is_symlink():continue
             primary=directory/"0000"
             if not primary.is_dir() or primary.resolve()!=primary:continue
-            if not any(p.is_dir() and re.fullmatch("[0-9a-fA-F]{2}",p.name) for p in primary.iterdir()):continue
+            if not valid_resource_root(primary):continue
             if primary in seen:continue
             seen.add(primary)
-            result.append({"primary":primary,"fallback":fallback if fallback.is_dir() else None,"install":install})
+            result.append({"primary":primary,"fallback":fallback if valid_resource_root(fallback) else None,"install":install})
     return result

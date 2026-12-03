@@ -1,6 +1,6 @@
 import tempfile,unittest
 from pathlib import Path
-from core.resources.game_discovery import game_paths,profile_candidates
+from core.resources.game_discovery import game_paths,profile_candidates,is_game_install,saved_resource_roots
 from core.resources.resource_availability import scan_refs,row_status
 from core.catalog.library import Library
 from unittest.mock import patch
@@ -19,6 +19,22 @@ class DiscoveryTests(unittest.TestCase):
             profiles=profile_candidates(game_paths([steam]))
             self.assertEqual(len(profiles),2)
             self.assertEqual({p["primary"].parent.name for p in profiles},{"ab123456","cd123456"})
+    def test_saved_roots_and_alternative_install_marker(self):
+        with tempfile.TemporaryDirectory() as d:
+            game=Path(d).resolve()/"game"
+            (game/"masterduel_Data").mkdir(parents=True)
+            (game/"masterduel.exe").touch()
+            primary=game/"LocalData"/"ab123456"/"0000"
+            (primary/"ab").mkdir(parents=True)
+            fallback=game/"masterduel_Data"/"StreamingAssets"/"AssetBundle"
+            fallback.mkdir(parents=True)
+            self.assertTrue(is_game_install(game))
+            self.assertEqual(profile_candidates([game])[0]["primary"],primary)
+            self.assertIsNone(profile_candidates([game])[0]["fallback"])
+            self.assertEqual(saved_resource_roots([primary,fallback]),[primary])
+            self.assertEqual(saved_resource_roots([fallback,primary]),[])
+            (fallback/"ab").mkdir()
+            self.assertEqual(saved_resource_roots([primary,fallback]),[primary,fallback])
     def test_availability(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);a=root/"local";b=root/"fallback"

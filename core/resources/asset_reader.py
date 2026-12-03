@@ -36,7 +36,7 @@ def locate(identifier,locations):
     raise FileNotFoundError("Bundle not found: "+identifier)
 def reader(path):
     try:import UnityPy
-    except ImportError as exc:raise RuntimeError("Install texture reader with Instalar-Editor.bat.") from exc
+    except ImportError as exc:raise RuntimeError("Install texture reader with Start-VH-Studio-Art.bat.") from exc
     # Load bytes rather than asking the reader to discover neighboring files.
     return UnityPy.load(Path(path).read_bytes())
 def inspect(path,loader=reader):

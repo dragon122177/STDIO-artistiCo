@@ -12,12 +12,15 @@ def run(lang):
     with tempfile.TemporaryDirectory() as temp:
         base=Path(temp);settings=base/"VHStudioArt";settings.mkdir()
         (settings/"language.txt").write_text(lang,encoding="utf-8")
-        with patch.dict(os.environ,{"LOCALAPPDATA":temp,"VH_STUDIO_SKIP_CHECK":"1"}):
+        with patch.dict(os.environ,{"LOCALAPPDATA":temp,"VH_STUDIO_SKIP_CHECK":"1","VH_STUDIO_SKIP_GAME":"1"}):
             app=Studio()
             errors=[]
             app.report_callback_exception=lambda *args:errors.append(str(args[1]))
             try:
                 app.update()
+                assert app.update_source_button.winfo_toplevel()==app
+                assert str(app.update_source_button).startswith(str(app.settings_tab)+".")
+                assert str(app.language_box).startswith(str(app.settings_tab)+".")
                 with patch("studio.simpledialog.askstring",return_value="owner/project"),patch("studio.messagebox.askyesno",return_value=True):
                     app.update_source_button.invoke()
                 import updater
@@ -80,6 +83,43 @@ def run(lang):
                 app.update()
                 assert not errors,errors
             finally:app.destroy()
+def run_auto_connection():
+    import time
+    from core.resources.asset_reader import roots
+    from unittest.mock import Mock
+    with tempfile.TemporaryDirectory() as temp:
+        base=Path(temp).resolve()
+        primary=base/"game"/"LocalData"/"ab123456"/"0000"
+        (primary/"ab").mkdir(parents=True)
+        profile={"primary":primary,"fallback":None,"install":base/"game"}
+        card={"cardId":123,"name":"Auto fixture","bundle":"ab123456","artId":123,"overframeBaseId":None,"cardType":"Link"}
+        report={"decoded_names":1,"matched":1,"added":1,"ambiguous":0,"conflicts":0,"unreadable":0}
+        def extract(lib,locations):
+            assert locations==[primary]
+            lib.state["cards"]=[card]
+            return report
+        def pump(app):
+            deadline=time.monotonic()+10
+            while app.workspace.busy and time.monotonic()<deadline:
+                app.update();time.sleep(.02)
+            assert not app.workspace.busy
+        with patch.dict(os.environ,{"LOCALAPPDATA":temp,"VH_STUDIO_SKIP_CHECK":"1","VH_STUDIO_SKIP_GAME":"1"}):
+            with patch("ui.resource_actions.profile_candidates",return_value=[profile]),patch("ui.resource_actions.game_paths",return_value=[]),patch("ui.resource_actions.update_library",side_effect=extract) as read:
+                app=Studio()
+                try:
+                    app.workspace.auto_connect_game();pump(app)
+                    assert roots()==[primary]
+                    assert len(app.workspace.views["cards"])==1
+                    assert read.call_count==1
+                    app.workspace.auto_connect_game();pump(app)
+                    assert read.call_count==1,"Cached catalog must not rescan"
+                    with patch.object(app.workspace,"select_profile") as choose:
+                        app.workspace.finish_auto_profiles([profile,profile])
+                        choose.assert_called_once()
+                    assert roots()==[primary],"Ambiguous discovery must not overwrite roots"
+                finally:app.destroy()
+
 if __name__=="__main__":
     for language in ("es-ES","en-US"):run(language)
+    run_auto_connection()
     print("GUI smoke passed: both languages, frames, prepared layers, Link markers and project/package round trip.")
