@@ -90,10 +90,14 @@ public partial class MainWindow
         _accessoryPreviewBytes=null;
         if(AccessoryAddFrameButton is not null)AccessoryAddFrameButton.IsEnabled=false;
         if(AccessoryExtractFullButton is not null)AccessoryExtractFullButton.IsEnabled=false;
+        if(AccessoryReplaceFullButton is not null)AccessoryReplaceFullButton.IsEnabled=false;
+        if(AccessoryRestoreFullButton is not null)AccessoryRestoreFullButton.IsEnabled=false;
         if(AccessoryPreviewImage is null || AccessoryDetailText is null)return;
         AccessoryPreviewImage.Source=null;
         if(AccessoryList.SelectedItem is not AccessoryGroup group)return;
         if(AccessoryExtractFullButton is not null)AccessoryExtractFullButton.IsEnabled=CardCaseVariants.IsCardCase(group.Category);
+        if(AccessoryReplaceFullButton is not null)AccessoryReplaceFullButton.IsEnabled=CardCaseVariants.IsCardCase(group.Category);
+        if(AccessoryRestoreFullButton is not null)AccessoryRestoreFullButton.IsEnabled=CardCaseVariants.IsCardCase(group.Category);
         AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}\nLoading preview…";
         var target=group.Textures.OrderByDescending(x=>x.Width).First();
         string temp=Path.Combine(Path.GetTempPath(),$"vcvh-accessory-{Guid.NewGuid():N}.png");

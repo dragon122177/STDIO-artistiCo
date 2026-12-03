@@ -68,8 +68,8 @@ public static class CardCaseExtractionService
         b.AppendLine().AppendLine("Edit the PNG files in their native dimensions and keep transparency and the original silhouette.")
             .AppendLine("Small and Medium are different textures, even when both are 256 x 256.")
             .AppendLine("The extracted files reflect the currently installed textures, not necessarily the original game artwork.")
-            .AppendLine("Use Replace for each orientation in Studio Art. Full-set replacement is not yet available.")
-            .AppendLine("Keep cardcase_info.json unchanged for future full-set import.")
+            .AppendLine("Use Replace full set in Studio Art to import all seven PNGs, or Replace for a single orientation.")
+            .AppendLine("Keep cardcase_info.json and the PNG filenames unchanged.")
             .AppendLine().AppendLine("VCVH mods");
         return b.ToString();
     }

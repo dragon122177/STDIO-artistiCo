@@ -47,8 +47,53 @@ public sealed class AccessoryEditService
     public static void Execute(string playerPath,AccessoryGroup group,string? imagePath,string backupRoot)
     {
         var targets=ValidateGroup(group);
-        bool restore=imagePath is null;
-        if(!restore&&!File.Exists(imagePath))throw new FileNotFoundException("Select an image.",imagePath);
+        ExecuteTargets(playerPath,targets,imagePath is null?null:targets.ToDictionary(t=>t.Bundle,t=>imagePath,StringComparer.OrdinalIgnoreCase),backupRoot);
+    }
+
+    // All seven candidates share one staging, verification and rollback boundary.
+    public static void ExecuteCardCaseSet(string playerPath,AccessoryGroup selected,IEnumerable<AccessoryGroup> catalog,
+        string? folder,string backupRoot,IProgress<string>? progress=null)
+    {
+        var groups=catalog.ToArray();
+        var plan=CardCaseExtractionService.Plan(selected,groups);
+        var targets=groups.Where(g=>g.Id==plan.Id&&CardCaseVariants.IsCardCase(g.Category))
+            .SelectMany(ValidateGroup).ToArray();
+        if(folder is null)
+        {
+            ExecuteTargets(playerPath,targets,null,backupRoot,progress);
+            return;
+        }
+        string stage=Path.Combine(Path.GetTempPath(),"vcvh-case-input-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stage);
+        try
+        {
+            var input=CardCaseImportService.Validate(plan,folder);
+            var images=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var file in plan.Files)
+            {
+                string destination=Path.Combine(stage,file.Bundle+".png");
+                using(var source=File.OpenRead(input[file.Bundle]))
+                using(var output=File.Create(destination))
+                {
+                    if(source.Length>16*1024*1024)throw new InvalidDataException("PNG exceeds 16 MiB: "+file.RelativePath);
+                    source.CopyTo(output);
+                }
+                CardCaseImportService.ValidatePng(file,destination);
+                images.Add(file.Bundle,destination);
+            }
+            ExecuteTargets(playerPath,targets,images,backupRoot,progress,verifyPixels:true);
+        }
+        finally{try{Directory.Delete(stage,true);}catch{}}
+    }
+
+    private static void ExecuteTargets(string playerPath,AccessoryTexture[] targets,
+        IReadOnlyDictionary<string,string>? images,string backupRoot,IProgress<string>? progress=null,bool verifyPixels=false)
+    {
+        bool restore=images is null;
+        if(!restore&&targets.Any(t=>!images!.TryGetValue(t.Bundle,out var p)||!File.Exists(p)))
+            throw new FileNotFoundException("One or more replacement images are missing.");
+        if(targets.Select(t=>t.Bundle).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=targets.Length)
+            throw new InvalidDataException("Ambiguous shared bundle.");
         string root=Path.Combine(backupRoot,InstallationKey(playerPath));
         Directory.CreateDirectory(root);
         string recovery=Path.Combine(root,"transaction-"+Guid.NewGuid().ToString("N"));
@@ -61,6 +106,7 @@ public sealed class AccessoryEditService
             // Stage each replacement before touching any installed bundle.
             foreach(var t in targets)
             {
+                progress?.Report("Preparing "+t.Category+" / "+t.Name+" / "+t.Width+"…");
                 var path=BundlePathResolver.ResolveExistingBundlePath(playerPath,t.Bundle);
                 if(!string.Equals(Path.GetFullPath(path),Path.GetFullPath(t.Path),StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Asset location changed; refresh discovery.");
@@ -84,10 +130,16 @@ public sealed class AccessoryEditService
                     throw new InvalidDataException("Original backup failed identity/integrity verification.");
                 File.Copy(restore?original:before,candidate);
                 if(!restore)
-                    reader.ReplaceTexture(candidate,imagePath!,new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
+                    reader.ReplaceTexture(candidate,images![t.Bundle],new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
                 var verify=reader.ReadTextureInfo(candidate,t.Name);
                 if(verify.Width!=t.Width||verify.Height!=t.Height||verify.Name!=t.Name)
                     throw new InvalidDataException("Candidate texture failed verification.");
+                if(!restore&&verifyPixels)
+                {
+                    string decoded=Path.Combine(recovery,t.Bundle+".png");
+                    reader.ExtractTexturePng(candidate,decoded,t.Name,nativeSize:true);
+                    CardCaseImportService.VerifyPixels(images![t.Bundle],decoded);
+                }
                 work.Add(new(t,path,before,candidate,hash));
             }
             foreach(var w in work)
@@ -96,15 +148,23 @@ public sealed class AccessoryEditService
             {
                 // A same-directory temporary file allows replace by rename instead of truncating the live file.
                 if(Hash(w.Path)!=w.Hash)throw new IOException("Installed file changed during transaction.");
-                written.Add(w);
+                progress?.Report("Applying "+w.Texture.Category+" / "+w.Texture.Name+"…");
                 Install(w.Candidate,w.Path);
+                written.Add(w);
                 if(Hash(w.Path)!=Hash(w.Candidate))throw new IOException("Written bundle did not match candidate.");
             }
         }
         catch(Exception ex)
         {
             foreach(var w in written.AsEnumerable().Reverse())
-                try{Install(w.Before,w.Path);}catch{keepRecovery=true;}
+                try
+                {
+                    // Do not overwrite an unrelated external edit made after our write.
+                    if(Hash(w.Path)!=Hash(w.Candidate))throw new IOException("Installed resource changed after write.");
+                    Install(w.Before,w.Path);
+                    if(Hash(w.Path)!=w.Hash)throw new IOException("Rollback verification failed.");
+                }
+                catch{keepRecovery=true;}
             if(keepRecovery)throw new IOException($"Rollback incomplete. Recovery files: {recovery}",ex);
             throw;
         }
