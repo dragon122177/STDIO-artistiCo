@@ -469,6 +469,34 @@
           <TextBlock x:Name="AccessoryStatusText" Grid.Row="3" Text="Discovery starts when this tab opens." Margin="0,8,0,0" TextWrapping="Wrap"/>
         </Grid>
       </TabItem>
+      <TabItem x:Name="CardSymbolsTab" Header="Card Icons">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <WrapPanel Margin="0,0,0,8">
+            <TextBox x:Name="CardSymbolSearch" Width="240" TextChanged="CardSymbolFilter_Changed" ToolTip="Search symbol name, category or internal key"/>
+            <Button Content="Refresh atlas" Click="CardSymbolsRefresh_Click"/>
+          </WrapPanel>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+            <DataGrid x:Name="CardSymbolList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="CardSymbolSelection_Changed">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Label}" Width="*"/>
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="*"/>
+                <DataGridTextColumn Header="Key" Binding="{Binding Key}" Width="2*"/>
+                <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="12" Margin="8,0,0,0">
+              <DockPanel>
+                <TextBlock x:Name="CardSymbolDetail" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Select a symbol."/>
+                <Button DockPanel.Dock="Bottom" Content="Export symbol PNG" Click="CardSymbolExport_Click"/>
+                <Image x:Name="CardSymbolPreview" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" MaxHeight="320" MaxWidth="320"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <TextBlock x:Name="CardSymbolStatus" Grid.Row="2" Text="Atlas is read automatically on first opening. No installed files are modified." Margin="0,8,0,0" TextWrapping="Wrap"/>
+        </Grid>
+      </TabItem>
       <TabItem x:Name="DatabaseTab" Header="Database">
         <Grid Margin="0,8,0,0">
           <Grid.RowDefinitions>
@@ -846,7 +874,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.15"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.16"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
