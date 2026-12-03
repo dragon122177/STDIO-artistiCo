@@ -99,6 +99,7 @@
                 <CheckBox x:Name="SearchDescBox" Content="Include description" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
               </StackPanel>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Content="Find new resources" Click="FindNewCards_Click" Margin="0,0,8,0" ToolTip="Refresh the card catalog from the local installation; does not restore mods"/>
                 <TextBlock x:Name="CardArtViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
                 <RadioButton x:Name="CardArtViewListRadio" Content="List" GroupName="CardResultsView"
                              IsChecked="True" Checked="CardResultsViewMode_Changed"/>
@@ -184,6 +185,7 @@
                           Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
               </StackPanel>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Content="Find new resources" Click="FindNewCards_Click" Margin="0,0,8,0" ToolTip="Refresh the card catalog from the local installation; does not restore mods"/>
                 <TextBlock x:Name="OfViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
                 <RadioButton x:Name="OfViewListRadio" Content="List" GroupName="OfResultsView"
                              IsChecked="True" Checked="OfResultsViewMode_Changed"/>
@@ -440,7 +442,8 @@
             </ComboBox>
             <TextBox x:Name="AccessorySearchBox" Width="220" Margin="6,0" TextChanged="AccessoryFilter_Changed" ToolTip="Search official item name in any detected language, ID or bundle"/>
             <ComboBox x:Name="AccessoryLanguageBox" Width="100" Margin="0,0,6,0" SelectionChanged="AccessoryFilter_Changed" ToolTip="Name language (English fallback)"/>
-            <Button Content="Refresh discovery" Click="AccessoryRefresh_Click"/>
+            <Button Content="Find new resources" Click="AccessoryRefresh_Click" ToolTip="Reuse cached bundle metadata and scan changed files"/>
+            <Button Content="Full rescan" Click="AccessoryFullScan_Click" ToolTip="Read every bundle again without deleting the previous cache first"/>
             <Button Content="Cancel scan" Click="AccessoryCancel_Click"/>
           </WrapPanel>
           <Grid Grid.Row="2">
@@ -474,7 +477,8 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <WrapPanel Margin="0,0,0,8">
             <TextBox x:Name="CardSymbolSearch" Width="240" TextChanged="CardSymbolFilter_Changed" ToolTip="Search symbol name, category or internal key"/>
-            <Button Content="Refresh atlas" Click="CardSymbolsRefresh_Click"/>
+            <Button Content="Find new resources" Click="CardSymbolsRefresh_Click"/>
+            <Button Content="Reload atlas" Click="CardSymbolsFullScan_Click"/>
           </WrapPanel>
           <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
@@ -507,6 +511,7 @@
 
           <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
             <StackPanel>
+              <Button Content="Find new resources" Click="FindNewCards_Click" HorizontalAlignment="Left" Margin="0,0,0,6"/>
               <TextBlock x:Name="DbFiltersHeader" Text="Filters" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <WrapPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
@@ -874,7 +879,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.16"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.17"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

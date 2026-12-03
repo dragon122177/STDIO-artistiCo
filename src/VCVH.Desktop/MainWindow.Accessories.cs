@@ -30,12 +30,12 @@ public partial class MainWindow
         if(AccessoryPreviewImage is not null) AccessoryPreviewImage.Source=null;
     }
 
-    private async Task DiscoverAccessoriesAsync(bool refresh=false)
+    private async Task DiscoverAccessoriesAsync(bool refresh=false, bool fullScan=false)
     {
         if(_accessoryScan is not null || _accessoryEditing) return;
         string path=GamePathBox.Text;
         if(string.IsNullOrWhiteSpace(path)) { AccessoryStatusText.Text="Select an installation first.";return; }
-        if(!refresh && string.Equals(path,_discoveredAccessoryPath,StringComparison.OrdinalIgnoreCase)) return;
+        // Re-entering this tab checks file stamps, even when its catalog is already loaded.
         using var cts=new CancellationTokenSource();
         _accessoryScan=cts;
         AccessoryStatusText.Text="Reading installed resource metadata…";
@@ -44,7 +44,7 @@ public partial class MainWindow
         {
             string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
             string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v2-"+key+".json");
-            var result=await Task.Run(()=>CardCatalogExtractor.DiscoverAccessories(path,cache,progress,cts.Token),cts.Token);
+            var result=await Task.Run(()=>CardCatalogExtractor.DiscoverAccessories(path,cache,progress,cts.Token,fullScan),cts.Token);
             if(cts.IsCancellationRequested || !string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _accessories=result.Groups;_discoveredAccessoryPath=path;
             var languages=_accessories.SelectMany(g=>g.Names.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>x).ToList();
@@ -53,7 +53,11 @@ public partial class MainWindow
             AccessoryLanguageBox.ItemsSource=languages;
             AccessoryLanguageBox.SelectedItem=previous is not null&&languages.Contains(previous)?previous:"en-us";
             FilterAccessories();
-            AccessoryStatusText.Text=$"{result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Read-only discovery.";
+            string delta=result.HadBaseline
+                ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • {result.Removed:N0} removed"
+                : "Initial catalog";
+            AccessoryStatusText.Text=$"{delta} | {result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Checked {DateTime.Now:g}.";
+            if(result.Skipped>0)AccessoryStatusText.Text+=" Unreadable files may require another scan.";
         }
         catch(OperationCanceledException){AccessoryStatusText.Text="Discovery cancelled.";}
         catch(Exception ex){AccessoryStatusText.Text="Discovery failed: "+ex.Message;}
@@ -61,6 +65,7 @@ public partial class MainWindow
     }
 
     private async void AccessoryRefresh_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true);
+    private async void AccessoryFullScan_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true,true);
     private void AccessoryCancel_Click(object sender,RoutedEventArgs e)=>CancelAccessoryDiscovery();
     private void AccessoryFilter_Changed(object sender,RoutedEventArgs e)=>FilterAccessories();
     private void FilterAccessories()

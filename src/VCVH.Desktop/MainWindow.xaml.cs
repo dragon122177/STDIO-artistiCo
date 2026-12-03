@@ -283,6 +283,7 @@ public partial class MainWindow : Window
         GamePathBox.Text = path;
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();
+        StartResourceChangeWatch(path);
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }
         _ofGateReady = false;
         _ofKnownGateBindStarted = false;
@@ -767,6 +768,9 @@ public partial class MainWindow : Window
     }
 
     // --- Tools tab (backup browser) ---
+
+    private void FindNewCards_Click(object sender, RoutedEventArgs e)
+        => ToolsUpdateDatabase_Click(sender,e);
 
     private async void ToolsUpdateDatabase_Click(object sender, RoutedEventArgs e)
     {
@@ -2820,6 +2824,7 @@ public partial class MainWindow : Window
 
     private void Cleanup()
     {
+        StopResourceChangeWatch();
         CancelAccessoryDiscovery();
         InvalidateCardSymbols();
         _cardArtThumbLoader.Dispose();

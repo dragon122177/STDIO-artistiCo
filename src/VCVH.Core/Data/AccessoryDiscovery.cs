@@ -30,7 +30,8 @@ public sealed record AccessoryGroup(string Category, string Id, IReadOnlyList<Ac
     public string Status => Category == "Profile icon" ? 
         (new[] {128,256,512}.All(n => Textures.Any(t=>t.Width==n && t.Height==n)) ? "3 sizes" : "Partial") : "Detected";
 }
-public sealed record AccessoryDiscoveryResult(IReadOnlyList<AccessoryGroup> Groups, int Scanned, int Cached, int Skipped);
+public sealed record AccessoryDiscoveryResult(IReadOnlyList<AccessoryGroup> Groups, int Scanned, int Cached, int Skipped,
+    int NewSleeves = 0, int NewIcons = 0, int Removed = 0, bool HadBaseline = false);
 public sealed record AccessoryNameTable(string Locale, Dictionary<string,string> Items);
 public sealed record AccessoryCacheEntry(long Length, long Modified, AccessoryTexture[] Textures, AccessoryNameTable[]? Names = null);
 
@@ -64,17 +65,20 @@ public sealed partial class CardCatalogExtractor
         .OrderBy(g=>g.Category).ThenBy(g=>g.Id,StringComparer.Ordinal).ToArray();
 
     public static AccessoryDiscoveryResult DiscoverAccessories(string playerPath, string cachePath,
-        IProgress<string>? progress=null, CancellationToken token=default)
+        IProgress<string>? progress=null, CancellationToken token=default, bool fullScan=false)
     {
         var files=EnumerateBundleFiles(playerPath)
             .Where(p=>Regex.IsMatch(Path.GetFileName(p),@"^[0-9a-fA-F]{8}$"))
             .DistinctBy(p=>Path.GetFileName(p).ToLowerInvariant()).ToArray(); // local before base
         var old=new Dictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
+        bool hadBaseline=false;
         try
         {
             if(File.Exists(cachePath))
-                old=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath))
-                    ?? old;
+            {
+                var saved=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath));
+                if(saved is not null){old=saved;hadBaseline=true;}
+            }
         }
         catch(JsonException) { }
         catch(IOException) { }
@@ -89,17 +93,25 @@ public sealed partial class CardCatalogExtractor
                 {
                     var fi=new FileInfo(path);
                     long length=fi.Length,modified=fi.LastWriteTimeUtc.Ticks;
-                    if(old.TryGetValue(path,out var prior)&&prior.Length==length&&prior.Modified==modified)
+                    if(!fullScan&&old.TryGetValue(path,out var prior)&&prior.Length==length&&prior.Modified==modified)
                     { next[path]=prior; Interlocked.Increment(ref cached); }
                     else
                     {
                         var found=ReadAccessoryBundle(worker,path);
+                        fi.Refresh();
+                        if(fi.Length!=length||fi.LastWriteTimeUtc.Ticks!=modified)
+                            throw new IOException("Resource changed during discovery; retry after update.");
                         next[path]=new(length,modified,found.Textures,found.Names);
                         Interlocked.Increment(ref scanned);
                     }
                 }
                 catch(Exception ex) when(ex is not OperationCanceledException)
-                { Interlocked.Increment(ref skipped); } // don't cache unreadable files
+                {
+                    Interlocked.Increment(ref skipped);
+                    // Preserve last successful metadata without stamping the new version;
+                    // the next incremental pass retries the unreadable changed bundle.
+                    if(old.TryGetValue(path,out var previous))next[path]=previous;
+                }
                 int completed=Interlocked.Increment(ref done);
                 if(completed%250==0 || completed==files.Length)
                     progress?.Report($"Discovering assets: {completed:N0}/{files.Length:N0}");
@@ -107,6 +119,7 @@ public sealed partial class CardCatalogExtractor
             },
             worker=>worker.Dispose());
         token.ThrowIfCancellationRequested();
+        if(files.Length==0)throw new InvalidDataException("No local resource bundles found; existing cache preserved.");
         var folder=Path.GetDirectoryName(Path.GetFullPath(cachePath))!;
         Directory.CreateDirectory(folder);
         string temp=cachePath+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -136,7 +149,12 @@ public sealed partial class CardCatalogExtractor
                 if(pair.Value.TryGetValue(key,out var label))localized[pair.Key]=label;
             return (g with { Names=localized }).InLanguage("en-us");
         }).ToArray();
-        return new(groups,scanned,cached,skipped);
+        var delta=ResourceCatalogDelta.Compare(
+            GroupAccessories(old.Values.SelectMany(e=>e.Textures)).Select(g=>(g.Category,g.Id)),
+            groups.Select(g=>(g.Category,g.Id)));
+        return new(groups,scanned,cached,skipped,
+            delta.Added.Count(x=>x.Category.StartsWith("Sleeve ",StringComparison.Ordinal)),
+            delta.Added.Count(x=>x.Category=="Profile icon"),delta.Removed.Count,hadBaseline);
     }
 
     private static (AccessoryTexture[] Textures, AccessoryNameTable[] Names) ReadAccessoryBundle(ScanWorker worker,string path)
