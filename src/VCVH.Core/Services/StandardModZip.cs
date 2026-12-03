@@ -28,8 +28,20 @@ public sealed record StandardModItem(string Category,string Id,string Name,IRead
     }
 }
 
+public enum StandardZipMode { WithoutManifest, WithManifest, Both }
+
 public static class StandardModZip
 {
+    public static string[] OutputPaths(string output,StandardZipMode mode)
+    {
+        if(!Enum.IsDefined(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        string path=Path.GetFullPath(output);
+        if(!path.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))path+=".zip";
+        return mode==StandardZipMode.Both
+            ? new[]{path,Path.Combine(Path.GetDirectoryName(path)!,Path.GetFileNameWithoutExtension(path)+"-with-manifest.zip")}
+            : new[]{path};
+    }
+
     public static string BuildReadme(string description,IReadOnlyList<StandardModItem> items,string notes="")
     {
         static string Line(string s)=>s.Replace("\r"," ").Replace("\n"," ");
@@ -79,13 +91,19 @@ public static class StandardModZip
     }
 
     // Export copies the currently installed bundles, never the backups or source PNGs.
-    public static void Export(string playerPath,IReadOnlyList<StandardModItem> items,
-        string output,string description,string notes="",IProgress<string>? progress=null)
+    public static IReadOnlyList<string> Export(string playerPath,IReadOnlyList<StandardModItem> items,
+        string output,string description,string notes="",IProgress<string>? progress=null,
+        StandardZipMode mode=StandardZipMode.WithoutManifest)
     {
         ValidateSelection(items);
-        string parent=Path.GetDirectoryName(Path.GetFullPath(output))!;
+        var outputs=OutputPaths(output,mode);
+        string parent=Path.GetDirectoryName(outputs[0])!;
         Directory.CreateDirectory(parent);
+        // Never overwrite an unconfirmed second destination.
+        if(outputs.Length==2&&File.Exists(outputs[1]))
+            throw new IOException("The with-manifest ZIP already exists. Choose a different base filename.");
         string temp=Path.Combine(parent,".vcvh-"+Guid.NewGuid().ToString("N")+".zip");
+        string? secondTemp=null;
         using var reader=new CardArtBundleService();
         var hashes=new Dictionary<string,string>();
         try
@@ -123,12 +141,35 @@ public static class StandardModZip
                         throw new IOException("Resource changed during export: "+item.Name);
                 }
                 WriteText(zip,"README.txt",BuildReadme(description,items,notes));
-                WriteText(zip,"manifest.json",JsonSerializer.Serialize(new{formatVersion=1,description,notes,resources=items,sha256=hashes},
-                    new JsonSerializerOptions{WriteIndented=true}));
+                if(mode!=StandardZipMode.WithoutManifest)
+                    WriteText(zip,"manifest.json",JsonSerializer.Serialize(new{formatVersion=1,description,notes,resources=items,sha256=hashes},
+                        new JsonSerializerOptions{WriteIndented=true}));
             }
-            File.Move(temp,output,true);
+            if(mode==StandardZipMode.Both)
+            {
+                progress?.Report("Creating matching public and manifest ZIPs…");
+                secondTemp=Path.Combine(parent,".vcvh-"+Guid.NewGuid().ToString("N")+".zip");
+                File.Copy(temp,secondTemp,false);
+                // Use the same captured bundles and README; remove only the manifest from the public variant.
+                using(var clean=ZipFile.Open(temp,ZipArchiveMode.Update))
+                    (clean.GetEntry("manifest.json")??throw new InvalidDataException("Manifest missing.")).Delete();
+                File.Move(secondTemp,outputs[1],false);
+                try{File.Move(temp,outputs[0],true);}
+                catch
+                {
+                    try{File.Delete(outputs[1]);}
+                    catch(Exception ex){throw new IOException("Public ZIP could not be published; the manifest ZIP remains at "+outputs[1],ex);}
+                    throw;
+                }
+            }
+            else File.Move(temp,outputs[0],true);
+            return outputs;
         }
-        finally{if(File.Exists(temp))File.Delete(temp);}
+        finally
+        {
+            if(File.Exists(temp))File.Delete(temp);
+            if(secondTemp is not null&&File.Exists(secondTemp))File.Delete(secondTemp);
+        }
     }
     private static void WriteText(ZipArchive zip,string name,string content)
     {

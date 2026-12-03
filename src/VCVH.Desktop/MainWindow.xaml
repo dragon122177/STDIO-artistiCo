@@ -833,6 +833,13 @@
                 <TextBox x:Name="StandardZipNotes" AcceptsReturn="True" TextWrapping="Wrap" Height="65" VerticalScrollBarVisibility="Auto" Margin="0,4,0,8"/>
                 <WrapPanel>
                   <Button Content="Preview README" Click="StandardZipPreview_Click"/>
+                  <TextBlock Text="ZIP format" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="12,0,6,0"/>
+                  <ComboBox x:Name="StandardZipModeBox" SelectedIndex="0" Width="170" Margin="0,0,8,0"
+                            ToolTip="Public ZIP, manifest ZIP, or both in one export. Both contain the same resources and README.">
+                    <ComboBoxItem Content="Without manifest"/>
+                    <ComboBoxItem Content="With manifest"/>
+                    <ComboBoxItem Content="Both ZIPs"/>
+                  </ComboBox>
                   <Button Content="Export mod ZIP…" Click="StandardZipExport_Click" Background="{StaticResource AccentBrush}"/>
                 </WrapPanel>
                 <TextBlock x:Name="StandardZipStatus" Text="Queue is empty." TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -909,7 +916,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.20"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.21"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

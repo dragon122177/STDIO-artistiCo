@@ -63,8 +63,15 @@ public partial class MainWindow
         if(_standardZipQueue.Count==0){StandardZipStatus.Text="Add resources to the ZIP first.";return;}
         string player=GamePathBox.Text,description=StandardZipDescription.Text,notes=StandardZipNotes.Text;
         var items=_standardZipQueue.ToArray();
+        var mode=(StandardZipMode)Math.Max(0,StandardZipModeBox.SelectedIndex);
         var dialog=new SaveFileDialog{Filter="Mod archive (*.zip)|*.zip",DefaultExt=".zip",AddExtension=true,FileName="VCVH mods.zip"};
         if(dialog.ShowDialog(this)!=true)return;
+        var outputs=StandardModZip.OutputPaths(dialog.FileName,mode);
+        if(outputs.Length==2&&File.Exists(outputs[1]))
+        {
+            StandardZipStatus.Text="The with-manifest ZIP already exists. Choose another filename.";
+            return;
+        }
         SetUiBusy(true);
         try
         {
@@ -85,8 +92,8 @@ public partial class MainWindow
                 }
             }
             var progress=new Progress<string>(s=>{StandardZipStatus.Text=s;Status(s);});
-            await Task.Run(()=>StandardModZip.Export(player,items,dialog.FileName,description,notes,progress));
-            StandardZipStatus.Text=$"Exported {items.Length} resources to {dialog.FileName}";
+            var written=await Task.Run(()=>StandardModZip.Export(player,items,dialog.FileName,description,notes,progress,mode));
+            StandardZipStatus.Text=$"Exported {items.Length} resources to {written.Count} ZIP(s):"+Environment.NewLine+string.Join(Environment.NewLine,written);
             Status(StandardZipStatus.Text);
         }
         catch(Exception ex){StandardZipStatus.Text="Export failed: "+ex.Message;Status(StandardZipStatus.Text);}

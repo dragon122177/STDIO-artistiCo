@@ -21,6 +21,18 @@ public class StandardModZipTests
         Assert.Contains("Total bundles: 5",readme);
         Assert.Contains("VCVH mods",readme);
     }
+    [Theory]
+    [InlineData(StandardZipMode.WithoutManifest,1)]
+    [InlineData(StandardZipMode.WithManifest,1)]
+    [InlineData(StandardZipMode.Both,2)]
+    public void OutputVariantsHaveDistinctPredictableNames(StandardZipMode mode,int count)
+    {
+        var paths=StandardModZip.OutputPaths(Path.Combine(Path.GetTempPath(),"Blitz.zip"),mode);
+        Assert.Equal(count,paths.Length);
+        Assert.Equal("Blitz.zip",Path.GetFileName(paths[0]));
+        if(count==2)Assert.Equal("Blitz-with-manifest.zip",Path.GetFileName(paths[1]));
+    }
+
     [Fact]
     public void RejectsOverframeAndDuplicateBundle()
     {
