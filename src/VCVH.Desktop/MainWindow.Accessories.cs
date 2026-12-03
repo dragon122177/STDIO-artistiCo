@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 using VCVH.Core.Assets;
 using VCVH.Core.Data;
+using VCVH.Core.Services;
 
 namespace VCVH.Desktop;
 
@@ -14,6 +15,7 @@ public partial class MainWindow
     private string? _discoveredAccessoryPath;
     private int _accessoryPreviewGeneration;
     private byte[]? _accessoryPreviewBytes;
+    private bool _accessoryEditing;
 
     private void CancelAccessoryDiscovery() => _accessoryScan?.Cancel();
 
@@ -30,7 +32,7 @@ public partial class MainWindow
 
     private async Task DiscoverAccessoriesAsync(bool refresh=false)
     {
-        if(_accessoryScan is not null) return;
+        if(_accessoryScan is not null || _accessoryEditing) return;
         string path=GamePathBox.Text;
         if(string.IsNullOrWhiteSpace(path)) { AccessoryStatusText.Text="Select an installation first.";return; }
         if(!refresh && string.Equals(path,_discoveredAccessoryPath,StringComparison.OrdinalIgnoreCase)) return;
@@ -69,6 +71,7 @@ public partial class MainWindow
 
     private async void AccessorySelection_Changed(object sender,SelectionChangedEventArgs e)
     {
+        if(_accessoryEditing)return;
         int generation=++_accessoryPreviewGeneration;
         _accessoryPreviewBytes=null;
         if(AccessoryPreviewImage is null || AccessoryDetailText is null)return;
@@ -81,9 +84,7 @@ public partial class MainWindow
         {
             var bytes=await Task.Run(()=>{
                 using var reader=new CardArtBundleService();
-                var info=reader.ReadTextureInfo(target.Path);
-                if(info.Name!=target.Name)throw new InvalidOperationException("Bundle contains multiple textures; exact preview selection is not available yet.");
-                reader.ExtractTexturePng(target.Path,temp);
+                reader.ExtractTexturePng(target.Path,temp,target.Name,nativeSize:true);
                 return File.ReadAllBytes(temp);
             });
             if(generation!=_accessoryPreviewGeneration)return;
@@ -95,6 +96,46 @@ public partial class MainWindow
         }
         catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
         finally{try{File.Delete(temp);}catch{}}
+    }
+
+    private async void AccessoryReplace_Click(object sender,RoutedEventArgs e)
+    {
+        if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group)return;
+        var dialog=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.webp;*.bmp",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=true)return;
+        if(MessageBox.Show(this,$"Replace {group.Label} in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        await EditAccessoryAsync(group,dialog.FileName);
+    }
+
+    private async void AccessoryRestore_Click(object sender,RoutedEventArgs e)
+    {
+        if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group)return;
+        if(MessageBox.Show(this,$"Restore the verified backups for {group.Label}? Close the target application before continuing.","Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        await EditAccessoryAsync(group,null);
+    }
+
+    private async Task EditAccessoryAsync(AccessoryGroup group,string? image)
+    {
+        string player=GamePathBox.Text;
+        string backup=Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"accessories");
+        _accessoryEditing=true;
+        ++_accessoryPreviewGeneration;_accessoryPreviewBytes=null;
+        AccessoryEditButtons.IsEnabled=false;AccessoryList.IsEnabled=false;
+        SetUiBusy(true);
+        try
+        {
+            AccessoryStatusText.Text=image is null?"Restoring verified backups…":"Preparing and verifying replacement bundles…";
+            await Task.Run(()=>AccessoryEditService.Execute(player,group,image,backup));
+            AccessoryStatusText.Text=image is null?"Original backups restored.":"Replacement verified.";
+        }
+        catch(Exception ex){AccessoryStatusText.Text="Accessory edit failed: "+ex.Message;}
+        finally
+        {
+            _accessoryEditing=false;AccessoryEditButtons.IsEnabled=true;AccessoryList.IsEnabled=true;
+            SetUiBusy(false);
+            if(string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))
+                AccessorySelection_Changed(AccessoryList,null!);
+        }
     }
 
     private void AccessoryExport_Click(object sender,RoutedEventArgs e)

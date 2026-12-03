@@ -455,7 +455,11 @@
             <Border Grid.Column="1" Margin="8,0,0,0" Background="{StaticResource PanelBrush}" Padding="12">
               <DockPanel>
                 <TextBlock x:Name="AccessoryDetailText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Text="Select a detected resource."/>
-                <Button DockPanel.Dock="Bottom" Content="Export preview PNG" Click="AccessoryExport_Click"/>
+                <WrapPanel DockPanel.Dock="Bottom" x:Name="AccessoryEditButtons" Margin="0,8,0,0">
+                  <Button Content="Replace…" Click="AccessoryReplace_Click"/>
+                  <Button Content="Restore backup" Click="AccessoryRestore_Click"/>
+                  <Button Content="Export preview PNG" Click="AccessoryExport_Click"/>
+                </WrapPanel>
                 <Image x:Name="AccessoryPreviewImage" Stretch="Uniform"/>
               </DockPanel>
             </Border>
@@ -840,7 +844,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.13"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.14"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

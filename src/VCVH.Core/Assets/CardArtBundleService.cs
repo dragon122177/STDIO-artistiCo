@@ -20,20 +20,25 @@ public sealed class CardArtBundleService : IDisposable
         _classDataPath = ClassDataLocator.FindClassDataPath(classDataPath);
     }
 
-    public TextureInfo ReadTextureInfo(string bundlePath)
+    public TextureInfo ReadTextureInfo(string bundlePath, string? textureName = null)
     {
-        using var session = Open(bundlePath);
+        using var session = Open(bundlePath, textureName);
         var tex = session.Texture;
         return new TextureInfo(tex.m_Name, tex.m_Width, tex.m_Height, tex.m_TextureFormat, tex.m_MipCount);
     }
 
-    public void ExtractTexturePng(string bundlePath, string outputPngPath)
+    public void ExtractTexturePng(string bundlePath, string outputPngPath, string? textureName = null, bool nativeSize = false)
     {
-        using var session = Open(bundlePath);
+        using var session = Open(bundlePath, textureName);
         session.Texture.FillPictureData(session.Assets);
         var decoded = session.Texture.DecodeTextureRaw(session.Texture.pictureData)
                       ?? throw new InvalidOperationException("Failed to decode Texture2D pixels.");
         // Pendulum live canvas is often 512×1024; Card Art export resizes full canvas to 512×683.
+        if (nativeSize)
+        {
+            ImagePreparation.SavePng(decoded, session.Texture.m_Width, session.Texture.m_Height, outputPngPath, inputIsBgra: true);
+            return;
+        }
         ImagePreparation.SaveCardArtExportPng(
             decoded, session.Texture.m_Width, session.Texture.m_Height, outputPngPath, inputIsBgra: true);
     }
@@ -53,7 +58,7 @@ public sealed class CardArtBundleService : IDisposable
         });
     }
 
-    public void ReplaceTexture(string bundlePath, string replacementImagePath, TextureReplaceOptions options)
+    public void ReplaceTexture(string bundlePath, string replacementImagePath, TextureReplaceOptions options, string? textureName = null)
     {
         if (!File.Exists(bundlePath))
             throw new FileNotFoundException("Bundle not found.", bundlePath);
@@ -79,6 +84,12 @@ public sealed class CardArtBundleService : IDisposable
                 throw new InvalidOperationException("No Texture2D asset found in bundle.");
 
             var texInfo = texInfos[0];
+            if (textureName is not null)
+            {
+                var matches = texInfos.Where(x => string.Equals(am.GetBaseField(assetsInst,x)["m_Name"].AsString, textureName, StringComparison.Ordinal)).ToArray();
+                if (matches.Length != 1) throw new InvalidDataException("Expected exactly one matching texture in the primary serialized file.");
+                texInfo = matches[0];
+            }
             var baseField = am.GetBaseField(assetsInst, texInfo);
             var texture = TextureFile.ReadTextureFile(baseField);
 
@@ -154,9 +165,11 @@ public sealed class CardArtBundleService : IDisposable
         }
     }
 
-    private BundleSession Open(string bundlePath)
+    private BundleSession Open(string bundlePath, string? textureName = null)
     {
         var am = new AssetsManager();
+        try
+        {
         am.LoadClassPackage(_classDataPath);
         var bundleInst = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
         var assetsInst = am.LoadAssetsFileFromBundle(bundleInst, 0, false);
@@ -169,9 +182,17 @@ public sealed class CardArtBundleService : IDisposable
         }
 
         var texInfo = texInfos[0];
+            if (textureName is not null)
+            {
+                var matches = texInfos.Where(x => string.Equals(am.GetBaseField(assetsInst,x)["m_Name"].AsString, textureName, StringComparison.Ordinal)).ToArray();
+                if (matches.Length != 1) throw new InvalidDataException("Expected exactly one matching texture in the primary serialized file.");
+                texInfo = matches[0];
+            }
         var baseField = am.GetBaseField(assetsInst, texInfo);
         var texture = TextureFile.ReadTextureFile(baseField);
         return new BundleSession(am, bundleInst, assetsInst, texture);
+        }
+        catch { am.UnloadAll(); throw; }
     }
 
     public void Dispose()
