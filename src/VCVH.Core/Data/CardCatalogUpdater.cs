@@ -27,10 +27,10 @@ public sealed class CardCatalogUpdater
         CardDatabase database,
         string playerDataPath,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default,string? cachePath=null)
+        CancellationToken cancellationToken = default,string? cachePath=null,UnifiedResourceScan? unified=null)
     {
         ArgumentNullException.ThrowIfNull(database);
-        var extract = _extractor.Extract(playerDataPath, progress, cancellationToken,cachePath);
+        var extract = _extractor.Extract(playerDataPath, progress, cancellationToken,cachePath,unified);
         if (!extract.Success)
             return CardCatalogUpdateResult.Fail(extract.Message);
 

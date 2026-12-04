@@ -1,10 +1,15 @@
 using System.Windows;
+using System.IO;
+using VCVH.Core.Data;
+using VCVH.Core.Services;
+using VCVH.Desktop.Localization;
 
 namespace VCVH.Desktop;
 
 public partial class MainWindow
 {
     private bool _resourceSyncRunning;
+    private static string CardIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","CardCatalogCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
 
     private async void SyncAllResources_Click(object sender,RoutedEventArgs e)
     {
@@ -24,17 +29,28 @@ public partial class MainWindow
         SetUiBusy(true);
         var results=new List<string>();
         int failed=0,step=0;
+        UnifiedResourceScan? unified=null;
+        var clock=System.Diagnostics.Stopwatch.StartNew();
         async Task Run(string title,Func<Task<string>> action)
         {
-            Status($"Sync {++step}/8 — {title}");
-            try{results.Add(title+": "+await action());}
+            Status($"Sync {++step}/9 — {title}");
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            try{results.Add(title+": "+await action()+$" ({timer.Elapsed.TotalSeconds:F1} s)");}
             catch(Exception ex){failed++;results.Add(title+": failed — "+ex.Message);}
         }
         try
         {
+            await Run("Unified index",async ()=>
+            {
+                var progress=new Progress<string>(Status);
+                unified=await Task.Run(()=>CardCatalogExtractor.ScanUnified(gamePath,CardIndexPath(gamePath),AccessoryIndexPath(gamePath),WallpaperIndexPath(gamePath),progress));
+                _thumbnailCache.Clear();
+                return $"{unified.Scanned:N0} bundles opened, {unified.Cached:N0} reused, {unified.Skipped:N0} unreadable.";
+            });
             await Run("Cards",async ()=>
             {
-                var result=await RunCatalogUpdateAsync(database,gamePath,incremental:true);
+                if(unified is null)throw new InvalidOperationException("Unified index unavailable; existing catalog retained.");
+                var result=await RunCatalogUpdateAsync(database,gamePath,incremental:true,unified:unified);
                 if(result is not {Success:true})throw new InvalidOperationException(result?.Message??ToolsUpdateDbStatusText.Text);
                 return ToolsUpdateDbStatusText.Text;
             });
@@ -51,8 +67,20 @@ public partial class MainWindow
                 RunOfSearch();RefreshOfGateEntryStatus();
                 return ToolsScanOfCardAssetStatusText.Text;
             });
-            await Run("Accessories",async ()=>{await DiscoverAccessoriesAsync(false,true);return AccessoryStatusText.Text;});
-            await Run("Wallpapers",async ()=>{await ScanWallpapersAsync(false,true);return WallpaperStatus.Text;});
+            await Run("Accessories",()=>{
+                if(unified is null)throw new InvalidOperationException("Unified index unavailable.");
+                DisplayAccessoryGroups(unified.Accessories,gamePath);
+                AccessoryStatusText.Text=$"{unified.Accessories.Length:N0} groups · shared index.";
+                return Task.FromResult(AccessoryStatusText.Text);
+            });
+            await Run("Wallpapers",async ()=>{
+                if(unified is null)throw new InvalidOperationException("Unified index unavailable.");
+                string locale=Loc.Culture;
+                var names=await Task.Run(()=>ReadWallpaperNames(gamePath,AccessoryIndexPath(gamePath),locale,unified.Wallpapers));
+                _wallpapers=unified.Wallpapers;_wallpaperNames=names;_wallpaperCatalogPath=gamePath;FilterWallpapers();
+                WallpaperStatus.Text=$"{_wallpapers.Length:N0} layers · shared index.";
+                return WallpaperStatus.Text;
+            });
             await Run("Background",async ()=>{await ReadBackgroundAsync(true,true);return BackgroundStatus.Text;});
             await Run("Card symbols",async ()=>{await LoadCardSymbolsAsync(false,true);return CardSymbolStatus.Text;});
             await Run("Cut-ins",async ()=>{await RefreshCutinListAsync(true,true);return CutinListStatusText.Text;});
@@ -65,6 +93,7 @@ public partial class MainWindow
             SetUiBusy(false);
         }
         string summary=failed==0?"Resource sync finished. Review the details for unreadable resources or mods needing attention.":$"Resource sync finished with {failed} failed step(s).";
+        summary+=$" Total: {clock.Elapsed.TotalSeconds:F1} s.";
         Status(summary);
         MessageBox.Show(this,summary+"\n\n"+string.Join("\n\n",results)+"\n\nNo mods were automatically restored or installed.",
             "Resource synchronization",MessageBoxButton.OK,failed==0?MessageBoxImage.Information:MessageBoxImage.Warning);

@@ -19,6 +19,8 @@ public partial class MainWindow
     private CancellationTokenSource? _wallpaperScan;
     private int _wallpaperGeneration;
     private bool _wallpaperWorking;
+    private readonly System.Windows.Threading.DispatcherTimer _wallpaperFilterTimer=new(){Interval=TimeSpan.FromMilliseconds(220)};
+    private bool _wallpaperFilterWired;
     private string? _wallpaperCatalogPath;
     private CancellationTokenSource? _wallpaperPreviewCancellation;
     private readonly SemaphoreSlim _wallpaperPreviewGate=new(1,1);
@@ -93,7 +95,12 @@ public partial class MainWindow
         finally{_wallpaperScan=null;}
     }
     private void WallpaperCancel_Click(object sender,RoutedEventArgs e)=>_wallpaperScan?.Cancel();
-    private void WallpaperSearch_Changed(object sender,TextChangedEventArgs e)=>FilterWallpapers();
+    private void WallpaperSearch_Changed(object sender,TextChangedEventArgs e)
+    {
+        if(!IsLoaded)return;
+        if(!_wallpaperFilterWired){_wallpaperFilterTimer.Tick+=(_,_)=>{_wallpaperFilterTimer.Stop();FilterWallpapers();};_wallpaperFilterWired=true;}
+        _wallpaperFilterTimer.Stop();_wallpaperFilterTimer.Start();
+    }
     private static Dictionary<string,string> ReadWallpaperNames(string player,string cache,string locale,WallpaperTexture[] rows)
     {
         try{return WallpaperGrouping.LoadNames(player,cache,locale,rows.Select(t=>t.Id));}
@@ -103,6 +110,7 @@ public partial class MainWindow
     }
     private void FilterWallpapers()
     {
+        _wallpaperFilterTimer.Stop();
         if(WallpaperList is null||WallpaperSearch is null)return;
         string q=WallpaperSearch.Text.Trim();
         WallpaperList.ItemsSource=WallpaperGrouping.Group(_wallpapers,_wallpaperNames).Where(g=>q.Length==0||

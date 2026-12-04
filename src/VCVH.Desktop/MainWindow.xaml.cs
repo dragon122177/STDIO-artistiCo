@@ -108,6 +108,7 @@ public partial class MainWindow : Window
         };
         _ofActionStatusClearTimer.Tick += (_, _) => ClearOfActionStatus();
         Loaded += OnLoaded;
+        Loaded += async (_, _) => await LoadApplicationBackgroundAsync();
         Closing += (_, e) => { if (_resourceSyncRunning) e.Cancel = true; };
         Closed += (_, _) => Cleanup();
         InitializeUpdates();
@@ -282,6 +283,7 @@ public partial class MainWindow : Window
     private void SetGamePath(string path)
     {
         if(!string.Equals(GamePathBox.Text,path,StringComparison.OrdinalIgnoreCase)) ClearStandardZipQueue();
+        _thumbnailCache.Clear();
         GamePathBox.Text = path;
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();
@@ -937,7 +939,7 @@ public partial class MainWindow : Window
     /// Rescans the game and replaces the master catalog, reporting into the card-database
     /// status line. Returns null when an exception was already shown to the user.
     /// </summary>
-    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath,bool incremental=false)
+    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath,bool incremental=false,UnifiedResourceScan? unified=null)
     {
         ToolsUpdateDbStatusText.Text = Loc.T("app.starting");
         Status(Loc.T("tools.update_db_starting"));
@@ -951,8 +953,8 @@ public partial class MainWindow : Window
         try
         {
             var stopwatch = Stopwatch.StartNew();
-            string? cache=incremental?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","CardCatalogCache","v1-"+VCVH.Core.Services.AccessoryEditService.InstallationKey(gamePath)+".json"):null;
-            var result = await Task.Run(() => new CardCatalogUpdater().UpdateFromGame(database, gamePath, progress,cachePath:cache));
+            string? cache=incremental?CardIndexPath(gamePath):null;
+            var result = await Task.Run(() => new CardCatalogUpdater().UpdateFromGame(database, gamePath, progress,cachePath:cache,unified:unified));
             stopwatch.Stop();
 
             RunSearch();
@@ -2838,6 +2840,7 @@ public partial class MainWindow : Window
     private void Cleanup()
     {
         StopResourceChangeWatch();
+        _accessoryFilterTimer.Stop();_wallpaperFilterTimer.Stop();
         CancelAccessoryDiscovery();
         InvalidateCardSymbols();
         InvalidateBackground();

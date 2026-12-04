@@ -43,8 +43,13 @@
   </Window.Resources>
   <!-- Root grid: busy overlay blocks input without Window.IsEnabled (which greys ListBox white). -->
   <Grid>
+  <Image x:Name="ApplicationBackgroundImage" Stretch="UniformToFill" IsHitTestVisible="False"/>
+  <Border x:Name="ApplicationBackgroundDim" Background="#A6191F24" Visibility="Collapsed" IsHitTestVisible="False"/>
   <DockPanel x:Name="MainContent" Margin="16">
-    <Button DockPanel.Dock="Top" HorizontalAlignment="Right" Content="Sync all game resources" Click="SyncAllResources_Click" Margin="0,0,0,8" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
+      <Button Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
+      <Button Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
+    </StackPanel>
     <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
       <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">
         <Expander.Header>
@@ -983,6 +988,12 @@
                 <TextBlock x:Name="OptionsIntroText"
                            Text="Application preferences. More settings may appear here in future releases."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <TextBlock Text="Application appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Text="Personalize Studio Art only. No game assets are changed. One saved background replaces the previous one." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                  <Button Content="Choose background image…" Click="ChangeApplicationBackground_Click"/>
+                  <Button Content="Reset app background" Click="ResetApplicationBackground_Click"/>
+                </StackPanel>
                 <TextBlock x:Name="OptionsLanguageLabel" Text="Language" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock x:Name="OptionsLanguageHelpText"
                            Text="Choose the UI language. Missing translations fall back to English (en-US). Drop a new xx-XX.yaml file into the locales folder next to the app to add a language."
