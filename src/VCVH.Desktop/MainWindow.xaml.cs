@@ -285,6 +285,7 @@ public partial class MainWindow : Window
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();
         InvalidateBackground();
+        InvalidateWallpapers();
         StartResourceChangeWatch(path);
         _ = RefreshModIntegrityAsync();
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }

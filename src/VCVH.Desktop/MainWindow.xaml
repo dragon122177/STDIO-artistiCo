@@ -509,6 +509,41 @@
           <TextBlock Grid.Row="2" x:Name="BackgroundStatus" Text="Select an installation." TextWrapping="Wrap" Margin="0,8,0,0"/>
         </Grid>
       </TabItem>
+      <TabItem x:Name="WallpapersTab" Header="Wallpapers">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <StackPanel>
+            <TextBlock Text="Monster Wallpaper Editor (validation)" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Text="Discover local wallpaper texture layers, preview and extract. Create a ZIP from one verified editable texture at a time. Shared effects and complex bundles are read-only. Background is independent." TextWrapping="Wrap" Margin="0,4,0,8"/>
+            <WrapPanel Margin="0,0,0,8">
+              <Button Content="Find wallpapers / refresh" Click="WallpaperScan_Click"/>
+              <Button Content="Cancel scan" Click="WallpaperCancel_Click"/>
+              <TextBox x:Name="WallpaperSearch" Width="210" TextChanged="WallpaperSearch_Changed" ToolTip="Wallpaper ID, region, texture or bundle code"/>
+              <Button x:Name="WallpaperExtractButton" Content="Extract native PNG…" Click="WallpaperExtract_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperEditButton" Content="Edit / export ZIP…" Click="WallpaperEdit_Click" IsEnabled="False"/>
+            </WrapPanel>
+          </StackPanel>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+            <DataGrid x:Name="WallpaperList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="WallpaperSelection_Changed">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Wallpaper" Binding="{Binding Id}" Width="*"/>
+                <DataGridTextColumn Header="Region" Binding="{Binding Region}" Width="*"/>
+                <DataGridTextColumn Header="Texture / layer" Binding="{Binding Name}" Width="2*"/>
+                <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="*"/>
+                <DataGridTextColumn Header="Bundle" Binding="{Binding Bundle}" Width="*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <DockPanel Grid.Column="1" Margin="10,0,0,0">
+              <TextBlock x:Name="WallpaperDetail" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"/>
+              <Border Background="{StaticResource PanelBrush}" Padding="8">
+                <Image x:Name="WallpaperPreview" Stretch="Uniform"/>
+              </Border>
+            </DockPanel>
+          </Grid>
+          <TextBlock Grid.Row="2" x:Name="WallpaperStatus" Text="Select an installation, then find wallpapers." TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </Grid>
+      </TabItem>
       <TabItem x:Name="CardSymbolsTab" Header="Card Icons">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
