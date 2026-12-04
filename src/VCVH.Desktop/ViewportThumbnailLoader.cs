@@ -150,7 +150,7 @@ internal sealed class ViewportThumbnailLoader<TItem> : IDisposable
     {
         if (e.VerticalChange == 0 && e.ViewportHeightChange == 0 && e.ExtentHeightChange == 0)
             return;
-        ScheduleVisibleLoads();
+        CancelAndReloadVisible();
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) => ScheduleVisibleLoads();
@@ -179,6 +179,7 @@ internal sealed class ViewportThumbnailLoader<TItem> : IDisposable
             if (token.IsCancellationRequested)
                 return;
 
+            if (!IsItemInScrollViewport(item))continue;
             var card = _toCard(item);
             if (_cache.TryGet(card, out var cached)
                 && !ReferenceEquals(cached, _cache.Placeholder))
@@ -186,9 +187,6 @@ internal sealed class ViewportThumbnailLoader<TItem> : IDisposable
                 _applyThumbnail(item, cached);
                 continue;
             }
-
-            if (!IsItemInScrollViewport(item))
-                continue;
 
             var id = _getId(item);
             if (!_inflightLoads.TryAdd(id, 0))

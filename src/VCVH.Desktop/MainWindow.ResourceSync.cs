@@ -9,6 +9,9 @@ namespace VCVH.Desktop;
 public partial class MainWindow
 {
     private bool _resourceSyncRunning;
+    private CancellationTokenSource? _resourceSyncCancel;
+    private string _lastSyncReport="No sync performed this session.";
+    private void CancelResourceSync_Click(object sender,RoutedEventArgs e){_resourceSyncCancel?.Cancel();CancelResourceSyncButton.IsEnabled=false;Status("Cancelling scan at the next safe checkpoint…");}
     private static string CardIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","CardCatalogCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
 
     private async void SyncAllResources_Click(object sender,RoutedEventArgs e)
@@ -25,8 +28,10 @@ public partial class MainWindow
             "Sync all game resources",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
 
         _resourceSyncRunning=true;
+        using var cancellation=new CancellationTokenSource();_resourceSyncCancel=cancellation;
         SetToolsLongRunningButtonsEnabled(false);
         SetUiBusy(true);
+        CancelResourceSyncButton.Visibility=Visibility.Visible;CancelResourceSyncButton.IsEnabled=true;
         var results=new List<string>();
         int failed=0,step=0;
         UnifiedResourceScan? unified=null;
@@ -36,6 +41,7 @@ public partial class MainWindow
             Status($"Sync {++step}/9 — {title}");
             var timer=System.Diagnostics.Stopwatch.StartNew();
             try{results.Add(title+": "+await action()+$" ({timer.Elapsed.TotalSeconds:F1} s)");}
+            catch(OperationCanceledException) when(cancellation.IsCancellationRequested){throw;}
             catch(Exception ex){failed++;results.Add(title+": failed — "+ex.Message);}
         }
         try
@@ -43,10 +49,12 @@ public partial class MainWindow
             await Run("Unified index",async ()=>
             {
                 var progress=new Progress<string>(Status);
-                unified=await Task.Run(()=>CardCatalogExtractor.ScanUnified(gamePath,CardIndexPath(gamePath),AccessoryIndexPath(gamePath),WallpaperIndexPath(gamePath),progress));
+                unified=await Task.Run(()=>CardCatalogExtractor.ScanUnified(gamePath,CardIndexPath(gamePath),AccessoryIndexPath(gamePath),WallpaperIndexPath(gamePath),progress,cancellation.Token),cancellation.Token);
                 _thumbnailCache.Clear();
                 return $"{unified.Scanned:N0} bundles opened, {unified.Cached:N0} reused, {unified.Skipped:N0} unreadable.";
             });
+            // Once the index is committed, finish the remaining catalog updates.
+            CancelResourceSyncButton.Visibility=Visibility.Collapsed;
             await Run("Cards",async ()=>
             {
                 if(unified is null)throw new InvalidOperationException("Unified index unavailable; existing catalog retained.");
@@ -86,14 +94,20 @@ public partial class MainWindow
             await Run("Cut-ins",async ()=>{await RefreshCutinListAsync(true,true);return CutinListStatusText.Text;});
             await Run("Installed mod integrity",async ()=>{await RefreshModIntegrityAsync(true);return ToolsModIntegrityStatus.Text;});
         }
+        catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
+        {
+            _lastSyncReport="Scan cancelled before index commit; previous catalogs retained.";Status(_lastSyncReport);return;
+        }
         finally
         {
+            _resourceSyncCancel=null;CancelResourceSyncButton.Visibility=Visibility.Collapsed;
             _resourceSyncRunning=false;
             SetToolsLongRunningButtonsEnabled(true);
             SetUiBusy(false);
         }
         string summary=failed==0?"Resource sync finished. Review the details for unreadable resources or mods needing attention.":$"Resource sync finished with {failed} failed step(s).";
         summary+=$" Total: {clock.Elapsed.TotalSeconds:F1} s.";
+        _lastSyncReport=summary+Environment.NewLine+string.Join(Environment.NewLine,results);
         Status(summary);
         MessageBox.Show(this,summary+"\n\n"+string.Join("\n\n",results)+"\n\nNo mods were automatically restored or installed.",
             "Resource synchronization",MessageBoxButton.OK,failed==0?MessageBoxImage.Information:MessageBoxImage.Warning);

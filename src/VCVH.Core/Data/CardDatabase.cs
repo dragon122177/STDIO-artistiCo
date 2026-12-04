@@ -609,6 +609,56 @@ ON CONFLICT(id) DO UPDATE SET
         return written;
     }
 
+    // Stage a complete validated catalog, then alter only changed master rows.
+    // User state lives in user.db and is never modified here.
+    public int ApplyCatalogDelta(IEnumerable<CatalogCardRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);EnsureMasterSchema();
+        var list=rows.ToArray();
+        if(list.Length==0)throw new InvalidDataException("Refusing empty catalog.");
+        using var tx=_connection.BeginTransaction();
+        int Execute(string sql)
+        {
+            using var cmd=_connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText=sql;return cmd.ExecuteNonQuery();
+        }
+        Execute("DROP TABLE IF EXISTS temp.vcvh_catalog_delta;");
+        Execute(@"CREATE TEMP TABLE vcvh_catalog_delta(
+            id INTEGER PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,bundle TEXT NOT NULL UNIQUE,
+            data_index INTEGER NOT NULL,card_type TEXT,created_at TEXT,link_markers INTEGER);");
+        using(var cmd=_connection.CreateCommand())
+        {
+            cmd.Transaction=tx;
+            cmd.CommandText="INSERT INTO temp.vcvh_catalog_delta VALUES($id,$name,$desc,$bundle,$idx,$type,$created,$markers);";
+            var id=cmd.Parameters.Add("$id",SqliteType.Integer);var name=cmd.Parameters.Add("$name",SqliteType.Text);
+            var desc=cmd.Parameters.Add("$desc",SqliteType.Text);var bundle=cmd.Parameters.Add("$bundle",SqliteType.Text);
+            var ix=cmd.Parameters.Add("$idx",SqliteType.Integer);var type=cmd.Parameters.Add("$type",SqliteType.Text);
+            var created=cmd.Parameters.Add("$created",SqliteType.Text);var markers=cmd.Parameters.Add("$markers",SqliteType.Integer);
+            foreach(var row in list)
+            {
+                id.Value=row.Id;name.Value=row.Name;desc.Value=row.Description;bundle.Value=row.Bundle;ix.Value=row.DataIndex;
+                type.Value=string.IsNullOrWhiteSpace(row.CardType)?DBNull.Value:row.CardType;
+                created.Value=string.IsNullOrWhiteSpace(row.CreatedAt)?DBNull.Value:row.CreatedAt;
+                markers.Value=row.LinkMarkers is {} m?(int)(byte)m:DBNull.Value;
+                cmd.ExecuteNonQuery();
+            }
+        }
+        // Delete obsolete rows and moved bundle keys before insert; this supports
+        // swaps under UNIQUE(bundle). Legacy master flags are no longer authoritative.
+        int changed=Execute(@"DELETE FROM main.card WHERE NOT EXISTS(
+            SELECT 1 FROM temp.vcvh_catalog_delta d WHERE d.id=card.id AND d.bundle=card.bundle);");
+        changed+=Execute(@"INSERT INTO main.card(id,name,description,bundle,data_index,card_type,created_at,link_markers,favorite,has_backup,is_overframe)
+            SELECT id,name,description,bundle,data_index,card_type,created_at,link_markers,0,0,0
+            FROM temp.vcvh_catalog_delta WHERE 1
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,bundle=excluded.bundle,
+            data_index=excluded.data_index,card_type=excluded.card_type,created_at=excluded.created_at,link_markers=excluded.link_markers
+            WHERE card.name IS NOT excluded.name OR card.description IS NOT excluded.description OR
+            card.bundle IS NOT excluded.bundle OR card.data_index IS NOT excluded.data_index OR
+            card.card_type IS NOT excluded.card_type OR card.created_at IS NOT excluded.created_at OR
+            card.link_markers IS NOT excluded.link_markers;");
+        Execute("DROP TABLE temp.vcvh_catalog_delta;");
+        tx.Commit();return changed;
+    }
+
     /// <summary>
     /// Latest non-null <c>created_at</c> in the master catalog (ISO-8601 UTC), or null if none.
     /// </summary>

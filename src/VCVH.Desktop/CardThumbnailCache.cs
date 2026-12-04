@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using SixLabors.ImageSharp.Processing;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,11 +22,33 @@ internal sealed class CardThumbnailCache : IDisposable
 {
     private readonly CardArtBundleService _bundles = new();
     private const int MaxEntries=384;
-    private readonly ConcurrentDictionary<string, ImageSource> _cache = new(StringComparer.Ordinal);
     private readonly object _cacheLock=new();
-    private readonly Queue<string> _order=new();
+    private readonly Dictionary<string,(ImageSource Image,LinkedListNode<string> Node)> _cache=new(StringComparer.Ordinal);
+    private readonly LinkedList<string> _order=new();
     private long _epoch;
+    private int _active,_disposed;
+    private long _hits,_misses;
+    public (int Count,int Active,long Hits,long Misses) Metrics
+    {
+        get{lock(_cacheLock)return (_cache.Count,Volatile.Read(ref _active),_hits,_misses);}
+    }
     public void Clear(){lock(_cacheLock){_epoch++;_cache.Clear();_order.Clear();}}
+    private bool Lookup(string key,out ImageSource image)
+    {
+        lock(_cacheLock)
+        {
+            if(_cache.TryGetValue(key,out var entry))
+            {
+                _order.Remove(entry.Node);_order.AddLast(entry.Node);_hits++;
+                image=entry.Image;return true;
+            }
+            image=_placeholder;return false;
+        }
+    }
+    private void Remove(string key)
+    {
+        if(_cache.Remove(key,out var entry))_order.Remove(entry.Node);
+    }
     private readonly SemaphoreSlim _gate = new(3);
     private readonly ImageSource _placeholder;
 
@@ -46,7 +68,7 @@ internal sealed class CardThumbnailCache : IDisposable
 
     public bool TryGet(CardRecord card, out ImageSource image)
     {
-        if (_cache.TryGetValue(CacheKey(card), out var hit))
+        if (Lookup(CacheKey(card), out var hit))
         {
             image = hit;
             return true;
@@ -59,126 +81,50 @@ internal sealed class CardThumbnailCache : IDisposable
     public void Invalidate(CardRecord card)
     {
         // Drop both OF and normal keys — apply/restore may flip IsOverframe.
-        lock(_cacheLock){_epoch++;_cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fof", out _);
-        _cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fn", out _);}
+        lock(_cacheLock){_epoch++;Remove($"{card.Id}\u001f{card.Bundle}\u001fof");Remove($"{card.Id}\u001f{card.Bundle}\u001fn");}
     }
 
-    public async Task<ImageSource> GetOrLoadAsync(string? gamePath, CardRecord card, CancellationToken cancellationToken = default)
+    public async Task<ImageSource> GetOrLoadAsync(string? gamePath,CardRecord card,CancellationToken cancellationToken=default)
     {
-        var key = CacheKey(card);
+        if(Volatile.Read(ref _disposed)!=0)return _placeholder;
+        var key=CacheKey(card);
         long epoch;lock(_cacheLock)epoch=_epoch;
-        if (_cache.TryGetValue(key, out var hit))
-            return hit;
-
-        if (string.IsNullOrWhiteSpace(gamePath) || string.IsNullOrWhiteSpace(card.Bundle))
-            return _placeholder;
-
+        if(Lookup(key,out var hit))return hit;
+        if(string.IsNullOrWhiteSpace(gamePath)||string.IsNullOrWhiteSpace(card.Bundle))return _placeholder;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _active);
         try
         {
-            if (_cache.TryGetValue(key, out hit))
-                return hit;
-
-            try
+            cancellationToken.ThrowIfCancellationRequested();
+            if(Volatile.Read(ref _disposed)!=0)return _placeholder;
+            if(Lookup(key,out hit))return hit;
+            lock(_cacheLock)_misses++;
+            var bmp=await Task.Run(()=>
             {
-                var bundlePath = BundlePathResolver.ResolveExistingBundlePath(gamePath, card.Bundle);
-                var tempPath = Path.Combine(Path.GetTempPath(), $"floowan-thumb-{Guid.NewGuid():N}.png");
-                try
+                var path=BundlePathResolver.ResolveExistingBundlePath(gamePath,card.Bundle);
+                using var source=_bundles.DecodeCardArtPreview(path);
+                cancellationToken.ThrowIfCancellationRequested();
+                bool of=card.IsOverframe||OverFrameAutoArtComposer.IsOverFrameTextureSize(source.Width,source.Height);
+                using var image=of?OverFrameAutoArtComposer.FlattenFoilMaskForPreview(source):source.Clone();
+                int width=!of&&CardArtTextureSizes.Classify(image.Width,image.Height)==CardArtSizeKind.Pendulum?72:96;
+                int height=Math.Max(1,(int)Math.Round(image.Height*(double)width/image.Width));
+                image.Mutate(ctx=>ctx.Resize(width,height,KnownResamplers.Lanczos3));
+                return PreviewBitmap.FromRgba(image);
+            },cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            lock(_cacheLock)
+            {
+                if(epoch==_epoch&&_disposed==0)
                 {
-                    await Task.Run(() => _bundles.ExtractTexturePng(bundlePath, tempPath), cancellationToken)
-                        .ConfigureAwait(false);
-
-                    var bmp = await Task.Run(() => LoadThumbnail(tempPath, card.IsOverframe), cancellationToken)
-                        .ConfigureAwait(false);
-                    lock(_cacheLock)
-                    {
-                        if(epoch==_epoch&&!cancellationToken.IsCancellationRequested)
-                        {
-                            if(_cache.TryAdd(key,bmp))_order.Enqueue(key);
-                            while(_order.Count>MaxEntries)_cache.TryRemove(_order.Dequeue(),out _);
-                        }
-                    }
-                    return bmp;
-                }
-                finally
-                {
-                    try
-                    {
-                        if (File.Exists(tempPath))
-                            File.Delete(tempPath);
-                    }
-                    catch
-                    {
-                        /* ignore */
-                    }
+                    Remove(key);_cache[key]=(bmp,_order.AddLast(key));
+                    while(_cache.Count>MaxEntries)Remove(_order.First!.Value);
                 }
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                return _placeholder;
-            }
+            return bmp;
         }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    /// <summary>
-    /// Normal arts: decode a small illustration thumb.
-    /// OF / 704×1024: foil-flatten the full canvas (same strategy as OF live preview)
-    /// so overflow above/beside the frame remains visible at Uniform stretch.
-    /// </summary>
-    private static ImageSource LoadThumbnail(string path, bool preferOverframe)
-    {
-        var identity = SafeImage.Identify(path);
-        var isOverframeCanvas = preferOverframe
-            || (identity is not null
-                && OverFrameAutoArtComposer.IsOverFrameTextureSize(identity.Width, identity.Height));
-
-        if (isOverframeCanvas)
-            return LoadOverframeThumbnail(path);
-
-        // Pendulum 3:4 / native-canvas thumbs keep aspect via DecodePixelWidth (taller in the slot).
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        var w = identity?.Width ?? 0;
-        var h = identity?.Height ?? 0;
-        bmp.DecodePixelWidth = CardArtTextureSizes.Classify(w, h) == CardArtSizeKind.Pendulum
-            ? 72
-            : 96;
-        bmp.UriSource = new Uri(path);
-        bmp.EndInit();
-        bmp.Freeze();
-        return bmp;
-    }
-
-    /// <summary>
-    /// Full 704×1024 OF face with foil-mask alpha raised for WPF visibility.
-    /// Decode width keeps the tall card aspect (overflow not cropped to the art hole).
-    /// </summary>
-    private static ImageSource LoadOverframeThumbnail(string path)
-    {
-        using var image = SafeImage.Load<Rgba32>(path);
-        using var flat = OverFrameAutoArtComposer.FlattenFoilMaskForPreview(image);
-        using var ms = new MemoryStream();
-        flat.Save(ms, new PngEncoder());
-        ms.Position = 0;
-
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        // ~704:1024 → ~96×140; Uniform in the 72×104 slot shows full-canvas overflow.
-        bmp.DecodePixelWidth = 96;
-        bmp.StreamSource = ms;
-        bmp.EndInit();
-        bmp.Freeze();
-        return bmp;
+        catch(OperationCanceledException){throw;}
+        catch{return _placeholder;}
+        finally{Interlocked.Decrement(ref _active);_gate.Release();}
     }
 
     private static ImageSource CreatePlaceholder()
@@ -202,7 +148,9 @@ internal sealed class CardThumbnailCache : IDisposable
 
     public void Dispose()
     {
-        _gate.Dispose();
+        Interlocked.Exchange(ref _disposed,1);Clear();
+        // In-flight reads own independent bundle sessions. Do not dispose a semaphore
+        // while an already running worker may still release it.
         _bundles.Dispose();
     }
 }
