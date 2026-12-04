@@ -137,8 +137,31 @@ public sealed class AccessoryEditService
         finally{try{Directory.Delete(stage,true);}catch{}}
     }
 
+    // Reuse the same atomic install/rollback and original-only backup mechanism.
+    public static void ExecuteWallpaper(string playerPath,WallpaperTexture item,string? imagePath,string backupRoot)
+    {
+        WallpaperPack.ValidateEditable(item);
+        if(imagePath is not null)
+        {
+            var info=VCVH.Core.Imaging.SafeImage.Identify(imagePath);
+            if(info.Width!=item.Width||info.Height!=item.Height)
+                throw new InvalidDataException("Prepared PNG must match native dimensions.");
+        }
+        var target=new AccessoryTexture("Wallpaper",item.Id+"/"+item.Region,item.Name,item.Bundle,item.Path,item.Width,item.Height);
+        void Validate(string path)
+        {
+            // Transaction filenames are not bundle IDs, so compare the actual asset identity.
+            var rows=CardCatalogExtractor.InspectWallpaperBundle(path);
+            if(rows.Length!=1||!rows[0].Editable||rows[0].Id!=item.Id||rows[0].Region!=item.Region||
+                rows[0].Name!=item.Name||rows[0].Width!=item.Width||rows[0].Height!=item.Height)
+                throw new InvalidDataException("Wallpaper identity changed or bundle is not isolated.");
+        }
+        ExecuteTargets(playerPath,new[]{target},imagePath is null?null:new Dictionary<string,string>{{item.Bundle,imagePath}},
+            backupRoot,verifyPixels:true,validateBundle:Validate);
+    }
+
     private static void ExecuteTargets(string playerPath,AccessoryTexture[] targets,
-        IReadOnlyDictionary<string,string>? images,string backupRoot,IProgress<string>? progress=null,bool verifyPixels=false,bool reinterpretCardCase=false)
+        IReadOnlyDictionary<string,string>? images,string backupRoot,IProgress<string>? progress=null,bool verifyPixels=false,bool reinterpretCardCase=false,Action<string>? validateBundle=null)
     {
         bool restore=images is null;
         if(!restore&&targets.Any(t=>!images!.TryGetValue(t.Bundle,out var p)||!File.Exists(p)))
@@ -169,6 +192,7 @@ public sealed class AccessoryEditService
                 var before=Path.Combine(recovery,t.Bundle+".before");
                 var candidate=Path.Combine(recovery,t.Bundle+".candidate");
                 File.Copy(path,before);string hash=Hash(before);
+                validateBundle?.Invoke(before);
                 var original=Path.Combine(root,t.Bundle+".bundle");
                 var meta=original+".json";
                 if(!restore&&!File.Exists(original)&&!File.Exists(meta))
@@ -196,6 +220,7 @@ public sealed class AccessoryEditService
                     effectiveImages.Add(t.Bundle,image);
                     reader.ReplaceTexture(candidate,image,new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
                 }
+                validateBundle?.Invoke(candidate);
                 var verify=reader.ReadTextureInfo(candidate,t.Name);
                 if(verify.Width!=t.Width||verify.Height!=t.Height||verify.Name!=t.Name)
                     throw new InvalidDataException("Candidate texture failed verification.");

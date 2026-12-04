@@ -15,7 +15,8 @@ public partial class MainWindow
     private InstalledModIntegrity[] IntegrityRegistries(string player) => new[]
     {
         new InstalledModIntegrity(player, _backupRoot),
-        new InstalledModIntegrity(player, Path.Combine(new BackupService().RootDirectory, "accessories"), accessory: true)
+        new InstalledModIntegrity(player, Path.Combine(new BackupService().RootDirectory, "accessories"), accessory: true),
+        new InstalledModIntegrity(player, WallpaperBackupRoot, accessory: true)
     };
     private async Task RefreshModIntegrityAsync(bool sync=false)
     {

@@ -18,6 +18,37 @@ public static class WallpaperPack
             throw new InvalidDataException("Active resource moved; refresh wallpaper discovery.");
         return path;
     }
+    public static void ValidateEditable(WallpaperTexture item)
+    {
+        if(!item.Editable||!Regex.IsMatch(item.Bundle,@"\A[0-9a-fA-F]{8}\z")||
+            !Regex.IsMatch(item.Id,@"\A[0-9]{4,8}\z")||item.Region is not ("TCG" or "OCG" or "COMMON")||
+            string.IsNullOrWhiteSpace(item.Name)||item.Width<=0||item.Height<=0||item.Width>8192||item.Height>8192)
+            throw new InvalidDataException("Only isolated, identified wallpaper textures can be changed.");
+    }
+
+    public static string ExtractionPath(string root,WallpaperTexture item)
+    {
+        if(!Regex.IsMatch(item.Bundle,@"\A[0-9a-fA-F]{8}\z")||
+            !Regex.IsMatch(item.Id,@"\A[0-9]{4,8}\z")||item.Region is not ("TCG" or "OCG" or "COMMON"))
+            throw new InvalidDataException("Invalid wallpaper identity.");
+        string name=ImagePreparation.Slugify(item.Name);
+        if(string.IsNullOrWhiteSpace(name))name="texture";
+        if(name.Length>80)name=name[..80];
+        return Path.Combine(root,item.Id,item.Region,item.Bundle+"-"+name+".png");
+    }
+
+    public static void ExtractSaved(string player,WallpaperTexture item,string output,bool overwrite=false)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+        string temp=output+"."+Guid.NewGuid().ToString("N")+".png";
+        try
+        {
+            Extract(player,item,temp);
+            File.Move(temp,output,overwrite);
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+
     public static void Extract(string player,WallpaperTexture item,string output)
     {
         var path=Resolve(player,item);
