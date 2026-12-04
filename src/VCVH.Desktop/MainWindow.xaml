@@ -521,7 +521,7 @@
               <Button Content="Cancel scan" Click="WallpaperCancel_Click"/>
               <TextBox x:Name="WallpaperSearch" Width="210" TextChanged="WallpaperSearch_Changed" ToolTip="Wallpaper ID, region, texture or bundle code"/>
               <Button x:Name="WallpaperExtractButton" Content="Extract native PNG…" Click="WallpaperExtract_Click" IsEnabled="False"/>
-              <Button x:Name="WallpaperEditButton" Content="Edit / export ZIP…" Click="WallpaperEdit_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperEditButton" Content="Customize wallpaper / export ZIP…" Click="WallpaperEdit_Click" IsEnabled="False"/>
             </WrapPanel>
           </StackPanel>
           <Grid Grid.Row="1">

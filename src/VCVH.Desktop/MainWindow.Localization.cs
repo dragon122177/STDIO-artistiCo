@@ -12,9 +12,10 @@ public partial class MainWindow
 
     private void ApplyLocalizedUi()
     {
-        Title = Loc.T("app.title");
+        string installedVersion = StudioUpdater.Current.ToString();
+        Title = $"{Loc.T("app.title")} — v{installedVersion}";
 
-        HomeTitleText.Text = Loc.T("app.title");
+        HomeTitleText.Text = Title;
         HomeSubtitleText.Text = Loc.T("app.subtitle");
         HomeLocalDataLabel.Text = Loc.T("home.localdata_path");
         DiscoverSteamButton.Content = Loc.T("home.discover_steam");
@@ -160,8 +161,7 @@ public partial class MainWindow
         PopulateLanguageCombo();
 
         AboutTitleText.Text = Loc.T("app.title");
-        var version = typeof(App).Assembly.GetName().Version;
-        AboutVersionText.Text = Loc.T("app.version", version is null ? "?" : $"{version.Major}.{version.Minor}.{version.Build}");
+        AboutVersionText.Text = Loc.T("app.version", installedVersion);
         AboutTaglineText.Text = Loc.T("app.tagline");
         AboutOpenGitHubButton.Content = Loc.T("about.open_github");
         AboutCreditsTitleText.Text = Loc.T("about.credits_title");

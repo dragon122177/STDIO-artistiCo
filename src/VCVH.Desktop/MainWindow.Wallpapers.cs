@@ -149,7 +149,7 @@ public partial class MainWindow
         try
         {
             using var source=ImageReinterpretation.Load(open.FileName);
-            var crop=new AccessoryCropWindow(this,source,false,temp,backgroundWidth:item.Width,backgroundHeight:item.Height){Title="Adjust wallpaper texture"};
+            var crop=new AccessoryCropWindow(this,source,false,temp,backgroundWidth:item.Width,backgroundHeight:item.Height,wallpaper:true);
             if(crop.ShowDialog()!=true)return;
             var save=new SaveFileDialog{Filter="ZIP (*.zip)|*.zip",FileName=$"VCVH-wallpaper-{item.Id}-{item.Region}-{item.Bundle}.zip"};
             if(save.ShowDialog(this)!=true)return;
@@ -157,7 +157,7 @@ public partial class MainWindow
             try
             {
                 await Task.Run(()=>WallpaperPack.ExportEdited(player,item,temp,save.FileName));
-                WallpaperStatus.Text="Verified wallpaper ZIP exported. No game files changed.";
+                WallpaperStatus.Text="Customized wallpaper ZIP exported and verified. No game files changed. Install the ZIP to test the existing animation in game.";
             }
             finally{_wallpaperWorking=false;SetUiBusy(false);}
         }

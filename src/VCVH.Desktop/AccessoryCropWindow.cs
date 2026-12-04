@@ -21,6 +21,7 @@ internal sealed class AccessoryCropWindow : Window
     private readonly bool _sleeve;
     private readonly bool _frameOnly;
     private readonly bool _cardCase;
+    private readonly bool _wallpaper;
     public bool ReinterpretCardCase => _cardCase && _reinterpretPixels.IsChecked==true;
     private readonly int _targetWidth,_targetHeight;
     private readonly int _nativeSleeveWidth,_nativeSleeveHeight;
@@ -48,15 +49,15 @@ internal sealed class AccessoryCropWindow : Window
     private RenderSettings CaptureSettings()=>new(Mode,_zoom.Value,_x.Value,_y.Value,(float)(_opacity.Value/100),_reinterpretPixels.IsChecked==true);
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0,bool wallpaper=false)
     {
         bool background=backgroundWidth>0&&backgroundHeight>0;
         _targetWidth=background?backgroundWidth:512;_targetHeight=background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
-        Owner=owner;Title=background?"Adjust background":frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
+        Owner=owner;Title=wallpaper?"Customize wallpaper layer":background?"Adjust background":frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
         Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
-        _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;_cardCase=cardCase;
+        _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;_cardCase=cardCase;_wallpaper=wallpaper;
         _nativeSleeveWidth=nativeSleeveWidth;_nativeSleeveHeight=nativeSleeveHeight;
         _previewSource=source.Clone(ctx=>ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions
         {
@@ -77,11 +78,11 @@ internal sealed class AccessoryCropWindow : Window
         DockPanel.SetDock(scroll,Dock.Right);root.Children.Add(scroll);
         if(!frameOnly)
         {
-        panel.Children.Add(new TextBlock{Text=background?$"Native background · {_targetWidth} × {_targetHeight}":sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        panel.Children.Add(new TextBlock{Text=wallpaper?$"Native wallpaper layer · {_targetWidth} × {_targetHeight}":background?$"Native background · {_targetWidth} × {_targetHeight}":sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
         _mode.Items.Add("Stretch (no crop)");
-        _mode.SelectedIndex=cardCase?2:0;
+        _mode.SelectedIndex=wallpaper?1:cardCase?2:0;
         panel.Children.Add(_mode);
         panel.Children.Add(new TextBlock{Text="Zoom",Margin=new Thickness(0,12,0,0)});panel.Children.Add(_zoom);
         panel.Children.Add(new TextBlock{Text="Horizontal position"});panel.Children.Add(_x);
@@ -90,10 +91,10 @@ internal sealed class AccessoryCropWindow : Window
         reset.Click+=(_,_)=>{_zoom.Value=1;_x.Value=0;_y.Value=0;};
         panel.Children.Add(reset);
         panel.Children.Add(_info);
-        panel.Children.Add(new TextBlock{Text=background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
+        panel.Children.Add(new TextBlock{Text=wallpaper?"Fit preserves the whole image and transparent margins. Use Cover to crop and zoom or Stretch to fill the native texture. The game retains its existing placement, sprite geometry and motion.":background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
-        if(!frameOnly&&(cardCase||(sleeve&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)))
+        if(!frameOnly&&(wallpaper||cardCase||(sleeve&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)))
         {
             panel.Children.Add(_reinterpretPixels);
             panel.Children.Add(new TextBlock{Text=cardCase?"Gentle wavelet detail · Y/RGB · preserves alpha. Each native box texture is filtered separately after framing. Preview is approximate.":"Gentle wavelet detail · Y/RGB · preserves alpha. Preview is approximate; native texture is processed on Apply.",TextWrapping=TextWrapping.Wrap});
@@ -240,7 +241,7 @@ internal sealed class AccessoryCropWindow : Window
             }
             // Card cases have several native sizes. Preview only here; the service
             // applies the filter once, independently to each final native texture.
-            if(preview&&_cardCase&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
+            if(((_cardCase&&preview)||_wallpaper)&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
             return artwork;
         }
         catch{artwork.Dispose();throw;}
