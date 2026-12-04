@@ -124,3 +124,6 @@ Fix the 0.5.30.2 full-height decorative header regression: bounded noninteractiv
 
 ## 0.5.30.5 — Theme JSON recovery
 Recover legacy boolean values encoded as strings or 0/1, salvage valid themes/palettes independently, preserve exact original settings in a content-hashed recovery copy before atomic repair, and start in classic mode. Invalid presets remain in the recovery copy. No game assets or theme image files are changed. Tests cover Sidebar conversion, malformed JSON, and partial recovery.
+
+## 0.5.30.6 — Fast verified releases
+Windows PR CI still restores/audits, builds, tests, packages and checks the actual executable. The verified release ZIP is compressed once and uploaded with provenance (source tree, version, repository, run, SHA-256). For a two-parent main merge, the publisher may reuse only a successful same-repository PR artifact from the exact second-parent head and matching merged source tree/version/hash. Missing, expired, changed or untrusted artifacts fall back to full validation. No cross-branch compiled object cache. NuGet dependency fingerprint ignores application version-only bumps; previous cache can seed the new key. Artifact compression is disabled because the payload is already a ZIP. Actual time savings depend on runner queues, cache and artifact availability. No application behavior changes.
