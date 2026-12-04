@@ -8,6 +8,9 @@ public static class UpdateFiles
 {
     public const string Exe = "VCVH-Studio-Art.exe";
     public const string Asset = "VCVH-Studio-Art-win-x64.zip";
+    public const string WorkSlot = "current";
+    // Legacy GUID slots remain valid for recovery and migration from older installers.
+    public static bool IsWorkSlot(string name) => name == WorkSlot || Guid.TryParseExact(name, "N", out _);
     public const long Limit = 512L * 1024 * 1024;
     private static readonly HashSet<string> Runtime = new(StringComparer.OrdinalIgnoreCase)
     { Exe, "DirectML.dll", "classdata.tpk", "LICENSE", "THIRD_PARTY_NOTICES.txt", "DEPENDENCY_NOTICES.txt", "licenses/SAM_LICENSE.txt" };
@@ -89,7 +92,7 @@ public static class UpdateFiles
         var marker = JournalPath(root);
         if (!File.Exists(marker)) return;
         var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(marker)) ?? throw new InvalidDataException("Invalid update journal.");
-        if (!Guid.TryParseExact(journal.Work, "N", out _)) throw new InvalidDataException("Invalid update backup.");
+        if (!IsWorkSlot(journal.Work)) throw new InvalidDataException("Invalid update backup.");
         var backup = Path.Combine(root, ".vcvh-updates", journal.Work, "previous");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in journal.Changes)
@@ -127,7 +130,7 @@ public static class UpdateFiles
         {
             try
             {
-                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out _) || !IsPlainDirectory(folder))
+                if (!IsWorkSlot(Path.GetFileName(folder)) || !IsPlainDirectory(folder))
                     continue;
                 if (!CompletedUpdateFolder(folder)) continue;
                 // Recheck the journal before removal. The caller owns the lock.
@@ -139,6 +142,25 @@ public static class UpdateFiles
             catch (UnauthorizedAccessException) { }
         }
         return count;
+    }
+
+    // The normal app holds the exclusive installation lock. Never reuse a
+    // populated slot unless its completed transaction was safely reclaimed.
+    public static string ReserveWorkSlot(string root)
+    {
+        if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp"))
+            throw new IOException("An update recovery is pending. No staging files were overwritten.");
+        CleanupCompletedUpdates(root);
+        var updates = Path.Combine(Path.GetFullPath(root), ".vcvh-updates");
+        for (string? ancestor = updates; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
+            if ((File.Exists(ancestor) || Directory.Exists(ancestor)) &&
+                (File.GetAttributes(ancestor) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Update storage cannot use links or junctions.");
+        var folder = Path.Combine(updates, WorkSlot);
+        if (File.Exists(folder) || Directory.Exists(folder))
+            throw new IOException("The update workspace still contains a previous attempt. Preserve it for review: " + folder);
+        Directory.CreateDirectory(folder);
+        return folder;
     }
 
     private static bool IsPlainDirectory(string path) =>
@@ -200,7 +222,7 @@ public static class UpdateFiles
     // Requires an exclusive installation lock; leaves user resources and unknown files alone.
     public static void Apply(string root, string work, Action validate)
     {
-        if (!Guid.TryParseExact(work, "N", out _)) throw new InvalidDataException("Invalid staging folder.");
+        if (!IsWorkSlot(work)) throw new InvalidDataException("Invalid staging folder.");
         Recover(root);
         var folder = Path.Combine(root, ".vcvh-updates", work);
         var source = Path.Combine(folder, "package");
@@ -218,7 +240,7 @@ public static class UpdateFiles
             if (exists) CopyAtomic(target, PathFor(backup, name));
             changes.Add(new(name, exists, old, next));
         }
-        if (changes.Count == 0) return;
+        if (changes.Count == 0) { validate(); return; }
         var marker = JournalPath(root);
         var temp = marker + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(new Journal(work, changes.ToArray())));

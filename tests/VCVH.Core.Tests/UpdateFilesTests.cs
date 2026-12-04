@@ -74,4 +74,51 @@ public sealed class UpdateFilesTests
         }
         finally { Directory.Delete(root,true); }
     }
+
+    [Fact]
+    public void ReusesOneNamedWorkspaceButNeverOverwritesAnUnfinishedAttempt()
+    {
+        var root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string slot=UpdateFiles.ReserveWorkSlot(root);
+            Assert.Equal(Path.Combine(root,".vcvh-updates","current"),slot);
+            File.WriteAllText(Path.Combine(slot,"ready"),"ready");
+            Assert.Throws<IOException>(()=>UpdateFiles.ReserveWorkSlot(root));
+            Assert.Equal("ready",File.ReadAllText(Path.Combine(slot,"ready")));
+            Directory.CreateDirectory(Path.Combine(slot,"package"));
+            File.WriteAllText(Path.Combine(slot,"package",UpdateFiles.Exe),"candidate");
+            File.WriteAllText(Path.Combine(slot,"candidate.txt"),"PASS: candidate");
+            File.WriteAllText(Path.Combine(slot,"installed.txt"),"PASS: installed");
+            Assert.Equal(slot,UpdateFiles.ReserveWorkSlot(root));
+            Assert.Empty(Directory.GetFileSystemEntries(slot));
+            Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(slot)!));
+            Assert.False(UpdateFiles.IsWorkSlot("../backups"));
+        }
+        finally { Directory.Delete(root,true); }
+    }
+
+    [Fact]
+    public void StableSlotSupportsRollbackAndNoChangeValidation()
+    {
+        var root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string slot=UpdateFiles.ReserveWorkSlot(root);
+            string package=Path.Combine(slot,"package");
+            Directory.CreateDirectory(package);
+            string target=Path.Combine(root,UpdateFiles.Exe);
+            File.WriteAllText(target,"old");
+            File.WriteAllText(Path.Combine(package,UpdateFiles.Exe),"new");
+            Assert.Throws<InvalidOperationException>(()=>UpdateFiles.Apply(root,UpdateFiles.WorkSlot,()=>throw new InvalidOperationException()));
+            Assert.Equal("old",File.ReadAllText(target));
+            File.WriteAllText(Path.Combine(package,UpdateFiles.Exe),"old");
+            bool validated=false;
+            UpdateFiles.Apply(root,UpdateFiles.WorkSlot,()=>validated=true);
+            Assert.True(validated);
+        }
+        finally { Directory.Delete(root,true); }
+    }
 }

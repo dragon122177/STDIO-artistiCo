@@ -51,3 +51,5 @@ The single-orientation card case framing dialog and the seven-texture import con
 
 ## 0.5.27.4 — Completed update storage maintenance
 On normal startup, after the editor opens and while holding its exclusive session lock, reclaim known successful update staging folders in .vcvh-updates. Both candidate and installed PASS markers and the installer acknowledgement are required. Interrupted, failed, unrecognized or linked folders are left alone; a pending update journal blocks cleanup. Original game backups, saved artwork and layers, databases, model libraries and installed-mod history are not touched. No periodic artwork backups or preview snapshots are introduced. Previous successful updater runtime copies are no longer kept indefinitely.
+
+The updater now uses a single fixed work slot, `.vcvh-updates/current`, regardless of version. It reclaims verified completed legacy GUID slots, keeps interrupted or unknown folders for review, and refuses to overwrite an occupied current slot. Recovery accepts legacy GUID slots and the new fixed name. No successful version archives are retained by design.
