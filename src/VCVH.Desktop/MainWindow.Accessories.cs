@@ -70,15 +70,15 @@ public partial class MainWindow
             if(cts.IsCancellationRequested||!string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             DisplayAccessoryGroups(groups??Array.Empty<AccessoryGroup>(),path);
             AccessoryStatusText.Text=groups is null
-                ?"No saved catalog yet. Click Find new resources to scan manually."
-                :$"{groups.Count:N0} saved resources. No game scan. Click Find new resources after a game update.";
+                ?"No saved catalog yet. Click Sync all resources to scan manually."
+                :$"{groups.Count:N0} saved resources. No game scan. Click Sync all resources after a game update.";
         }
         catch(OperationCanceledException){}
-        catch(Exception ex){if(!cts.IsCancellationRequested)AccessoryStatusText.Text="Saved catalog unavailable. Click Find new resources: "+ex.Message;}
+        catch(Exception ex){if(!cts.IsCancellationRequested)AccessoryStatusText.Text="Saved catalog unavailable. Click Sync all resources: "+ex.Message;}
         finally{_accessoryScan=null;}
     }
 
-    private async Task DiscoverAccessoriesAsync(bool fullScan=false)
+    private async Task DiscoverAccessoriesAsync(bool fullScan=false,bool sync=false)
     {
         if(_accessoryScan is not null || _accessoryEditing) return;
         string path=GamePathBox.Text;
@@ -100,8 +100,8 @@ public partial class MainWindow
             AccessoryStatusText.Text=$"{delta} | {result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Checked {DateTime.Now:g}.";
             if(result.Skipped>0)AccessoryStatusText.Text+=" Unreadable files may require another scan.";
         }
-        catch(OperationCanceledException){AccessoryStatusText.Text="Discovery cancelled.";}
-        catch(Exception ex){AccessoryStatusText.Text="Discovery failed: "+ex.Message;}
+        catch(OperationCanceledException){AccessoryStatusText.Text="Discovery cancelled.";if(sync)throw;}
+        catch(Exception ex){AccessoryStatusText.Text="Discovery failed: "+ex.Message;if(sync)throw;}
         finally{_accessoryScan=null;}
     }
 

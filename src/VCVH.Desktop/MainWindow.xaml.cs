@@ -108,6 +108,7 @@ public partial class MainWindow : Window
         };
         _ofActionStatusClearTimer.Tick += (_, _) => ClearOfActionStatus();
         Loaded += OnLoaded;
+        Closing += (_, e) => { if (_resourceSyncRunning) e.Cancel = true; };
         Closed += (_, _) => Cleanup();
         InitializeUpdates();
     }
@@ -1586,7 +1587,7 @@ public partial class MainWindow : Window
         }
         if (ReferenceEquals(e.Source, MainTabs) && CardSymbolsTab is not null && ReferenceEquals(MainTabs.SelectedItem, CardSymbolsTab))
         {
-            _ = LoadCardSymbolsAsync();
+            if(_cardSymbols is null)CardSymbolStatus.Text="Use Sync all resources to load the local sprite atlas.";
             return;
         }
 

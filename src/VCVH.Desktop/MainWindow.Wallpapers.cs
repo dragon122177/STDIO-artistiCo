@@ -48,7 +48,7 @@ public partial class MainWindow
             var rows=await Task.Run(()=>CardCatalogExtractor.LoadWallpaperCatalog(WallpaperIndexPath(player)),cts.Token);
             if(cts.IsCancellationRequested||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _wallpapers=rows??Array.Empty<WallpaperTexture>();_wallpaperCatalogPath=player;FilterWallpapers();
-            WallpaperStatus.Text=rows is null?"No saved wallpapers. Click Find wallpapers / refresh to scan manually.":
+            WallpaperStatus.Text=rows is null?"No saved wallpapers. Click Sync all resources to scan manually.":
                 $"{rows.Length:N0} saved layers. No game scan. Refresh manually after a game update.";
         }
         catch(OperationCanceledException){}
@@ -57,9 +57,9 @@ public partial class MainWindow
     }
     private async void WallpaperScan_Click(object sender,RoutedEventArgs e)=>await ScanWallpapersAsync(false);
     private async void WallpaperFullScan_Click(object sender,RoutedEventArgs e)=>await ScanWallpapersAsync(true);
-    private async Task ScanWallpapersAsync(bool fullScan)
+    private async Task ScanWallpapersAsync(bool fullScan,bool sync=false)
     {
-        if(_wallpaperScan is not null||_wallpaperWorking||_uiBusyDepth>0)return;
+        if(_wallpaperScan is not null||_wallpaperWorking||(_uiBusyDepth>0&&!sync))return;
         string player=GamePathBox.Text;
         if(string.IsNullOrWhiteSpace(player)){WallpaperStatus.Text="Select an installation.";return;}
         InvalidateWallpapers();
@@ -75,8 +75,8 @@ public partial class MainWindow
             _wallpapers=result.Rows;_wallpaperCatalogPath=player;FilterWallpapers();
             WallpaperStatus.Text=$"{result.Rows.Length} layers · {result.Rows.Select(r=>(r.Id,r.Region)).Distinct().Count()} wallpaper variants · {result.Scanned:N0} scanned · {result.Cached:N0} cached · {result.Skipped} unreadable bundles. Only isolated layers are editable.";
         }
-        catch(OperationCanceledException){WallpaperStatus.Text="Scan cancelled.";}
-        catch(Exception ex){WallpaperStatus.Text="Scan failed: "+ex.Message;}
+        catch(OperationCanceledException){WallpaperStatus.Text="Scan cancelled.";if(sync)throw;}
+        catch(Exception ex){WallpaperStatus.Text="Scan failed: "+ex.Message;if(sync)throw;}
         finally{_wallpaperScan=null;}
     }
     private void WallpaperCancel_Click(object sender,RoutedEventArgs e)=>_wallpaperScan?.Cancel();

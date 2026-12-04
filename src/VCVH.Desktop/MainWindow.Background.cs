@@ -59,13 +59,13 @@ public partial class MainWindow
             var saved=await Task.Run(()=>BackgroundPreviewCache.Load(BackgroundCachePath(player)));
             if(generation!=_backgroundGeneration||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _backgroundLoadedPath=player;
-            if(saved is null){BackgroundStatus.Text="No saved background yet. Click Refresh installed background once.";return;}
+            if(saved is null){BackgroundStatus.Text="No saved background yet. Click Sync all resources once.";return;}
             DisplayBackground(saved,player,false);
         }
         catch(Exception ex){if(generation==_backgroundGeneration)BackgroundStatus.Text="Saved preview unavailable. Refresh manually: "+ex.Message;}
         finally{_backgroundLoading=false;}
     }
-    private async Task ReadBackgroundAsync(bool force=false)
+    private async Task ReadBackgroundAsync(bool force=false,bool sync=false)
     {
         if(!force){await LoadSavedBackgroundAsync();return;}
         if(_backgroundEditing||_backgroundLoading||BackgroundStatus is null||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
@@ -102,6 +102,7 @@ public partial class MainWindow
                 BackgroundStatus.Text="Refresh failed; previous preview may be stale. "+ex.Message;
                 BackgroundDiagnostics.Text="Previous inspection is not verified. Refresh manually.";
             }
+            if(sync)throw;
         }
         finally{_backgroundLoading=false;}
     }

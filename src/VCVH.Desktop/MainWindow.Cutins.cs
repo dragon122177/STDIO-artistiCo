@@ -112,7 +112,7 @@ public partial class MainWindow
         return card?.DisplayName ?? stored ?? id.ToString(CultureInfo.InvariantCulture);
     }
 
-    private async Task RefreshCutinListAsync(bool quiet = false)
+    private async Task RefreshCutinListAsync(bool quiet = false,bool sync=false)
     {
         if (!TryGetCutinGamePath(out var gamePath, quiet))
             return;
@@ -147,6 +147,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             CutinListStatusText.Text = ex.Message;
+            if(sync)throw;
             if (!quiet)
                 MessageBox.Show(ex.Message, AppCaption, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
