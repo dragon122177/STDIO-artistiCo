@@ -8,6 +8,7 @@ using VCVH.Core.Services;
 using VCVH.Core.Imaging;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Processing;
 
 namespace VCVH.Desktop;
 
@@ -18,6 +19,8 @@ public partial class MainWindow
     private string? _discoveredAccessoryPath;
     private int _accessoryPreviewGeneration;
     private byte[]? _accessoryPreviewBytes;
+    private readonly SemaphoreSlim _accessoryPreviewGate=new(1,1);
+    private CancellationTokenSource? _accessoryPreviewCancellation;
     private bool _accessoryEditing;
 
     private void CancelAccessoryDiscovery() => _accessoryScan?.Cancel();
@@ -25,6 +28,7 @@ public partial class MainWindow
     private void InvalidateAccessoryDiscovery()
     {
         CancelAccessoryDiscovery();
+        _accessoryPreviewCancellation?.Cancel();
         _discoveredAccessoryPath=null;
         _accessories=Array.Empty<AccessoryGroup>();
         ++_accessoryPreviewGeneration;
@@ -86,6 +90,7 @@ public partial class MainWindow
     private async void AccessorySelection_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_accessoryEditing)return;
+        _accessoryPreviewCancellation?.Cancel();
         int generation=++_accessoryPreviewGeneration;
         _accessoryPreviewBytes=null;
         if(AccessoryAddFrameButton is not null)AccessoryAddFrameButton.IsEnabled=false;
@@ -100,32 +105,45 @@ public partial class MainWindow
         if(AccessoryRestoreFullButton is not null)AccessoryRestoreFullButton.IsEnabled=CardCaseVariants.IsCardCase(group.Category);
         AccessoryDetailText.Text=$"{group.Label}\nID: {group.Id}\n{group.Sizes}\n{group.Bundles}\nLoading preview…";
         var target=group.Textures.OrderByDescending(x=>x.Width).First();
+        using var cts=new CancellationTokenSource();
+        _accessoryPreviewCancellation=cts;
         string temp=Path.Combine(Path.GetTempPath(),$"vcvh-accessory-{Guid.NewGuid():N}.png");
+        bool acquired=false;
         try
         {
-            var bytes=await Task.Run(()=>{
+            // Coalesce fast selection changes; allow just one bundle decoder at a time.
+            await Task.Delay(90,cts.Token);
+            await _accessoryPreviewGate.WaitAsync(cts.Token);acquired=true;
+            var result=await Task.Run(()=>
+            {
+                cts.Token.ThrowIfCancellationRequested();
                 using var reader=new CardArtBundleService();
                 reader.ExtractTexturePng(target.Path,temp,target.Name,nativeSize:true);
-                return File.ReadAllBytes(temp);
-            });
-            if(generation!=_accessoryPreviewGeneration)return;
-            var image=new System.Windows.Media.Imaging.BitmapImage();
-            image.BeginInit(); image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            byte[] displayBytes=bytes;
-            if(group.Category.StartsWith("Sleeve ",StringComparison.Ordinal))
-            {
+                cts.Token.ThrowIfCancellationRequested();
+                var bytes=File.ReadAllBytes(temp);
                 using var raw=SafeImage.Load<Rgba32>(bytes);
-                using var display=AccessoryFraming.SleevePresentation(raw);
-                using var buffer=new MemoryStream();
-                display.Save(buffer,new PngEncoder());displayBytes=buffer.ToArray();
-            }
-            using var stream=new MemoryStream(displayBytes); image.StreamSource=stream;image.EndInit();image.Freeze();
-            _accessoryPreviewBytes=bytes;AccessoryPreviewImage.Source=image;
+                using var display=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal)
+                    ?AccessoryFraming.SleevePresentation(raw)
+                    :raw.Clone(ctx=>
+                    {
+                        if(raw.Width>1000||raw.Height>1000)
+                            ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions{Size=new SixLabors.ImageSharp.Size(1000,1000),Mode=SixLabors.ImageSharp.Processing.ResizeMode.Max});
+                    });
+                return (Bytes:bytes,Bitmap:PreviewBitmap.FromRgba(display));
+            },cts.Token);
+            if(cts.IsCancellationRequested||generation!=_accessoryPreviewGeneration)return;
+            _accessoryPreviewBytes=result.Bytes;AccessoryPreviewImage.Source=result.Bitmap;
             AccessoryAddFrameButton.IsEnabled=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
-            AccessoryDetailText.Text=$"{group.Label}\n{group.Category}\nID: {group.Id}\nNative: {group.Sizes}\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\nCard ratio preview (raw PNG export unchanged)":"");
+            AccessoryDetailText.Text=$"{group.Label}\\n{group.Category}\\nID: {group.Id}\\nNative: {group.Sizes}\\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\\nCard ratio preview (raw PNG export unchanged)":"");
         }
-        catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\nPreview unavailable: {ex.Message}";}
-        finally{try{File.Delete(temp);}catch{}}
+        catch(OperationCanceledException){}
+        catch(Exception ex){if(generation==_accessoryPreviewGeneration)AccessoryDetailText.Text=$"{group.Label}\\nPreview unavailable: {ex.Message}";}
+        finally
+        {
+            if(acquired)_accessoryPreviewGate.Release();
+            if(ReferenceEquals(_accessoryPreviewCancellation,cts))_accessoryPreviewCancellation=null;
+            try{File.Delete(temp);}catch{}
+        }
     }
 
     private async void AccessoryReplace_Click(object sender,RoutedEventArgs e)
