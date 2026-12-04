@@ -807,6 +807,14 @@
             </Border>
 
             <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+              <StackPanel>
+                <TextBlock Text="Image reinterpretation" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="Apply the same gentle Haar detail filter as sleeves to an independent image. Original dimensions and decoded alpha are preserved; export a new lossless PNG. No game installation required." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                <Button Content="Upload image…" Click="ToolsReinterpretImage_Click" HorizontalAlignment="Left" Padding="12,4" ToolTip="Compare original and filtered previews, then save a new PNG at the original dimensions."/>
+              </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOnnxHeader" DockPanel.Dock="Top" Text="ONNX models" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOnnxHelpText" DockPanel.Dock="Top"
