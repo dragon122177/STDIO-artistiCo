@@ -64,3 +64,6 @@ Wallpaper discovery now runs once on first opening for the selected installation
 
 ### Manual resource discovery
 Accessories and Wallpapers now load saved local JSON metadata on first tab opening and reuse the in-memory catalog afterward. No game bundle enumeration or timestamp scan occurs on opening these tabs. Use Find new resources / Find wallpapers after a game patch; Full rescan forces a complete rebuild. No automatic first scan if the index is missing. Existing accessory v3 cache is reused. Installed-mod integrity still checks explicitly tracked modified bundles separately; no changes to original backup or restore safeguards.
+
+## 0.5.28.1 — Visible version and wallpaper customization
+The title bar, header and About page show the full installed four-part version, including the revision. The native wallpaper layer editor defaults to Fit with transparent margins, offers Cover/zoom/position and Stretch, and provides the same opt-in Haar pixel reinterpretation as sleeves, applied once at native size. ZIP export still operates on isolated verified texture copies, retaining game placement and existing animation; complex/shared bundles are inspection-only. Full animated layer composition remains unverified.
