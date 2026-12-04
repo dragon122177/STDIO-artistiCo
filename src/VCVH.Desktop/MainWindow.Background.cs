@@ -104,7 +104,8 @@ public partial class MainWindow
             if(selected is not null)
             {
                 using var pixels=BackgroundLibrary.Load(selected);
-                using var preview=AccessoryFraming.Render(pixels,Math.Min(1000,pixels.Width),Math.Max(1,(int)Math.Round(pixels.Height*Math.Min(1,1000d/pixels.Width))),AccessoryFit.Stretch);
+                double scale=Math.Min(1,1000d/Math.Max(pixels.Width,pixels.Height));
+                using var preview=AccessoryFraming.Render(pixels,Math.Max(1,(int)Math.Round(pixels.Width*scale)),Math.Max(1,(int)Math.Round(pixels.Height*scale)),AccessoryFit.Stretch);
                 using var buffer=new MemoryStream();preview.Save(buffer,new PngEncoder());bytes=buffer.ToArray();
             }
             if(bytes is null){BackgroundPreview.Source=null;return;}

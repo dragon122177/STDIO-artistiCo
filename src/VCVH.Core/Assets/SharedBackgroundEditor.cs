@@ -23,13 +23,17 @@ public static class SharedBackgroundEditor
         if(offset<0||length<0||offset>stream.Length-length)throw new InvalidDataException("Invalid resource range.");
         stream.Position=offset;
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer=new byte[1024*1024];
-        while(length>0)
+        var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent((int)Math.Clamp(length,4096,1024*1024));
+        try
         {
-            int take=(int)Math.Min(length,buffer.Length);
-            stream.ReadExactly(buffer,0,take);hash.AppendData(buffer,0,take);length-=take;
+            while(length>0)
+            {
+                int take=(int)Math.Min(length,buffer.Length);
+                stream.ReadExactly(buffer,0,take);hash.AppendData(buffer,0,take);length-=take;
+            }
+            return Convert.ToHexString(hash.GetHashAndReset());
         }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        finally{System.Buffers.ArrayPool<byte>.Shared.Return(buffer);}
     }
     public static bool SameUntouchedResources(IReadOnlyDictionary<string,string> before,IReadOnlyDictionary<string,string> after)
         =>before.Count==after.Count&&before.All(p=>after.TryGetValue(p.Key,out var hash)&&hash==p.Value);
