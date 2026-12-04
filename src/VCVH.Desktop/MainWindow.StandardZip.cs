@@ -1,3 +1,5 @@
+using VCVH.Core.Data;
+using VCVH.Core.Backup;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -102,4 +104,74 @@ public partial class MainWindow
         catch(Exception ex){StandardZipStatus.Text="Export failed: "+ex.Message;Status(StandardZipStatus.Text);}
         finally{SetUiBusy(false);}
     }
+    private async void StandardZipImport_Click(object sender,RoutedEventArgs e)
+    {
+        if(_uiBusyDepth>0||_accessoryEditing||_accessoryScan is not null||_wallpaperWorking||_wallpaperScan is not null)return;
+        if(_database is null||_overFrameService is null||string.IsNullOrWhiteSpace(GamePathBox.Text))
+        {StandardZipImportStatus.Text="Select a game installation and open the catalog first.";return;}
+        var dialog=new OpenFileDialog{Filter="Standard mod ZIP (*.zip)|*.zip",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=true)return;
+        string player=GamePathBox.Text,archive=dialog.FileName;
+        var db=_database;var of=_overFrameService;
+        string accessoryCache=AccessoryIndexPath(player),wallpaperCache=WallpaperIndexPath(player);
+        string accessoryRoot=Path.Combine(new BackupService().RootDirectory,"accessories"),wallpaperRoot=WallpaperBackupRoot,cardRoot=_backupRoot;
+        SetUiBusy(true);
+        try
+        {
+            var progress=new Progress<string>(s=>{StandardZipImportStatus.Text=s;Status(s);});
+            using var plan=await Task.Run(()=>
+            {
+                var accessories=CardCatalogExtractor.LoadAccessoryCatalog(player,accessoryCache)??Array.Empty<AccessoryGroup>();
+                var wallpapers=CardCatalogExtractor.LoadWallpaperCatalog(wallpaperCache)??Array.Empty<WallpaperTexture>();
+                return StandardModImport.Prepare(player,archive,db.GetByBundle,accessories,wallpapers,cardRoot,accessoryRoot,wallpaperRoot,progress);
+            });
+            async Task VerifyGate()
+            {
+                if(!plan.Items.Any(x=>x.Category=="Card"))return;
+                var gate=await Task.Run(()=>of.ReadGate(player,db,allowFullScan:true));
+                if(gate is null)throw new InvalidDataException("Cannot verify over-frame gate. Locate it in Tools first.");
+                foreach(var item in plan.Items.Where(x=>x.Category=="Card"))
+                {
+                    var card=db.GetByBundle(item.Files[0].Bundle);
+                    if(card is null||card.IsOverframe||gate.Contains(card.Id)||gate.Contains(card.ArtId??card.Id))
+                        throw new InvalidDataException("Over-framed or unknown card: "+item.Name);
+                }
+            }
+            await VerifyGate();
+            string summary=(plan.HasManifest?"Manifest SHA-256 verified":"No manifest — matched local catalog and verified native textures")+
+                $"\n{plan.Items.Length} resources · {plan.ChangedCount} bundles to replace · {plan.UnchangedCount} identical bundles.\n"+
+                "Close the game. Original backups will be kept. Only texture data is imported into current bundles; no foreign gate or scripts.";
+            var preview=new Window{Owner=this,Title="Review standard ZIP import",Width=800,Height=560,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+            var panel=new DockPanel{Margin=new Thickness(14)};
+            var header=new TextBlock{Text=summary,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};
+            DockPanel.SetDock(header,Dock.Top);panel.Children.Add(header);
+            var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
+            var cancel=new Button{Content="Cancel",IsCancel=true};
+            var apply=new Button{Content="Install verified resources",IsDefault=true};
+            apply.Click+=(_,_)=>preview.DialogResult=true;buttons.Children.Add(cancel);buttons.Children.Add(apply);
+            DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
+            var list=new ListBox{ItemsSource=plan.Items.Select(i=>$"{i.Category} | {i.Name} | {i.Codes}").ToArray()};
+            panel.Children.Add(list);preview.Content=panel;
+            if(preview.ShowDialog()!=true){StandardZipImportStatus.Text="Import cancelled. No game files changed.";return;}
+            if(!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Installation changed.");
+            await VerifyGate();
+            var warnings=await Task.Run(()=>plan.Apply(progress));
+            foreach(var item in plan.Items.Where(x=>x.Category=="Card"))
+            {
+                var card=db.GetByBundle(item.Files[0].Bundle);
+                if(card is not null)
+                {
+                    if(new BackupService(cardRoot).HasBundleBackup(card.Bundle))db.SetHasBackup(card.Id,true);
+                    new BackupService(cardRoot).TryInvalidateOverFrameTextureBackup(card.Name);
+                }
+            }
+            _thumbnailCache.Clear();RunSearch();RunOfSearch();RunDatabaseQuery(resetOffset:true);
+            StandardZipImportStatus.Text=$"Imported {plan.ChangedCount} bundles; {plan.UnchangedCount} already identical."+
+                (warnings.Length>0?Environment.NewLine+string.Join(Environment.NewLine,warnings):" Original backups retained.");
+            await RefreshModIntegrityAsync();
+        }
+        catch(Exception ex){StandardZipImportStatus.Text="Import stopped: "+ex.Message;Status(StandardZipImportStatus.Text);}
+        finally{SetUiBusy(false);}
+    }
+
 }
