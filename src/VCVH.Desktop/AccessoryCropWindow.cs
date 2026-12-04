@@ -21,6 +21,8 @@ internal sealed class AccessoryCropWindow : Window
     private readonly bool _sleeve;
     private readonly bool _frameOnly;
     private readonly int _targetWidth,_targetHeight;
+    private readonly int _nativeSleeveWidth,_nativeSleeveHeight;
+    private readonly CheckBox _reinterpretPixels=new(){Content="Reinterpret pixels (gentle detail)",IsChecked=false,Margin=new Thickness(0,8,0,4),ToolTip="Optional mild mid-frequency detail enhancement. RGB/luma only; alpha and dimensions stay unchanged by this filter."};
     private readonly SleeveFrameLibrary _library=new();
     private readonly ComboBox _frames=new(){MinWidth=210,DisplayMemberPath="Label"};
     private readonly Slider _opacity=new(){Minimum=0,Maximum=100,Value=100,Width=220};
@@ -40,7 +42,7 @@ internal sealed class AccessoryCropWindow : Window
     private readonly string _output;
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0)
     {
         bool background=backgroundWidth>0&&backgroundHeight>0;
         _targetWidth=background?backgroundWidth:512;_targetHeight=background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
@@ -49,6 +51,7 @@ internal sealed class AccessoryCropWindow : Window
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
         _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;
+        _nativeSleeveWidth=nativeSleeveWidth;_nativeSleeveHeight=nativeSleeveHeight;
         _previewSource=source.Clone(ctx=>ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions
         {
             Size=new SixLabors.ImageSharp.Size(Math.Min(source.Width,1400),Math.Min(source.Height,1400)),
@@ -83,6 +86,13 @@ internal sealed class AccessoryCropWindow : Window
         panel.Children.Add(new TextBlock{Text=background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
+        if(sleeve&&!frameOnly&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)
+        {
+            panel.Children.Add(_reinterpretPixels);
+            panel.Children.Add(new TextBlock{Text="Gentle wavelet detail · Y/RGB · preserves alpha. Preview is approximate; native texture is processed on Apply.",TextWrapping=TextWrapping.Wrap});
+            _reinterpretPixels.Checked+=(_,_)=>Queue();
+            _reinterpretPixels.Unchecked+=(_,_)=>Queue();
+        }
         if(sleeve) BuildFrameControls(panel);
         var frame=new Border{Background=System.Windows.Media.Brushes.DimGray,Padding=new Thickness(8),Child=_preview};
         root.Children.Add(frame);Content=root;
@@ -208,6 +218,17 @@ internal sealed class AccessoryCropWindow : Window
         try
         {
             if(_sleeve&&_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
+            if(_sleeve&&_reinterpretPixels.IsChecked==true&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)
+            {
+                // Apply at the final native resolution; no extra resize in the bundle writer.
+                // Preview uses the display canvas for responsiveness.
+                if(!preview&&(artwork.Width!=_nativeSleeveWidth||artwork.Height!=_nativeSleeveHeight))
+                {
+                    var native=AccessoryFraming.Render(artwork,_nativeSleeveWidth,_nativeSleeveHeight,AccessoryFit.Stretch);
+                    artwork.Dispose();artwork=native;
+                }
+                SleeveDetailFilter.Apply(artwork);
+            }
             return artwork;
         }
         catch{artwork.Dispose();throw;}
