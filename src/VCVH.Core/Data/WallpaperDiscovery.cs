@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 using VCVH.Core.Assets;
@@ -11,7 +12,8 @@ public sealed record WallpaperTexture(string Id,string Region,string Name,string
 {
     public string Size => $"{Width} × {Height}";
 }
-public sealed record WallpaperScanResult(WallpaperTexture[] Rows,int Scanned,int Skipped);
+public sealed record WallpaperScanResult(WallpaperTexture[] Rows,int Scanned,int Skipped,int Cached=0);
+public sealed record WallpaperCacheEntry(long Length,long Modified,WallpaperTexture[] Rows);
 
 public sealed partial class CardCatalogExtractor
 {
@@ -25,13 +27,26 @@ public sealed partial class CardCatalogExtractor
         return match.Success?(match.Groups["id"].Value,match.Groups["region"].Value.ToUpperInvariant()):null;
     }
 
-    public static WallpaperScanResult DiscoverWallpapers(string player,IProgress<string>? progress=null,CancellationToken token=default)
+    public static WallpaperScanResult DiscoverWallpapers(string player,IProgress<string>? progress=null,CancellationToken token=default,string? cachePath=null,bool fullScan=false)
     {
         var files=EnumerateBundleFiles(player).Where(p=>Regex.IsMatch(Path.GetFileName(p),@"\A[0-9a-fA-F]{8}\z"))
             .DistinctBy(p=>Path.GetFileName(p).ToLowerInvariant()).ToArray();
         if(files.Length==0)throw new InvalidDataException("No local resource bundles found.");
         var rows=new ConcurrentBag<WallpaperTexture>();
-        int scanned=0,skipped=0,done=0;
+        var old=new Dictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase);
+        if(!fullScan&&cachePath is not null&&File.Exists(cachePath))
+        {
+            try
+            {
+                var saved=JsonSerializer.Deserialize<Dictionary<string,WallpaperCacheEntry>>(File.ReadAllText(cachePath));
+                if(saved is not null)old=new(saved,StringComparer.OrdinalIgnoreCase);
+            }
+            catch(JsonException){}
+            catch(IOException){}
+            catch(UnauthorizedAccessException){}
+        }
+        var next=new ConcurrentDictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase);
+        int scanned=0,skipped=0,done=0,cached=0;
         string classData=ClassDataLocator.FindClassDataPath();
         Parallel.ForEach(files,new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount/2,1,4)},
             ()=>new ScanWorker(classData),(path,_,worker)=>
@@ -40,11 +55,21 @@ public sealed partial class CardCatalogExtractor
                 {
                     var stamp=new FileInfo(path);
                     long length=stamp.Length,ticks=stamp.LastWriteTimeUtc.Ticks;
-                    var found=ReadWallpaper(worker,path);
-                    stamp.Refresh();
-                    if(stamp.Length!=length||stamp.LastWriteTimeUtc.Ticks!=ticks)throw new IOException("Bundle changed during scan.");
-                    foreach(var item in found)rows.Add(item);
-                    Interlocked.Increment(ref scanned);
+                    if(old.TryGetValue(path,out var prior)&&CacheMatches(prior,path,length,ticks))
+                    {
+                        next[path]=prior;
+                        foreach(var item in prior.Rows)rows.Add(item);
+                        Interlocked.Increment(ref cached);
+                    }
+                    else
+                    {
+                        var found=ReadWallpaper(worker,path);
+                        stamp.Refresh();
+                        if(stamp.Length!=length||stamp.LastWriteTimeUtc.Ticks!=ticks)throw new IOException("Bundle changed during scan.");
+                        next[path]=new(length,ticks,found);
+                        foreach(var item in found)rows.Add(item);
+                        Interlocked.Increment(ref scanned);
+                    }
                 }
                 catch(Exception ex) when(ex is not OperationCanceledException){Interlocked.Increment(ref skipped);}
                 int n=Interlocked.Increment(ref done);
@@ -52,8 +77,29 @@ public sealed partial class CardCatalogExtractor
                 return worker;
             },worker=>worker.Dispose());
         token.ThrowIfCancellationRequested();
-        return new(rows.Distinct().OrderBy(t=>t.Id).ThenBy(t=>t.Region).ThenBy(t=>t.Name).ThenBy(t=>t.Bundle).ToArray(),scanned,skipped);
+        if(cachePath is not null)
+        {
+            string temp=cachePath+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(cachePath))!);
+                File.WriteAllText(temp,JsonSerializer.Serialize(next));
+                token.ThrowIfCancellationRequested();
+                File.Move(temp,cachePath,true);
+            }
+            catch(IOException){}
+            catch(UnauthorizedAccessException){}
+            finally{try{if(File.Exists(temp))File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        return new(rows.Distinct().OrderBy(t=>t.Id).ThenBy(t=>t.Region).ThenBy(t=>t.Name).ThenBy(t=>t.Bundle).ToArray(),scanned,skipped,cached);
     }
+
+    public static bool CacheMatches(WallpaperCacheEntry entry,string path,long length,long modified) =>
+        entry is not null&&entry.Length==length&&entry.Modified==modified&&entry.Rows is not null&&
+        entry.Rows.All(row=>row is not null&&string.Equals(row.Path,path,StringComparison.OrdinalIgnoreCase)&&
+            string.Equals(row.Bundle,Path.GetFileName(path),StringComparison.OrdinalIgnoreCase)&&row.Width>0&&row.Height>0&&
+            !string.IsNullOrWhiteSpace(row.Name)&&!string.IsNullOrWhiteSpace(row.Id)&&
+            row.Region is "TCG" or "OCG" or "COMMON");
 
     public static WallpaperTexture[] InspectWallpaperBundle(string path)
     {

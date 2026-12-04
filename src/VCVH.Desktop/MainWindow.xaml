@@ -517,6 +517,7 @@
             <TextBlock Text="Discover local wallpaper texture layers, preview and extract. Create a ZIP from one verified editable texture at a time. Shared effects and complex bundles are read-only. Background is independent." TextWrapping="Wrap" Margin="0,4,0,8"/>
             <WrapPanel Margin="0,0,0,8">
               <Button Content="Find wallpapers / refresh" Click="WallpaperScan_Click"/>
+              <Button Content="Full rescan" Click="WallpaperFullScan_Click"/>
               <Button Content="Cancel scan" Click="WallpaperCancel_Click"/>
               <TextBox x:Name="WallpaperSearch" Width="210" TextChanged="WallpaperSearch_Changed" ToolTip="Wallpaper ID, region, texture or bundle code"/>
               <Button x:Name="WallpaperExtractButton" Content="Extract native PNG…" Click="WallpaperExtract_Click" IsEnabled="False"/>

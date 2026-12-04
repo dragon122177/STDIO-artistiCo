@@ -21,4 +21,18 @@ public class WallpaperDiscoveryTests
     [InlineData("ShopBGBase02")]
     public void ExcludesBackgroundAndSharedOrUnknownFamilies(string path)
         => Assert.Null(CardCatalogExtractor.WallpaperIdentity(path));
+
+    [Fact]
+    public void CacheRequiresMatchingFileIdentityAndStamp()
+    {
+        const string path="abc12345";
+        var row=new WallpaperTexture("0076","TCG","monster",path,path,512,1024,true);
+        var cached=new WallpaperCacheEntry(50,100,new[]{row});
+        Assert.True(CardCatalogExtractor.CacheMatches(cached,path,50,100));
+        Assert.False(CardCatalogExtractor.CacheMatches(cached,path,51,100));
+        Assert.False(CardCatalogExtractor.CacheMatches(cached,path,50,101));
+        Assert.False(CardCatalogExtractor.CacheMatches(cached,"def12345",50,100));
+        Assert.False(CardCatalogExtractor.CacheMatches(cached with { Rows=new[]{row with { Region="unknown" }} },path,50,100));
+        Assert.True(CardCatalogExtractor.CacheMatches(cached with { Rows=Array.Empty<WallpaperTexture>() },path,50,100));
+    }
 }

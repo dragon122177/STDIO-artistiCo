@@ -15,12 +15,11 @@ public static class SleeveDetailFilter
         public double Y=>0.2126*R+0.7152*G+0.0722*B;
     }
 
-    private static byte Adjust(byte value,double detail,double luma)
+    private static int Step(double detail,double luma)
     {
         // A modest luma boost and a smaller chromatic detail boost, no DC change.
         double delta=0.06*luma+0.025*(detail-luma);
-        int step=Math.Clamp((int)Math.Round(delta,MidpointRounding.AwayFromZero),-2,2);
-        return (byte)Math.Clamp(value+step,0,255);
+        return Math.Clamp((int)Math.Round(delta,MidpointRounding.AwayFromZero),-2,2);
     }
 
     public static void Apply(Image<Rgba32> image)
@@ -55,14 +54,16 @@ public static class SleeveDetailFilter
             {
                 var m=means[q];
                 double yDetail=m.Y-mean.Y;
+                int dr=Step(m.R-mean.R,yDetail),dg=Step(m.G-mean.G,yDetail),db=Step(m.B-mean.B,yDetail);
+                if(dr==0&&dg==0&&db==0)continue;
                 int ox=x+(q%2)*2,oy=y+(q/2)*2;
                 for(int dy=0;dy<2;dy++)
                 for(int dx=0;dx<2;dx++)
                 {
                     var pixel=image[ox+dx,oy+dy];
-                    pixel.R=Adjust(pixel.R,m.R-mean.R,yDetail);
-                    pixel.G=Adjust(pixel.G,m.G-mean.G,yDetail);
-                    pixel.B=Adjust(pixel.B,m.B-mean.B,yDetail);
+                    pixel.R=(byte)Math.Clamp(pixel.R+dr,0,255);
+                    pixel.G=(byte)Math.Clamp(pixel.G+dg,0,255);
+                    pixel.B=(byte)Math.Clamp(pixel.B+db,0,255);
                     image[ox+dx,oy+dy]=pixel;
                 }
             }

@@ -8,6 +8,9 @@ public static class UpdateFiles
 {
     public const string Exe = "VCVH-Studio-Art.exe";
     public const string Asset = "VCVH-Studio-Art-win-x64.zip";
+    public const string WorkSlot = "current";
+    // Legacy GUID slots remain valid for recovery and migration from older installers.
+    public static bool IsWorkSlot(string name) => name == WorkSlot || Guid.TryParseExact(name, "N", out _);
     public const long Limit = 512L * 1024 * 1024;
     private static readonly HashSet<string> Runtime = new(StringComparer.OrdinalIgnoreCase)
     { Exe, "DirectML.dll", "classdata.tpk", "LICENSE", "THIRD_PARTY_NOTICES.txt", "DEPENDENCY_NOTICES.txt", "licenses/SAM_LICENSE.txt" };
@@ -89,7 +92,7 @@ public static class UpdateFiles
         var marker = JournalPath(root);
         if (!File.Exists(marker)) return;
         var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllText(marker)) ?? throw new InvalidDataException("Invalid update journal.");
-        if (!Guid.TryParseExact(journal.Work, "N", out _)) throw new InvalidDataException("Invalid update backup.");
+        if (!IsWorkSlot(journal.Work)) throw new InvalidDataException("Invalid update backup.");
         var backup = Path.Combine(root, ".vcvh-updates", journal.Work, "previous");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in journal.Changes)
@@ -109,10 +112,117 @@ public static class UpdateFiles
         File.Delete(marker);
     }
 
+    // Called only after the installed application has successfully opened, with
+    // the session lock held. Never touch an unfinished transaction or user data.
+    // Older releases already write these health-check markers, so completed
+    // staging folders from those releases can be reclaimed too.
+    public static int CleanupCompletedUpdates(string root)
+    {
+        if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp"))
+            return 0;
+        var updates = Path.Combine(Path.GetFullPath(root), ".vcvh-updates");
+        if (!Directory.Exists(updates)) return 0;
+        for (string? ancestor = updates; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
+            if ((File.GetAttributes(ancestor) & FileAttributes.ReparsePoint) != 0)
+                return 0;
+        int count = 0;
+        foreach (var folder in Directory.EnumerateDirectories(updates))
+        {
+            try
+            {
+                if (!IsWorkSlot(Path.GetFileName(folder)) || !IsPlainDirectory(folder))
+                    continue;
+                if (!CompletedUpdateFolder(folder)) continue;
+                // Recheck the journal before removal. The caller owns the lock.
+                if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp")) break;
+                Directory.Delete(folder, true);
+                count++;
+            }
+            catch (IOException) { } // retry on a later normal startup; never block the editor
+            catch (UnauthorizedAccessException) { }
+        }
+        return count;
+    }
+
+    // The normal app holds the exclusive installation lock. Never reuse a
+    // populated slot unless its completed transaction was safely reclaimed.
+    public static string ReserveWorkSlot(string root)
+    {
+        if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp"))
+            throw new IOException("An update recovery is pending. No staging files were overwritten.");
+        CleanupCompletedUpdates(root);
+        var updates = Path.Combine(Path.GetFullPath(root), ".vcvh-updates");
+        for (string? ancestor = updates; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
+            if ((File.Exists(ancestor) || Directory.Exists(ancestor)) &&
+                (File.GetAttributes(ancestor) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Update storage cannot use links or junctions.");
+        var folder = Path.Combine(updates, WorkSlot);
+        if (File.Exists(folder) || Directory.Exists(folder))
+            throw new IOException("The update workspace still contains a previous attempt. Preserve it for review: " + folder);
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private static bool IsPlainDirectory(string path) =>
+        Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    private static bool IsPlainFile(string path) =>
+        File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    private static bool Passed(string path) =>
+        IsPlainFile(path) && new FileInfo(path).Length <= 4096 &&
+        File.ReadAllText(path).StartsWith("PASS:", StringComparison.Ordinal);
+
+    private static bool CompletedUpdateFolder(string folder)
+    {
+        if (!Passed(Path.Combine(folder, "candidate.txt")) ||
+            !Passed(Path.Combine(folder, "installed.txt"))) return false;
+        string ready = Path.Combine(folder, "ready");
+        if (!IsPlainFile(ready) || new FileInfo(ready).Length > 16 ||
+            File.ReadAllText(ready) != "ready") return false;
+        string package = Path.Combine(folder, "package");
+        if (!IsPlainDirectory(package) || !IsPlainFile(Path.Combine(package, Exe))) return false;
+        foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name = Path.GetFileName(path);
+            if (name is "candidate.txt" or "installed.txt" or "ready")
+            {
+                if (!IsPlainFile(path)) return false;
+            }
+            else if (name is "package" or "previous")
+            {
+                if (!IsPlainDirectory(path) || !KnownUpdateContents(path)) return false;
+            }
+            else return false; // unknown files may be user/recovery data: leave entire folder
+        }
+        return true;
+    }
+
+    private static bool KnownUpdateContents(string directory)
+    {
+        // Package paths are limited to one subdirectory and a strict allowlist.
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+        {
+            if (IsPlainFile(entry))
+            {
+                if (!Allowed(Path.GetFileName(entry))) return false;
+            }
+            else if (IsPlainDirectory(entry))
+            {
+                string name = Path.GetFileName(entry);
+                if (name is not ("frames" or "locales" or "licenses")) return false;
+                foreach (var file in Directory.EnumerateFileSystemEntries(entry))
+                    if (!IsPlainFile(file) || !Allowed(name + "/" + Path.GetFileName(file))) return false;
+            }
+            else return false;
+        }
+        return true;
+    }
+
     // Requires an exclusive installation lock; leaves user resources and unknown files alone.
     public static void Apply(string root, string work, Action validate)
     {
-        if (!Guid.TryParseExact(work, "N", out _)) throw new InvalidDataException("Invalid staging folder.");
+        if (!IsWorkSlot(work)) throw new InvalidDataException("Invalid staging folder.");
         Recover(root);
         var folder = Path.Combine(root, ".vcvh-updates", work);
         var source = Path.Combine(folder, "package");
@@ -130,7 +240,7 @@ public static class UpdateFiles
             if (exists) CopyAtomic(target, PathFor(backup, name));
             changes.Add(new(name, exists, old, next));
         }
-        if (changes.Count == 0) return;
+        if (changes.Count == 0) { validate(); return; }
         var marker = JournalPath(root);
         var temp = marker + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(new Journal(work, changes.ToArray())));
