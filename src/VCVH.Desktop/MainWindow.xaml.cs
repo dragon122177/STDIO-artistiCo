@@ -285,6 +285,7 @@ public partial class MainWindow : Window
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();
         InvalidateBackground();
+        InvalidateWallpapers();
         StartResourceChangeWatch(path);
         _ = RefreshModIntegrityAsync();
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }
@@ -1578,6 +1579,11 @@ public partial class MainWindow : Window
 
         if (ReferenceEquals(e.Source, MainTabs) && BackgroundTab is not null && ReferenceEquals(MainTabs.SelectedItem, BackgroundTab))
             _ = ReadBackgroundAsync();
+        if (ReferenceEquals(e.Source, MainTabs) && WallpapersTab is not null && ReferenceEquals(MainTabs.SelectedItem, WallpapersTab))
+        {
+            _ = EnsureWallpaperCatalogAsync();
+            return;
+        }
         if (ReferenceEquals(e.Source, MainTabs) && CardSymbolsTab is not null && ReferenceEquals(MainTabs.SelectedItem, CardSymbolsTab))
         {
             _ = LoadCardSymbolsAsync();
@@ -1586,7 +1592,7 @@ public partial class MainWindow : Window
 
         if (ReferenceEquals(e.Source, MainTabs) && AccessoriesTab is not null && ReferenceEquals(MainTabs.SelectedItem, AccessoriesTab))
         {
-            _ = DiscoverAccessoriesAsync();
+            _ = LoadAccessoryCatalogAsync();
             return;
         }
 

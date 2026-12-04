@@ -24,7 +24,7 @@ public partial class MainWindow
                 if(Interlocked.Exchange(ref _resourceChanged,0)==0)return;
                 // Observe only: writes can also be local edits or a download still in progress.
                 if(_accessoryScan is null&&!_accessoryEditing&&AccessoryStatusText is not null)
-                    AccessoryStatusText.Text="Resource files changed. Find new resources, or reopen this tab to refresh.";
+                    AccessoryStatusText.Text="Resource files changed. Click Find new resources when the game update finishes.";
                 if(!_cardSymbolLoading&&CardSymbolStatus is not null)
                     CardSymbolStatus.Text="Resource files changed. Find new resources, or reopen this tab to check the atlas.";
                 if(ToolsUpdateDbStatusText is not null&&_uiBusyDepth==0)
