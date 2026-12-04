@@ -61,7 +61,7 @@ public partial class MainWindow
                 string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
                 try
                 {
-                    source.Save(temp,new PngEncoder());
+                    using(var stream=new FileStream(temp,FileMode.CreateNew))source.Save(stream,new PngEncoder());
                     var preview=ReadApplicationBackground(temp);
                     File.Move(temp,path,true);
                     return preview;
