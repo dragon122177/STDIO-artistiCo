@@ -52,6 +52,54 @@ public sealed class AccessoryEditService
         ExecuteTargets(playerPath,targets,imagePath is null?null:targets.ToDictionary(t=>t.Bundle,t=>imagePath,StringComparer.OrdinalIgnoreCase),backupRoot,verifyPixels:reinterpretCardCase,reinterpretCardCase:reinterpretCardCase);
     }
 
+    // Each native slot has its own framing; never scale one prepared case
+    // texture across the compact and large variants.
+    public static void ExecuteCardCaseOrientation(string playerPath,AccessoryGroup group,
+        IReadOnlyDictionary<string,string> images,string backupRoot)
+    {
+        if(!CardCaseVariants.IsCardCase(group.Category))throw new InvalidOperationException("Select a card case.");
+        var targets=ValidateGroup(group);
+        if(images.Count!=targets.Length)throw new InvalidDataException("One prepared image per native slot is required.");
+        foreach(var target in targets)
+        {
+            if(!images.TryGetValue(target.Bundle,out var path))throw new InvalidDataException("Missing native slot.");
+            var info=VCVH.Core.Imaging.SafeImage.Identify(path);
+            if(info.Width!=target.Width||info.Height!=target.Height)
+                throw new InvalidDataException("Prepared slot must match native dimensions.");
+        }
+        ExecuteTargets(playerPath,targets,images,backupRoot,verifyPixels:true);
+    }
+
+    public static bool ExtractCardCaseReference(string playerPath,AccessoryTexture target,string backupRoot,string output)
+    {
+        if(!CardCaseVariants.IsCardCase(target.Category)||CardCaseVariants.Slot(target.Category,target.Name,target.Width,target.Height) is null||
+            !Regex.IsMatch(target.Bundle,@"\A[0-9a-fA-F]{8}\z"))throw new InvalidDataException("Invalid card case identity.");
+        string root=Path.Combine(backupRoot,InstallationKey(playerPath));
+        string original=Path.Combine(root,target.Bundle+".bundle"),meta=original+".json";
+        bool backedUp=File.Exists(original)||File.Exists(meta);
+        string path;
+        if(backedUp)
+        {
+            if(!File.Exists(original)||!File.Exists(meta))throw new InvalidDataException("Original backup is incomplete.");
+            var record=JsonSerializer.Deserialize<Original>(File.ReadAllText(meta));
+            if(record is null||record.Name!=target.Name||record.Width!=target.Width||record.Height!=target.Height||record.Sha256!=Hash(original))
+                throw new InvalidDataException("Original reference backup failed verification.");
+            path=original;
+        }
+        else
+        {
+            path=BundlePathResolver.ResolveExistingBundlePath(playerPath,target.Bundle);
+            if(!string.Equals(Path.GetFullPath(path),Path.GetFullPath(target.Path),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Asset location changed. Sync resources.");
+        }
+        using var reader=new CardArtBundleService();
+        var info=reader.ReadTextureInfo(path,target.Name);
+        if(info.Name!=target.Name||info.Width!=target.Width||info.Height!=target.Height)
+            throw new InvalidDataException("Reference texture identity changed.");
+        reader.ExtractTexturePng(path,output,target.Name,nativeSize:true);
+        return backedUp;
+    }
+
     // All seven candidates share one staging, verification and rollback boundary.
     public static void ExecuteCardCaseSet(string playerPath,AccessoryGroup selected,IEnumerable<AccessoryGroup> catalog,
         string? folder,string backupRoot,IProgress<string>? progress=null,bool reinterpretCardCase=false)
