@@ -45,16 +45,24 @@
   <Grid>
   <Image x:Name="ApplicationBackgroundImage" Stretch="UniformToFill" IsHitTestVisible="False"/>
   <Border x:Name="ApplicationBackgroundDim" Background="#A6191F24" Visibility="Collapsed" IsHitTestVisible="False"/>
-  <DockPanel x:Name="MainContent" Margin="16">
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
+  <Grid x:Name="MainContent" Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*" MinHeight="140"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <WrapPanel Grid.Row="0" HorizontalAlignment="Right" Margin="0,0,0,8">
+      <Button Content="Personal Theme Studio…" Click="PersonalThemeStudio_Click"/>
+      <Button Content="Classic appearance" Click="PersonalThemeClassic_Click"/>
       <Button Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
       <Button Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
-    </StackPanel>
-    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="10" CornerRadius="{DynamicResource ThemePanelRadius}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="{DynamicResource ThemePanelStroke}" Margin="0,0,0,10">
+    </WrapPanel>
+    <Border x:Name="ThemeHeaderPanel" Grid.Row="1" MaxHeight="180" Background="{DynamicResource PanelBrush}" Padding="10" CornerRadius="{DynamicResource ThemePanelRadius}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="{DynamicResource ThemePanelStroke}" Margin="0,0,0,10">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <Grid x:Name="ThemeHeaderChrome" Visibility="Collapsed" IsHitTestVisible="False" Grid.ColumnSpan="2" ClipToBounds="True">
-          <Path Data="M0,18 L18,0 120,0 M0,24 L24,0 130,0 M160,40 L180,20 210,20 M210,0 L240,0 260,20 300,20" Stretch="Fill" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" Opacity=".38"/>
+        <Grid x:Name="ThemeHeaderChrome" Height="28" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False" Grid.ColumnSpan="2" ClipToBounds="True">
+          <Path Data="M0,18 L18,0 120,0 M0,24 L24,0 130,0 M160,40 L180,20 210,20 M210,0 L240,0 260,20 300,20" Height="24" VerticalAlignment="Top" Stretch="Fill" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" Opacity=".38"/>
           <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2" VerticalAlignment="Bottom" Opacity=".75"/>
         </Grid>
         <Image x:Name="ThemeHeaderImage" Grid.Column="1" Width="280" Height="60" Stretch="Uniform" HorizontalAlignment="Right" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -86,7 +94,7 @@
       </Grid>
     </Border>
 
-    <StatusBar DockPanel.Dock="Bottom" Margin="0,12,0,0">
+    <StatusBar Grid.Row="3" Margin="0,8,0,0">
       <StatusBarItem DockPanel.Dock="Right">
         <Button x:Name="UpdateButton" Content="Check for updates" Click="Update_Click" Padding="10,4"/>
       </StatusBarItem>
@@ -95,7 +103,7 @@
       </StatusBarItem>
     </StatusBar>
 
-    <TabControl x:Name="MainTabs" Background="{DynamicResource BgBrush}" BorderBrush="#3A4652" SelectionChanged="MainTabs_SelectionChanged">
+    <TabControl x:Name="MainTabs" Grid.Row="2" Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" SelectionChanged="MainTabs_SelectionChanged">
       <TabItem x:Name="CardArtTab" Header="Card Art">
         <Grid Margin="0,8,0,0">
           <Grid.ColumnDefinitions>
@@ -1118,7 +1126,7 @@
         </ScrollViewer>
       </TabItem>
     </TabControl>
-  </DockPanel>
+  </Grid>
 
   <Border x:Name="BusyOverlay"
           Background="#66000000"

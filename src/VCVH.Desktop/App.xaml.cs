@@ -33,7 +33,10 @@ public partial class App : Application
                 tab.ApplyTemplate();tab.Measure(new Size(400,300));tab.Arrange(new Rect(0,0,400,300));
                 if(tab.Template.FindName("Frame",tab) is null||tab.Template.FindName("Ornaments",tab) is null)throw new InvalidDataException("Theme template failed to instantiate.");
                 _=PersonalThemeVisuals.NavigationTemplate;
-                File.WriteAllText(e.Args[1], $"PASS: {result.Cards} cards, {result.Frames} frames, read-only catalog and class database.");
+                Localization.Loc.Initialize(Localization.Loc.CreateDefault());
+                var layoutWindow=new MainWindow();
+                layoutWindow.VerifyPersonalThemeLayout();
+                File.WriteAllText(e.Args[1], $"PASS: {result.Cards} cards, {result.Frames} frames, read-only catalog and class database; full theme layout, navigation, selected editor, updater and classic recovery verified.");
                 Shutdown(0);
             }
             catch (Exception ex)
