@@ -109,17 +109,21 @@ internal sealed class PersonalThemeWindow : Window
         Choice("Text position",["Right","Below","Overlay","Hidden"],b.TextPosition,v=>b.TextPosition=v);
         var label=new TextBox{Text=b.Label??"",MaxLength=64};label.TextChanged+=(_,_)=>{b.Label=label.Text;Preview();};Field("Custom label (blank = original)",label);
         Number("Font size",b.FontSize,10,36,v=>b.FontSize=v);Number("Corner radius",b.Radius,0,40,v=>b.Radius=v);Number("Border thickness",b.BorderWidth,0,8,v=>b.BorderWidth=v);
+        _fields.Children.Add(Action("Inherit all palette colors for this button",()=>{b.Background=b.Border=b.Foreground=null;RebuildFields();}));
         ColorField("Button color",b.Background,v=>b.Background=v,true);
         ColorField("Button border",b.Border,v=>b.Border=v,true);
         ColorField("Button text",b.Foreground,v=>b.Foreground=v,true);
         _fields.Children.Add(Action("Copy dimensions and frame to all buttons",()=>{foreach(var other in _draft.Buttons.Values){other.Width=b.Width;other.Height=b.Height;other.IconWidth=b.IconWidth;other.IconHeight=b.IconHeight;other.Radius=b.Radius;other.BorderWidth=b.BorderWidth;}Preview();}));
+        _fields.Children.Add(Action("Inherit palette colors for ALL buttons",()=>{foreach(var item in _draft.Buttons.Values)item.Background=item.Border=item.Foreground=null;RebuildFields();}));
         _fields.Children.Add(Action("Reset this button",()=>{_draft.Buttons[_id]=new ThemeButton();RebuildFields();}));
         Section("Whole application");
+        _fields.Children.Add(Action("Color Harmony & palette presets…",()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
+        _fields.Children.Add(new TextBlock{Text="Palette presets change only shared colors. Full themes also save characters, button geometry and artwork. Clear a button color to inherit the palette.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
         var chrome=new CheckBox{Content="Decorative Neon chrome",IsChecked=_draft.DecorativeChrome,Margin=new Thickness(0,4,0,8)};
         chrome.Checked+=(_,_)=>{_draft.DecorativeChrome=true;Preview();};chrome.Unchecked+=(_,_)=>{_draft.DecorativeChrome=false;Preview();};_fields.Children.Add(chrome);
         ImageField("Header character / banner image",()=>_draft.HeaderImage,v=>_draft.HeaderImage=v,true);
         Choice("Navigation",["Sidebar","Top tabs"],_draft.Sidebar?"Sidebar":"Top tabs",v=>_draft.Sidebar=v=="Sidebar");
-        foreach(var key in PersonalTheme.DefaultColors().Keys)ColorField(key.Replace("Brush",""),_draft.Colors[key],v=>{if(v is not null)_draft.Colors[key]=v;},false);
+        // Global colors are edited in the dedicated palette dialog.
         ImageField("Theme background image",()=>_draft.BackgroundImage,v=>{_draft.BackgroundImage=v;_draft.UseLegacyBackground=false;},true);
         var legacy=new CheckBox{Content="Use existing classic background",IsChecked=_draft.UseLegacyBackground,Margin=new Thickness(0,4,0,8)};
         legacy.Checked+=(_,_)=>_draft.UseLegacyBackground=true;legacy.Unchecked+=(_,_)=>_draft.UseLegacyBackground=false;_fields.Children.Add(legacy);
@@ -179,6 +183,7 @@ internal sealed class PersonalThemeWindow : Window
         if(_building)return;
         try
         {
+            foreach(var kv in _draft.Colors)_preview.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
             var visual=_visuals.For(_draft,_id,_labels.GetValueOrDefault(_id,_id));
             // Reuse the real tab template; selected state and hover are genuine WPF triggers.
             if(_preview.Items.Count==0)

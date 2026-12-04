@@ -51,6 +51,9 @@ public sealed class PersonalTheme
     public string Name {get;set;}="My theme";
     public bool Sidebar {get;set;}=true;
     public bool DecorativeChrome {get;set;}
+    public bool AutoHarmony {get;set;}
+    public string HarmonySeed {get;set;}="#F18BDA";
+    public string HarmonyMode {get;set;}="Split complementary";
     public string? HeaderImage {get;set;}
     public bool UseLegacyBackground {get;set;}=true;
     public string? BackgroundImage {get;set;}
@@ -105,7 +108,7 @@ public sealed class PersonalTheme
     public void Validate()
     {
         static bool Range(double n,double a,double b)=>double.IsFinite(n)&&n>=a&&n<=b;
-        if(!ValidName(Name)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||!ValidAsset(HeaderImage)||Colors is null||Buttons is null||
+        if(!ValidName(Name)||!ValidColor(HarmonySeed)||!ThemeHarmony.ValidMode(HarmonyMode)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||!ValidAsset(HeaderImage)||Colors is null||Buttons is null||
             Colors.Count!=DefaultColors().Count||Colors.Any(x=>!DefaultColors().ContainsKey(x.Key)||!ValidColor(x.Value))||
             Buttons.Count!=ButtonIds.Length||Buttons.Keys.Any(k=>!ButtonIds.Contains(k)))
             throw new InvalidDataException("Invalid theme settings.");
@@ -130,12 +133,15 @@ public sealed class PersonalThemeLibrary
 {
     public string? Active {get;set;}
     public List<PersonalTheme> Themes {get;set;}=new();
+    public List<ThemePalette> Palettes {get;set;}=new();
     public void Validate()
     {
         if(Themes is null||Themes.Count>32||Themes.Any(t=>t is null)||
             Themes.Select(t=>t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Themes.Count||
             (Active is not null&&!Themes.Any(t=>t.Name==Active)))throw new InvalidDataException("Invalid theme library.");
         foreach(var t in Themes)t.Validate();
+        if(Palettes is null||Palettes.Count>64||Palettes.Any(p=>p is null)||Palettes.Select(p=>p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Palettes.Count)throw new InvalidDataException("Invalid palette library.");
+        foreach(var palette in Palettes)palette.Validate();
     }
     public static PersonalThemeLibrary Load(string path)
     {
