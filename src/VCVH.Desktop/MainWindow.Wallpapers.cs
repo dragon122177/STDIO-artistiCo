@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
+using VCVH.Desktop.Localization;
 using Microsoft.Win32;
 using SixLabors.ImageSharp.PixelFormats;
 using VCVH.Core.Data;
@@ -13,6 +15,7 @@ namespace VCVH.Desktop;
 public partial class MainWindow
 {
     private WallpaperTexture[] _wallpapers=Array.Empty<WallpaperTexture>();
+    private Dictionary<string,string> _wallpaperNames=new(StringComparer.Ordinal);
     private CancellationTokenSource? _wallpaperScan;
     private int _wallpaperGeneration;
     private bool _wallpaperWorking;
@@ -28,7 +31,7 @@ public partial class MainWindow
         _wallpaperCatalogPath=null;
         _wallpapers=Array.Empty<WallpaperTexture>();
         if(WallpaperList is null)return;
-        WallpaperList.ItemsSource=_wallpapers;
+        _wallpaperNames.Clear();WallpaperList.ItemsSource=Array.Empty<WallpaperGroup>();
         WallpaperPreview.Source=null;WallpaperDetail.Text="";
         WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=false;
         WallpaperStatus.Text="Find wallpapers in the selected installation.";
@@ -45,9 +48,14 @@ public partial class MainWindow
         WallpaperStatus.Text="Loading saved wallpaper catalog (no game scan)…";
         try
         {
-            var rows=await Task.Run(()=>CardCatalogExtractor.LoadWallpaperCatalog(WallpaperIndexPath(player)),cts.Token);
+            string locale=Loc.Culture,accessoryIndex=AccessoryIndexPath(player);
+            var loaded=await Task.Run(()=>{
+                var rows=CardCatalogExtractor.LoadWallpaperCatalog(WallpaperIndexPath(player));
+                return (Rows:rows,Names:ReadWallpaperNames(player,accessoryIndex,locale,rows??Array.Empty<WallpaperTexture>()));
+            },cts.Token);
+            var rows=loaded.Rows;
             if(cts.IsCancellationRequested||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
-            _wallpapers=rows??Array.Empty<WallpaperTexture>();_wallpaperCatalogPath=player;FilterWallpapers();
+            _wallpapers=rows??Array.Empty<WallpaperTexture>();_wallpaperNames=loaded.Names;_wallpaperCatalogPath=player;FilterWallpapers();
             WallpaperStatus.Text=rows is null?"No saved wallpapers. Click Sync all resources to scan manually.":
                 $"{rows.Length:N0} saved layers. No game scan. Refresh manually after a game update.";
         }
@@ -70,9 +78,14 @@ public partial class MainWindow
         {
             var progress=new Progress<string>(s=>{if(!cts.IsCancellationRequested)WallpaperStatus.Text=s;});
             string cache=WallpaperIndexPath(player);
-            var result=await Task.Run(()=>CardCatalogExtractor.DiscoverWallpapers(player,progress,cts.Token,cache,fullScan),cts.Token);
+            string locale=Loc.Culture,accessoryIndex=AccessoryIndexPath(player);
+            var loaded=await Task.Run(()=>{
+                var scan=CardCatalogExtractor.DiscoverWallpapers(player,progress,cts.Token,cache,fullScan);
+                return (Result:scan,Names:ReadWallpaperNames(player,accessoryIndex,locale,scan.Rows));
+            },cts.Token);
+            var result=loaded.Result;
             if(cts.IsCancellationRequested||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
-            _wallpapers=result.Rows;_wallpaperCatalogPath=player;FilterWallpapers();
+            _wallpapers=result.Rows;_wallpaperNames=loaded.Names;_wallpaperCatalogPath=player;FilterWallpapers();
             WallpaperStatus.Text=$"{result.Rows.Length} layers · {result.Rows.Select(r=>(r.Id,r.Region)).Distinct().Count()} wallpaper variants · {result.Scanned:N0} scanned · {result.Cached:N0} cached · {result.Skipped} unreadable bundles. Only isolated layers are editable.";
         }
         catch(OperationCanceledException){WallpaperStatus.Text="Scan cancelled.";if(sync)throw;}
@@ -81,43 +94,57 @@ public partial class MainWindow
     }
     private void WallpaperCancel_Click(object sender,RoutedEventArgs e)=>_wallpaperScan?.Cancel();
     private void WallpaperSearch_Changed(object sender,TextChangedEventArgs e)=>FilterWallpapers();
+    private static Dictionary<string,string> ReadWallpaperNames(string player,string cache,string locale,WallpaperTexture[] rows)
+    {
+        try{return WallpaperGrouping.LoadNames(player,cache,locale,rows.Select(t=>t.Id));}
+        catch(IOException){return new(StringComparer.Ordinal);}
+        catch(UnauthorizedAccessException){return new(StringComparer.Ordinal);}
+        catch(System.Text.Json.JsonException){return new(StringComparer.Ordinal);}
+    }
     private void FilterWallpapers()
     {
         if(WallpaperList is null||WallpaperSearch is null)return;
         string q=WallpaperSearch.Text.Trim();
-        WallpaperList.ItemsSource=_wallpapers.Where(t=>string.IsNullOrEmpty(q)||
-            $"{t.Id} {t.Region} {t.Name} {t.Bundle}".Contains(q,StringComparison.OrdinalIgnoreCase)).ToArray();
+        WallpaperList.ItemsSource=WallpaperGrouping.Group(_wallpapers,_wallpaperNames).Where(g=>q.Length==0||
+            g.Label.Contains(q,StringComparison.OrdinalIgnoreCase)||
+            g.Variants.Any(v=>v.Region.Contains(q,StringComparison.OrdinalIgnoreCase)||
+                v.Layers.Any(t=>t.TreeLabel.Contains(q,StringComparison.OrdinalIgnoreCase)))).ToArray();
     }
-    private async void WallpaperSelection_Changed(object sender,SelectionChangedEventArgs e)
+    private async void WallpaperSelection_Changed(object sender,RoutedPropertyChangedEventArgs<object> e)
     {
         _wallpaperPreviewCancellation?.Cancel();
         int generation=++_wallpaperGeneration;
         if(WallpaperPreview is null)return;
         WallpaperPreview.Source=null;
         WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=false;
-        if(WallpaperList.SelectedItem is not WallpaperTexture item)return;
+        var selection=WallpaperList.SelectedItem;
+        var item=selection as WallpaperTexture;
+        var variant=selection as WallpaperVariant;
+        if(selection is WallpaperGroup group)
+        {
+            WallpaperDetail.Text=group.Label+"\nChoose a region to inspect or compose its layers.";
+            if(group.Variants.Length==1)variant=group.Variants[0];else return;
+        }
+        if(item is null&&variant is null)return;
         string player=GamePathBox.Text;
-        WallpaperDetail.Text=$"Wallpaper {item.Id} / {item.Region}\n{item.Name}\n{item.Size}\n{item.Bundle}\n"+(item.Editable?"Isolated texture candidate":"Inspection only");
+        WallpaperDetail.Text=item is not null?$"Wallpaper {item.Id} / {item.Region}\n{item.TreeLabel}\n"+(item.Editable?"Isolated texture candidate":"Inspection only"):
+            variant!.Label+"\nLoading group preview…";
         using var cts=new CancellationTokenSource();
         _wallpaperPreviewCancellation=cts;
-        string temp=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-preview-"+Guid.NewGuid().ToString("N")+".png");
         bool acquired=false;
         try
         {
             await Task.Delay(90,cts.Token);
             await _wallpaperPreviewGate.WaitAsync(cts.Token);acquired=true;
-            var bitmap=await Task.Run(()=>
+            var result=await Task.Run(()=>
             {
-                cts.Token.ThrowIfCancellationRequested();
-                WallpaperPack.Extract(player,item,temp);
-                cts.Token.ThrowIfCancellationRequested();
-                var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;
-                using(var stream=File.OpenRead(temp)){bmp.StreamSource=stream;bmp.DecodePixelWidth=Math.Min(1200,item.Width);bmp.EndInit();}
-                bmp.Freeze();return bmp;
+                if(item is not null)return (Bitmap:ReadWallpaperPreview(player,item,cts.Token),Note:"");
+                return PreviewWallpaperVariant(player,variant!,cts.Token);
             },cts.Token);
             if(cts.IsCancellationRequested||generation!=_wallpaperGeneration)return;
-            WallpaperPreview.Source=bitmap;
-            WallpaperExtractButton.IsEnabled=true;WallpaperEditButton.IsEnabled=item.Editable;
+            WallpaperPreview.Source=result.Bitmap;
+            if(result.Note.Length>0)WallpaperDetail.Text=variant!.Label+"\n"+result.Note;
+            WallpaperExtractButton.IsEnabled=item is not null;WallpaperEditButton.IsEnabled=item?.Editable==true;
         }
         catch(OperationCanceledException){}
         catch(Exception ex){if(generation==_wallpaperGeneration)WallpaperDetail.Text+="\nPreview unavailable: "+ex.Message;}
@@ -125,8 +152,63 @@ public partial class MainWindow
         {
             if(acquired)_wallpaperPreviewGate.Release();
             if(ReferenceEquals(_wallpaperPreviewCancellation,cts))_wallpaperPreviewCancellation=null;
-            try{if(File.Exists(temp))File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
+    }
+    private static BitmapSource ReadWallpaperPreview(string player,WallpaperTexture item,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string temp=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-preview-"+Guid.NewGuid().ToString("N")+".png");
+        try
+        {
+            WallpaperPack.Extract(player,item,temp);token.ThrowIfCancellationRequested();
+            var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;
+            using(var stream=File.OpenRead(temp)){bmp.StreamSource=stream;bmp.DecodePixelWidth=Math.Min(1200,item.Width);bmp.EndInit();}
+            bmp.Freeze();return bmp;
+        }
+        finally{try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+    }
+    private static (BitmapSource Bitmap,string Note) PreviewWallpaperVariant(string player,WallpaperVariant variant,CancellationToken token)
+    {
+        var pair=WallpaperGrouping.Pair(variant);
+        var visual=new DrawingVisual();
+        int w,h;
+        string note;
+        if(pair is not null)
+        {
+            var (back,front)=pair.Value;
+            var b=ReadWallpaperPreview(player,back,token);var f=ReadWallpaperPreview(player,front,token);
+            int nativeW=Math.Max(back.Width,front.Width),nativeH=Math.Max(back.Height,front.Height);
+            double scale=Math.Min(1,1200d/Math.Max(nativeW,nativeH));
+            w=Math.Max(1,(int)Math.Round(nativeW*scale));h=Math.Max(1,(int)Math.Round(nativeH*scale));
+            using(var dc=visual.RenderOpen())
+            {
+                dc.DrawImage(b,new Rect(0,0,back.Width*scale,back.Height*scale));
+                dc.DrawImage(f,new Rect(0,0,front.Width*scale,front.Height*scale));
+            }
+            note="Approximate static composition: background + foreground, native relative size, aligned at canvas origin. Unity transforms, extra layers, effects and animation are not reproduced. Expand the region to edit a layer.";
+        }
+        else
+        {
+            var rows=variant.Layers.Take(12).ToArray();
+            if(rows.Length==0)throw new InvalidDataException("No layers.");
+            int cols=Math.Min(3,rows.Length),cell=280;
+            w=cols*cell;h=((rows.Length+cols-1)/cols)*cell;
+            using(var dc=visual.RenderOpen())
+            {
+                for(int i=0;i<rows.Length;i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var bmp=ReadWallpaperPreview(player,rows[i],token);
+                    double s=Math.Min((cell-12d)/bmp.PixelWidth,(cell-12d)/bmp.PixelHeight);
+                    double dw=bmp.PixelWidth*s,dh=bmp.PixelHeight*s;
+                    dc.DrawImage(bmp,new Rect(i%cols*cell+(cell-dw)/2,i/cols*cell+(cell-dh)/2,dw,dh));
+                }
+            }
+            note=$"Layer overview ({rows.Length} of {variant.Layers.Length}). No unambiguous foreground/background pair; textures are shown separately rather than inventing a composition.";
+        }
+        token.ThrowIfCancellationRequested();
+        var bitmap=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+        bitmap.Render(visual);bitmap.Freeze();return (bitmap,note);
     }
     private async void WallpaperExtract_Click(object sender,RoutedEventArgs e)
     {
