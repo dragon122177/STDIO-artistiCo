@@ -21,7 +21,7 @@ public class CardCaseReinterpretationTests
             using var image=new Image<Rgba32>(512,512);
             for(int y=0;y<512;y++)
             for(int x=0;x<512;x++)
-                image[x,y]=new Rgba32((byte)(x%8<4?70:150),90,110,(byte)(y<16?0:y<32?127:255));
+                image[x,y]=new Rgba32((byte)(x%16<6?70:150),90,110,(byte)(y<16?0:y<32?127:255));
             image.Save(input,new PngEncoder{ColorType=PngColorType.RgbWithAlpha});
             byte[] bytes=File.ReadAllBytes(input);
             using var source=ImageReinterpretation.Load(input);
