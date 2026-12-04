@@ -64,6 +64,7 @@
         <Grid x:Name="ThemeHeaderChrome" Height="28" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False" Grid.ColumnSpan="2" ClipToBounds="True">
           <Path Data="M0,18 L18,0 120,0 M0,24 L24,0 130,0 M160,40 L180,20 210,20 M210,0 L240,0 260,20 300,20" Height="24" VerticalAlignment="Top" Stretch="Fill" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" Opacity=".38"/>
           <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2" VerticalAlignment="Bottom" Opacity=".75"/>
+          <Path Data="M0,8 L6,6 8,0 10,6 16,8 10,10 8,16 6,10 Z M21,12 L24,10 26,5 28,10 31,12 28,14 26,19 24,14 Z" Fill="{DynamicResource AccentBrush}" Width="36" Height="20" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,0,12,0"/>
         </Grid>
         <Image x:Name="ThemeHeaderImage" Grid.Column="1" Width="280" Height="60" Stretch="Uniform" HorizontalAlignment="Right" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">

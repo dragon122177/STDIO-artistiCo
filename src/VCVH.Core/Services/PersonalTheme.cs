@@ -103,6 +103,24 @@ public sealed class PersonalTheme
         t.Buttons["ImportExportTab"].Border="#BEA0FF";
         return t;
     }
+    public static PersonalTheme StagePop()
+    {
+        var t=NeonIdol();t.Name="Stage Pop";
+        t.Colors["BgBrush"]="#120E24";t.Colors["PanelBrush"]="#211936";
+        t.Colors["AccentBrush"]="#FF89DD";t.Colors["ControlBorderBrush"]="#A478D5";
+        t.Colors["ButtonBgBrush"]="#3A214D";t.Colors["HoverBrush"]="#533163";t.Colors["TabSelectedBrush"]="#643762";
+        foreach(var b in t.Buttons.Values)
+        {
+            b.FrameStyle="Stage";b.Width=204;b.Height=60;b.IconWidth=42;b.IconHeight=42;
+            b.FontSize=16;b.BorderWidth=1.8;b.Radius=8;b.Border=null;
+        }
+        t.Buttons["WallpapersTab"].Border="#7BDFFF";
+        t.Buttons["OptionsTab"].Border="#7BDFFF";
+        t.Buttons["OverFrameTab"].Border="#B8A0FF";
+        t.Buttons["CardSymbolsTab"].Border="#FFD190";
+        t.Buttons["ImportExportTab"].Border="#B8A0FF";
+        return t;
+    }
     public PersonalTheme Clone()=>JsonSerializer.Deserialize<PersonalTheme>(JsonSerializer.Serialize(this))!;
     public static bool ValidColor(string? s)=>s is not null&&Regex.IsMatch(s,@"\A#[0-9a-fA-F]{6}\z");
     public static bool ValidAsset(string? s)=>s is null||Regex.IsMatch(s,@"\A[0-9a-f]{64}\.png\z");
@@ -120,7 +138,7 @@ public sealed class PersonalTheme
                 !Range(b.Width,72,320)||!Range(b.Height,32,200)||!Range(b.IconWidth,12,240)||!Range(b.IconHeight,12,180)||
                 !Range(b.OffsetX,-150,150)||!Range(b.OffsetY,-100,100)||!Range(b.FontSize,10,36)||
                 !Range(b.Radius,0,40)||!Range(b.BorderWidth,0,8)||
-                b.FrameStyle is not ("Inherit" or "Clean" or "Idol" or "Circuit" or "Star")||
+                b.FrameStyle is not ("Inherit" or "Clean" or "Idol" or "Circuit" or "Star" or "Stage")||
                 b.TextPosition is not ("Right" or "Below" or "Overlay" or "Hidden")||b.Fit is not ("Fit" or "Fill" or "Stretch")||
                 (b.Label is not null&&(b.Label.Length>64||b.Label.Any(char.IsControl)))||
                 (b.Background is not null&&!ValidColor(b.Background))||(b.Border is not null&&!ValidColor(b.Border))||

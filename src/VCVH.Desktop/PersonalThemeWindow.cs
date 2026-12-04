@@ -19,15 +19,21 @@ internal sealed class PersonalThemeWindow : Window
     private readonly TextBox _name=new(){MinWidth=180};
     private readonly ListBox _buttons=new(){MinWidth=155};
     private readonly StackPanel _fields=new();
-    private readonly TabControl _preview=new(){Height=300,MinWidth=330};
+    private readonly TabControl _preview=new(){Height=180};
+    private readonly ComboBox _section=new(){ItemsSource=new[]{"Button & artwork","Whole application & colors"},SelectedIndex=0};
+    private readonly WrapPanel _paletteSwatches=new();
     private readonly TextBlock _message=new(){TextWrapping=TextWrapping.Wrap};
     private bool _building;
     private string _id="CardArtTab";
 
     public PersonalThemeWindow(Window owner,PersonalThemeLibrary library,IReadOnlyDictionary<string,string> labels)
     {
-        Owner=owner;Title="Personal Theme Studio";Width=1240;Height=800;MinWidth=950;MinHeight=560;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Owner=owner;Title="Personal Theme Studio";
+        var area=SystemParameters.WorkArea;
+        Width=Math.Min(1050,area.Width*.94);Height=Math.Min(760,area.Height*.92);
+        MinWidth=Math.Min(720,Width);MinHeight=Math.Min(450,Height);
+        MaxWidth=area.Width;MaxHeight=area.Height;
+        WindowStartupLocation=WindowStartupLocation.CenterScreen;
         SetResourceReference(BackgroundProperty,"BgBrush");SetResourceReference(ForegroundProperty,"TextBrush");
         Library=library;_labels=labels;_draft=library.Themes.FirstOrDefault(t=>t.Name==library.Active)?.Clone()??PersonalTheme.Create();
         var root=new DockPanel{Margin=new Thickness(14)};
@@ -35,8 +41,9 @@ internal sealed class PersonalThemeWindow : Window
         top.Children.Add(new TextBlock{Text="Personal Theme Studio",FontSize=23,FontWeight=FontWeights.SemiBold});
         top.Children.Add(new TextBlock{Text="Design your own static character buttons, hover expressions and color palette. Preview changes before applying.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
         var row=new WrapPanel{Margin=new Thickness(0,0,0,8)};
-        row.Children.Add(_presets);row.Children.Add(Action("Load preset",LoadPreset));row.Children.Add(Action("New theme",()=>{_draft=PersonalTheme.Create();Rebuild();}));
+        row.Children.Add(_presets);row.Children.Add(Action("Load preset",LoadPreset));row.Children.Add(Action("Technical base",()=>{_draft=PersonalTheme.Create();_draft.Name="Technical";Rebuild();}));
         row.Children.Add(Action("Neon Idol base",()=>{_draft=PersonalTheme.NeonIdol();Rebuild();}));
+        row.Children.Add(Action("Stage Pop base",()=>{_draft=PersonalTheme.StagePop();Rebuild();}));
         row.Children.Add(Action("Delete preset",DeletePreset));row.Children.Add(Action("Save as / update",()=>{SavePreset();}));top.Children.Add(row);
         var nr=new WrapPanel{Margin=new Thickness(0,0,0,8)};nr.Children.Add(new TextBlock{Text="Theme name",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});nr.Children.Add(_name);top.Children.Add(nr);
         DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
@@ -47,16 +54,16 @@ internal sealed class PersonalThemeWindow : Window
         actions.Children.Add(Action("Cancel",()=>DialogResult=false));
         actions.Children.Add(Action("Save & apply",()=>{if(SavePreset()){Library.Active=_draft.Name;Result=_draft.Clone();DialogResult=true;}}));
         bottom.Children.Add(actions);DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
-        var main=new Grid();main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(180)});main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var main=new Grid();main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(270)});main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         foreach(var id in PersonalTheme.ButtonIds)_buttons.Items.Add(new ListBoxItem{Content=_labels.GetValueOrDefault(id,id),Tag=id});
         _buttons.SelectionChanged+=(_,_)=>{if(_buttons.SelectedItem is ListBoxItem item){_id=(string)item.Tag;RebuildFields();}};
-        main.Children.Add(_buttons);_buttons.SelectedIndex=0;
+        var left=new DockPanel();
+        var previewPane=new StackPanel{Margin=new Thickness(0,0,0,8)};
+        previewPane.Children.Add(new TextBlock{Text="✦ LIVE BUTTON PREVIEW",FontSize=15,FontWeight=FontWeights.Bold,Margin=new Thickness(0,0,0,4)});
+        previewPane.Children.Add(_preview);previewPane.Children.Add(_paletteSwatches);
+        DockPanel.SetDock(previewPane,Dock.Top);left.Children.Add(previewPane);left.Children.Add(_buttons);main.Children.Add(left);_buttons.SelectedIndex=0;
         var right=new DockPanel{Margin=new Thickness(12,0,0,0)};Grid.SetColumn(right,1);main.Children.Add(right);
-        var previewPane=new StackPanel{Width=360,Margin=new Thickness(0,0,12,0)};
-        var previewHeader=new TextBlock{Text="✦  LIVE BUTTON PREVIEW",FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)};
-        previewPane.Children.Add(previewHeader);previewPane.Children.Add(_preview);
-        previewPane.Children.Add(new TextBlock{Text="Hover or select the sample. Import your own transparent character images; no characters are bundled.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
-        DockPanel.SetDock(previewPane,Dock.Left);right.Children.Add(previewPane);
+        _section.SelectionChanged+=(_,_)=>RebuildFields();DockPanel.SetDock(_section,Dock.Top);right.Children.Add(_section);
         var scroll=new ScrollViewer{Content=_fields,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         right.Children.Add(scroll);root.Children.Add(main);Content=root;
         RefreshPresets();Rebuild();
@@ -92,6 +99,8 @@ internal sealed class PersonalThemeWindow : Window
     private void RebuildFields()
     {
         _building=true;_fields.Children.Clear();var b=_draft.Buttons[_id];
+        if(_section.SelectedIndex==0)
+        {
         Section("Navigation button — "+_labels.GetValueOrDefault(_id,_id));
         ImageField("Normal image",()=>b.Normal,v=>b.Normal=v,false);
         ImageField("Hover image",()=>b.Hover,v=>b.Hover=v,false);
@@ -101,7 +110,8 @@ internal sealed class PersonalThemeWindow : Window
         _fields.Children.Add(pop);
         _fields.Children.Add(new TextBlock{Text="Pop-out needs a normal image. Transparent PNGs look best; existing size and position sliders still apply.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)});
         ImageField("Button background image",()=>b.Backdrop,v=>b.Backdrop=v,false);
-        Choice("Decorative frame",["Inherit","Clean","Idol","Circuit","Star"],b.FrameStyle,v=>b.FrameStyle=v);
+        Choice("Decorative frame",["Inherit","Clean","Idol","Circuit","Star","Stage"],b.FrameStyle,v=>b.FrameStyle=v);
+        var frames=new WrapPanel();foreach(string style in new[]{"Clean","Idol","Circuit","Star","Stage"}){var choice=Action(style,()=>{b.FrameStyle=style;RebuildFields();});frames.Children.Add(choice);} _fields.Children.Add(frames);
         Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
         Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
         Number("Image horizontal position",b.OffsetX,-150,150,v=>b.OffsetX=v);Number("Image vertical position",b.OffsetY,-100,100,v=>b.OffsetY=v);
@@ -116,6 +126,9 @@ internal sealed class PersonalThemeWindow : Window
         _fields.Children.Add(Action("Copy dimensions and frame to all buttons",()=>{foreach(var other in _draft.Buttons.Values){other.Width=b.Width;other.Height=b.Height;other.IconWidth=b.IconWidth;other.IconHeight=b.IconHeight;other.Radius=b.Radius;other.BorderWidth=b.BorderWidth;}Preview();}));
         _fields.Children.Add(Action("Inherit palette colors for ALL buttons",()=>{foreach(var item in _draft.Buttons.Values)item.Background=item.Border=item.Foreground=null;RebuildFields();}));
         _fields.Children.Add(Action("Reset this button",()=>{_draft.Buttons[_id]=new ThemeButton();RebuildFields();}));
+        }
+        else
+        {
         Section("Whole application");
         _fields.Children.Add(Action("Color Harmony & palette presets…",()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
         _fields.Children.Add(new TextBlock{Text="Palette presets change only shared colors. Full themes also save characters, button geometry and artwork. Clear a button color to inherit the palette.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
@@ -128,13 +141,14 @@ internal sealed class PersonalThemeWindow : Window
         var legacy=new CheckBox{Content="Use existing classic background",IsChecked=_draft.UseLegacyBackground,Margin=new Thickness(0,4,0,8)};
         legacy.Checked+=(_,_)=>_draft.UseLegacyBackground=true;legacy.Unchecked+=(_,_)=>_draft.UseLegacyBackground=false;_fields.Children.Add(legacy);
         Number("Background dim (%)",_draft.Dim*100,0,100,v=>_draft.Dim=v/100);
+        }
         _building=false;Preview();
     }
     private void Section(string title)=>_fields.Children.Add(new TextBlock{Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6)});
     private void Field(string name,FrameworkElement control)
     {
         var row=new DockPanel{Margin=new Thickness(0,2,0,4)};
-        var label=new TextBlock{Text=name,Width=210,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
+        var label=new TextBlock{Text=name,Width=145,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
         DockPanel.SetDock(label,Dock.Left);row.Children.Add(label);row.Children.Add(control);_fields.Children.Add(row);
     }
     private void Number(string name,double value,double min,double max,Action<double> setter)
@@ -183,14 +197,15 @@ internal sealed class PersonalThemeWindow : Window
         if(_building)return;
         try
         {
-            foreach(var kv in _draft.Colors)_preview.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
+            foreach(var kv in _draft.Colors)Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
+            _paletteSwatches.Children.Clear();foreach(string key in new[]{"BgBrush","PanelBrush","AccentBrush","ControlBorderBrush","TextBrush"})_paletteSwatches.Children.Add(new Border{Width=36,Height=9,Margin=new Thickness(2,4,2,4),CornerRadius=new CornerRadius(2),Background=PersonalThemeVisuals.BrushOf(_draft.Colors[key])});
             var visual=_visuals.For(_draft,_id,_labels.GetValueOrDefault(_id,_id));
             // Reuse the real tab template; selected state and hover are genuine WPF triggers.
             if(_preview.Items.Count==0)
             {
                 _preview.Template=PersonalThemeVisuals.NavigationTemplate;
                 _preview.Items.Add(new TabItem{Header="Preview",Template=PersonalThemeVisuals.ButtonTemplate,Content=new TextBlock{Text="Select the sample or hover over it.",Margin=new Thickness(8),TextWrapping=Wrap()}});
-                _preview.Items.Add(new TabItem{Header="Other",Content=new TextBlock{Text="Normal state of the sample is visible here.",Margin=new Thickness(8)}});
+                _preview.Items.Add(new TabItem{Header="Other",Content=new TextBlock{Text="Hover to preview. Select the sample for active state.",Margin=new Thickness(8),TextWrapping=Wrap()}});
                 _preview.SelectedIndex=1;
             }
             ((TabItem)_preview.Items[0]).Tag=visual;

@@ -52,6 +52,8 @@ public partial class MainWindow
         ThemeHeaderImage.Source=header;ThemeHeaderImage.Visibility=header is null?Visibility.Collapsed:Visibility.Visible;
         ThemeHeaderChrome.Visibility=decorated?Visibility.Visible:Visibility.Collapsed;
         HomeTitleText.FontStyle=decorated?FontStyles.Italic:FontStyles.Normal;
+        HomeTitleText.FontSize=decorated?26:22;
+        HomeTitleText.FontWeight=decorated?FontWeights.Bold:FontWeights.SemiBold;
         foreach(var kv in theme?.Colors??PersonalTheme.DefaultColors())
             Application.Current.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
         foreach(var tab in tabs)
@@ -75,7 +77,7 @@ public partial class MainWindow
     {
         // Last-resort recovery must not depend on decoding a user image or JSON.
         ThemeHeaderChrome.Visibility=Visibility.Collapsed;ThemeHeaderImage.Source=null;ThemeHeaderImage.Visibility=Visibility.Collapsed;
-        HomeTitleText.FontStyle=FontStyles.Normal;
+        HomeTitleText.FontStyle=FontStyles.Normal;HomeTitleText.FontSize=22;HomeTitleText.FontWeight=FontWeights.SemiBold;
         foreach(var kv in PersonalTheme.DefaultColors())Application.Current.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
         Application.Current.Resources["ThemeChromeVisibility"]=Visibility.Collapsed;
         Application.Current.Resources["ThemeControlRadius"]=new CornerRadius(3);
@@ -100,7 +102,7 @@ public partial class MainWindow
     {
         HomePathsExpander.IsExpanded=false;
         if(Content is not FrameworkElement root)throw new InvalidDataException("Main layout missing.");
-        var theme=PersonalTheme.NeonIdol();
+        var theme=PersonalTheme.StagePop();
         foreach(bool side in new[]{true,false})
         {
             theme.Sidebar=side;ApplyPersonalTheme(theme,readStoredImages:false);
