@@ -100,6 +100,7 @@ public sealed class AccessoryEditService
         Directory.CreateDirectory(recovery);
         var work=new List<Work>();var written=new List<Work>();
         bool keepRecovery=false;
+        var integrity=new InstalledModIntegrity(playerPath,backupRoot,accessory:true);
         using var reader=new CardArtBundleService();
         try
         {
@@ -128,6 +129,7 @@ public sealed class AccessoryEditService
                 var record=JsonSerializer.Deserialize<Original>(File.ReadAllText(meta));
                 if(record is null||record.Name!=t.Name||record.Width!=t.Width||record.Height!=t.Height||record.Sha256!=Hash(original))
                     throw new InvalidDataException("Original backup failed identity/integrity verification.");
+                if(restore)integrity.AssertRestoreAllowed(t.Bundle,original);
                 File.Copy(restore?original:before,candidate);
                 if(!restore)
                     reader.ReplaceTexture(candidate,images![t.Bundle],new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
@@ -153,6 +155,11 @@ public sealed class AccessoryEditService
                 written.Add(w);
                 if(Hash(w.Path)!=Hash(w.Candidate))throw new IOException("Written bundle did not match candidate.");
             }
+            if(restore) integrity.MarkRestored(work.Select(w=>w.Texture.Bundle));
+            else integrity.RecordBatch(work.Select(w=>new InstalledModIntegrity.Applied(
+                CardCaseVariants.IsCardCase(w.Texture.Category)?"Card case":w.Texture.Category,
+                w.Texture.Id,w.Texture.Id,w.Texture.Bundle,Hash(w.Candidate),w.Hash,
+                Hash(Path.Combine(root,w.Texture.Bundle+".bundle")),images![w.Texture.Bundle])));
         }
         catch(Exception ex)
         {

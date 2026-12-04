@@ -286,6 +286,7 @@ public partial class MainWindow : Window
         InvalidateCardSymbols();
         InvalidateBackground();
         StartResourceChangeWatch(path);
+        _ = RefreshModIntegrityAsync();
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }
         _ofGateReady = false;
         _ofKnownGateBindStarted = false;
