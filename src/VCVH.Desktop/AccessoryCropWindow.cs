@@ -42,6 +42,10 @@ internal sealed class AccessoryCropWindow : Window
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromMilliseconds(75)};
     private System.Windows.Point? _drag;
     private readonly string _output;
+    private bool _previewRunning,_closed,_saving;
+    private long _previewRevision;
+    private sealed record RenderSettings(AccessoryFit Fit,double Zoom,double X,double Y,float Opacity,bool Reinterpret);
+    private RenderSettings CaptureSettings()=>new(Mode,_zoom.Value,_x.Value,_y.Value,(float)(_opacity.Value/100),_reinterpretPixels.IsChecked==true);
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
     public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0)
@@ -59,12 +63,13 @@ internal sealed class AccessoryCropWindow : Window
             Size=new SixLabors.ImageSharp.Size(Math.Min(source.Width,1400),Math.Min(source.Height,1400)),
             Mode=SixLabors.ImageSharp.Processing.ResizeMode.Max
         }));
-        Closed+=(_,_)=>{_timer.Stop();_previewSource.Dispose();_selectedFrame?.Dispose();};
+        Closing+=(_,e)=>{if(_saving)e.Cancel=true;};
+        Closed+=(_,_)=>{_closed=true;_timer.Stop();if(!_previewRunning)_previewSource.Dispose();_selectedFrame?.Dispose();};
         var root=new DockPanel{Margin=new Thickness(14)};
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=new Button{Content="Cancel",IsCancel=true,Margin=new Thickness(4)};
         var apply=new Button{Content=frameOnly?"Use this frame":"Use this framing",IsDefault=true,Margin=new Thickness(4)};
-        apply.Click+=(_,_)=>Save();
+        apply.Click+=async (_,_)=>await SaveAsync(root);
         buttons.Children.Add(cancel);buttons.Children.Add(apply);
         DockPanel.SetDock(buttons,Dock.Bottom);root.Children.Add(buttons);
         var panel=new StackPanel{Width=245,Margin=new Thickness(12,0,0,0)};
@@ -100,7 +105,7 @@ internal sealed class AccessoryCropWindow : Window
         root.Children.Add(frame);Content=root;
         _mode.SelectionChanged+=(_,_)=>Queue();
         _zoom.ValueChanged+=(_,_)=>Queue();_x.ValueChanged+=(_,_)=>Queue();_y.ValueChanged+=(_,_)=>Queue();
-        _timer.Tick+=(_,_)=>{_timer.Stop();try{Refresh();}catch(Exception ex){_frameInfo.Text=ex.Message;}};
+        _timer.Tick+=async (_,_)=>{_timer.Stop();await RefreshAsync();};
         _preview.MouseWheel+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_zoom.Value=Math.Clamp(_zoom.Value+(e.Delta>0?0.12:-0.12),1,4);e.Handled=true;}};
         _preview.MouseLeftButtonDown+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_drag=e.GetPosition(_preview);_preview.CaptureMouse();}};
         _preview.MouseLeftButtonUp+=(_,_)=>{_drag=null;_preview.ReleaseMouseCapture();};
@@ -118,7 +123,7 @@ internal sealed class AccessoryCropWindow : Window
             }
             _drag=next;
         };
-        Loaded+=(_,_)=>{try{Refresh();}catch(Exception ex){_frameInfo.Text=ex.Message;}};
+        Loaded+=(_,_)=>Queue();
     }
     private void BuildFrameControls(StackPanel panel)
     {
@@ -200,15 +205,17 @@ internal sealed class AccessoryCropWindow : Window
         Queue();
     }
 
-    private SharpImage Compose(bool preview)
+    // No WPF controls may be read here: the captured settings and image inputs
+    // are stable for this background render.
+    private SharpImage Compose(bool preview,RenderSettings settings,SharpImage? frame)
     {
         SharpImage artwork;
         if(_frameOnly)
         {
-            artwork=_source.Clone();
+            artwork=(preview?_previewSource:_source).Clone();
             try
             {
-                if(_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
+                if(frame is not null)AccessoryFraming.ApplySleeveFrame(artwork,frame,settings.Opacity);
                 if(!preview)return artwork;
                 var display=AccessoryFraming.SleevePresentation(artwork);artwork.Dispose();return display;
             }
@@ -216,11 +223,11 @@ internal sealed class AccessoryCropWindow : Window
         }
         double scale=preview?Math.Min(1,1000d/Math.Max(_targetWidth,_targetHeight)):1;
         int w=Math.Max(1,(int)Math.Round(_targetWidth*scale)),h=Math.Max(1,(int)Math.Round(_targetHeight*scale));
-        artwork=AccessoryFraming.Render(preview?_previewSource:_source,w,h,Mode,_zoom.Value,_x.Value,_y.Value);
+        artwork=AccessoryFraming.Render(preview?_previewSource:_source,w,h,settings.Fit,settings.Zoom,settings.X,settings.Y);
         try
         {
-            if(_sleeve&&_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
-            if(_sleeve&&_reinterpretPixels.IsChecked==true&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)
+            if(_sleeve&&frame is not null)AccessoryFraming.ApplySleeveFrame(artwork,frame,settings.Opacity);
+            if(_sleeve&&settings.Reinterpret&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)
             {
                 // Apply at the final native resolution; no extra resize in the bundle writer.
                 // Preview uses the display canvas for responsiveness.
@@ -233,30 +240,71 @@ internal sealed class AccessoryCropWindow : Window
             }
             // Card cases have several native sizes. Preview only here; the service
             // applies the filter once, independently to each final native texture.
-            if(preview&&ReinterpretCardCase)SleeveDetailFilter.Apply(artwork);
+            if(preview&&_cardCase&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
             return artwork;
         }
         catch{artwork.Dispose();throw;}
     }
-    private void Queue(){_timer.Stop();_timer.Start();}
-    private void Refresh()
+    private void Queue()
     {
-        bool cover=Mode==AccessoryFit.Cover;
-        _zoom.IsEnabled=_x.IsEnabled=_y.IsEnabled=cover;
-        using var image=Compose(true);
-        using var stream=new MemoryStream();image.Save(stream,new PngEncoder());stream.Position=0;
-        var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
-        _preview.Source=bitmap;
-        _info.Text=$"Source: {_source.Width} × {_source.Height}\nZoom: {_zoom.Value:F2}×";
+        if(_closed||_saving)return;
+        ++_previewRevision;
+        _timer.Stop();_timer.Start();
     }
-    private void Save()
+    private async Task RefreshAsync()
     {
+        if(_closed||_saving||_previewRunning)return;
+        _previewRunning=true;
+        long revision=_previewRevision;
+        var settings=CaptureSettings();
+        bool cover=settings.Fit==AccessoryFit.Cover;
+        _zoom.IsEnabled=_x.IsEnabled=_y.IsEnabled=cover;
+        SharpImage? frame=null;
         try
         {
-            if(_frameOnly&&_selectedFrame is null)throw new InvalidOperationException("Select a frame first.");
-            using var image=Compose(false);
-            image.Save(_output,new PngEncoder());DialogResult=true;
+            // A small snapshot avoids a frame selection change disposing the worker's input.
+            frame=_selectedFrame?.Clone(ctx=>
+            {
+                if(_selectedFrame!.Width>1400||_selectedFrame.Height>1400)
+                    ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions{Size=new SixLabors.ImageSharp.Size(1400,1400),Mode=SixLabors.ImageSharp.Processing.ResizeMode.Max});
+            });
+            var bitmap=await Task.Run(()=>
+            {
+                using var image=Compose(true,settings,frame);
+                return PreviewBitmap.FromRgba(image);
+            });
+            if(!_closed&&!_saving&&revision==_previewRevision)
+            {
+                _preview.Source=bitmap;
+                _info.Text=$"Source: {_source.Width} × {_source.Height}\\nZoom: {settings.Zoom:F2}×";
+            }
+        }
+        catch(Exception ex){if(!_closed&&revision==_previewRevision)_frameInfo.Text=ex.Message;}
+        finally
+        {
+            frame?.Dispose();_previewRunning=false;
+            if(_closed)_previewSource.Dispose();
+            else if(!_saving&&revision!=_previewRevision){_timer.Stop();_timer.Start();}
+        }
+    }
+    private async Task SaveAsync(DockPanel root)
+    {
+        if(_saving||_closed)return;
+        if(_frameOnly&&_selectedFrame is null){MessageBox.Show(this,"Select a frame first.",Title,MessageBoxButton.OK,MessageBoxImage.Warning);return;}
+        _saving=true;_timer.Stop();root.IsEnabled=false;
+        var settings=CaptureSettings();
+        // The disabled editor and blocked window closing keep the full-resolution inputs alive.
+        var frame=_selectedFrame;
+        try
+        {
+            await Task.Run(()=>
+            {
+                using var image=Compose(false,settings,frame);
+                image.Save(_output,new PngEncoder());
+            });
+            _saving=false;DialogResult=true;
         }
         catch(Exception ex){MessageBox.Show(this,ex.Message,Title,MessageBoxButton.OK,MessageBoxImage.Warning);}
+        finally{_saving=false;if(!_closed){root.IsEnabled=true;Queue();}}
     }
 }
