@@ -37,7 +37,7 @@ public class InstalledModIntegrityTests
             Assert.Equal("Archived",Assert.Single(registry.Scan().Rows).Status);
             Assert.Equal("patch-a",File.ReadAllText(a));
             Assert.Equal("patch-b",File.ReadAllText(b));
-            Assert.Single(Directory.GetFiles(Path.Combine(registry.SavedFolder,"sources")));
+            Assert.False(Directory.Exists(Path.Combine(registry.SavedFolder,"sources")));
             Assert.Throws<InvalidOperationException>(()=>registry.AssertRestoreAllowed("12345678",image));
         }
         finally { if(Directory.Exists(root)) Directory.Delete(root,true); }
