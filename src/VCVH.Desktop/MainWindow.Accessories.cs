@@ -22,6 +22,8 @@ public partial class MainWindow
     private readonly SemaphoreSlim _accessoryPreviewGate=new(1,1);
     private CancellationTokenSource? _accessoryPreviewCancellation;
     private bool _accessoryEditing;
+    private readonly System.Windows.Threading.DispatcherTimer _accessoryFilterTimer=new(){Interval=TimeSpan.FromMilliseconds(220)};
+    private bool _accessoryFilterWired;
 
     private void CancelAccessoryDiscovery() => _accessoryScan?.Cancel();
 
@@ -108,9 +110,15 @@ public partial class MainWindow
     private async void AccessoryRefresh_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(false);
     private async void AccessoryFullScan_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true);
     private void AccessoryCancel_Click(object sender,RoutedEventArgs e)=>CancelAccessoryDiscovery();
-    private void AccessoryFilter_Changed(object sender,RoutedEventArgs e)=>FilterAccessories();
+    private void AccessoryFilter_Changed(object sender,RoutedEventArgs e)
+    {
+        if(!IsLoaded)return;
+        if(!_accessoryFilterWired){_accessoryFilterTimer.Tick+=(_,_)=>{_accessoryFilterTimer.Stop();FilterAccessories();};_accessoryFilterWired=true;}
+        _accessoryFilterTimer.Stop();_accessoryFilterTimer.Start();
+    }
     private void FilterAccessories()
     {
+        _accessoryFilterTimer.Stop();
         if(AccessoryList is null||AccessoryTypeBox is null||AccessorySearchBox is null)return;
         var query=AccessorySearchBox.Text.Trim();
         int type=AccessoryTypeBox.SelectedIndex;

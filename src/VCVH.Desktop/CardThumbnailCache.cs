@@ -21,7 +21,12 @@ namespace VCVH.Desktop;
 internal sealed class CardThumbnailCache : IDisposable
 {
     private readonly CardArtBundleService _bundles = new();
+    private const int MaxEntries=384;
     private readonly ConcurrentDictionary<string, ImageSource> _cache = new(StringComparer.Ordinal);
+    private readonly object _cacheLock=new();
+    private readonly Queue<string> _order=new();
+    private long _epoch;
+    public void Clear(){lock(_cacheLock){_epoch++;_cache.Clear();_order.Clear();}}
     private readonly SemaphoreSlim _gate = new(3);
     private readonly ImageSource _placeholder;
 
@@ -54,13 +59,14 @@ internal sealed class CardThumbnailCache : IDisposable
     public void Invalidate(CardRecord card)
     {
         // Drop both OF and normal keys — apply/restore may flip IsOverframe.
-        _cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fof", out _);
-        _cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fn", out _);
+        lock(_cacheLock){_epoch++;_cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fof", out _);
+        _cache.TryRemove($"{card.Id}\u001f{card.Bundle}\u001fn", out _);}
     }
 
     public async Task<ImageSource> GetOrLoadAsync(string? gamePath, CardRecord card, CancellationToken cancellationToken = default)
     {
         var key = CacheKey(card);
+        long epoch;lock(_cacheLock)epoch=_epoch;
         if (_cache.TryGetValue(key, out var hit))
             return hit;
 
@@ -84,7 +90,14 @@ internal sealed class CardThumbnailCache : IDisposable
 
                     var bmp = await Task.Run(() => LoadThumbnail(tempPath, card.IsOverframe), cancellationToken)
                         .ConfigureAwait(false);
-                    _cache[key] = bmp;
+                    lock(_cacheLock)
+                    {
+                        if(epoch==_epoch&&!cancellationToken.IsCancellationRequested)
+                        {
+                            if(_cache.TryAdd(key,bmp))_order.Enqueue(key);
+                            while(_order.Count>MaxEntries)_cache.TryRemove(_order.Dequeue(),out _);
+                        }
+                    }
                     return bmp;
                 }
                 finally

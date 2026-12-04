@@ -93,13 +93,14 @@ public sealed partial class CardCatalogExtractor
     public CardCatalogExtractResult Extract(
         string playerDataPath,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default,string? cachePath=null)
+        CancellationToken cancellationToken = default,string? cachePath=null,UnifiedResourceScan? unified=null)
     {
         if (!GamePathLocator.IsValidGamePath(playerDataPath, out var pathError))
             return CardCatalogExtractResult.Fail(pathError ?? "Invalid game path.");
 
-        progress?.Report("Enumerating AssetBundles (LocalData + StreamingAssets)…");
-        var bundleFiles = EnumerateBundleFiles(playerDataPath).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"\A[0-9a-fA-F]{8}\z")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if(unified?.CardDataReadFailed==true)return CardCatalogExtractResult.Fail("Changed card metadata could not be read; existing catalog preserved.");
+        if(unified is null)progress?.Report("Enumerating AssetBundles (LocalData + StreamingAssets)…");
+        var bundleFiles = unified?.Cards.Keys.ToList()??EnumerateBundleFiles(playerDataPath).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"\A[0-9a-fA-F]{8}\z")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (bundleFiles.Count == 0)
             return CardCatalogExtractResult.Fail("No AssetBundle files found under LocalData/0000 or StreamingAssets/AssetBundle.");
 
@@ -109,14 +110,14 @@ public sealed partial class CardCatalogExtractor
 
         int scanned=bundleFiles.Count,cached=0;
         Dictionary<string,CardBundleIndexEntry>? index=null;
-        if(cachePath is null)
+        if(cachePath is null&&unified is null)
         {
             TryBindKnownCardDataBundles(playerDataPath,cardData,progress);
             ScanBundles(bundleFiles,cardData,artToBundle,artBundlePaths,true,true,progress,cancellationToken);
         }
         else
         {
-            var scan=ScanCardIndex(bundleFiles,cachePath,progress,cancellationToken);
+            var scan=unified is null?ScanCardIndex(bundleFiles,cachePath!,progress,cancellationToken):(Entries:unified.Cards,Scanned:unified.Scanned,Cached:unified.Cached);
             index=scan.Entries;scanned=scan.Scanned;cached=scan.Cached;
             // Known card-data IDs first, local files before shipped files, deterministic order.
             var ordered=index.OrderBy(p=>Array.IndexOf(DefaultCardDataBundleIds,Path.GetFileName(p.Key))<0?1:0)
