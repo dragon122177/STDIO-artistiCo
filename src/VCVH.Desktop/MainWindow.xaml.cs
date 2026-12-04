@@ -937,7 +937,7 @@ public partial class MainWindow : Window
     /// Rescans the game and replaces the master catalog, reporting into the card-database
     /// status line. Returns null when an exception was already shown to the user.
     /// </summary>
-    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath)
+    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath,bool incremental=false)
     {
         ToolsUpdateDbStatusText.Text = Loc.T("app.starting");
         Status(Loc.T("tools.update_db_starting"));
@@ -951,7 +951,8 @@ public partial class MainWindow : Window
         try
         {
             var stopwatch = Stopwatch.StartNew();
-            var result = await Task.Run(() => new CardCatalogUpdater().UpdateFromGame(database, gamePath, progress));
+            string? cache=incremental?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","CardCatalogCache","v1-"+VCVH.Core.Services.AccessoryEditService.InstallationKey(gamePath)+".json"):null;
+            var result = await Task.Run(() => new CardCatalogUpdater().UpdateFromGame(database, gamePath, progress,cachePath:cache));
             stopwatch.Stop();
 
             RunSearch();
@@ -968,7 +969,7 @@ public partial class MainWindow : Window
             }
 
             var detail =
-                $"{result.Message} Scanned {result.BundlesScanned} bundles, " +
+                $"{result.Message} {result.BundlesScanned:N0} new/changed or scanned, {result.BundlesCached:N0} reused, " +
                 $"{result.IllustCount} illustrations" +
                 (result.CryptoKey is int key ? $", crypto key 0x{key:X}" : "") +
                 $" in {stopwatch.Elapsed.TotalSeconds:F1} s.";
