@@ -6,38 +6,73 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+  actions: read
 concurrency:
   group: native-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
+      - name: Find exact validated release
+        id: reuse
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-artifact.ps1 -Mode Reuse
       - uses: actions/setup-dotnet@v4
+        if: steps.reuse.outputs.reused != 'true'
         with:
           dotnet-version: '8.0.x'
+      - name: Dependency fingerprint
+        id: deps
+        if: steps.reuse.outputs.reused != 'true'
+        shell: pwsh
+        run: |
+          # Application version bumps should not invalidate dependency cache.
+          $files = Get-ChildItem -Recurse -File | Where-Object {
+            $_.Extension -eq '.csproj' -or $_.Name -in @('Directory.Packages.props','Directory.Build.props','NuGet.Config','packages.lock.json','global.json')
+          } | Sort-Object FullName
+          $data = foreach ($file in $files) {
+            $file.FullName.Substring((Get-Location).Path.Length)
+            (Get-Content $file.FullName -Raw) -replace '<(Version|AssemblyVersion|FileVersion|InformationalVersion)>[^<]*</\1>', ''
+          }
+          $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($data -join "`n"))))
+          "hash=$hash" >> $env:GITHUB_OUTPUT
       - name: Cache NuGet packages
+        if: steps.reuse.outputs.reused != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-v1-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/NuGet.Config', '**/packages.lock.json') }}
+          key: ${{ runner.os }}-nuget-v2-${{ steps.deps.outputs.hash }}
           restore-keys: |
+            ${{ runner.os }}-nuget-v2-
             ${{ runner.os }}-nuget-v1-
       - name: Verify source resources
+        if: steps.reuse.outputs.reused != 'true'
         shell: pwsh
         run: ./scripts/verify-source.ps1
       - name: Restore
+        if: steps.reuse.outputs.reused != 'true'
         run: dotnet restore VCVH.sln -p:NuGetAudit=true
       - name: Build
+        if: steps.reuse.outputs.reused != 'true'
         run: dotnet build VCVH.sln -c Release --no-restore
       - name: Tests
+        if: steps.reuse.outputs.reused != 'true'
         run: dotnet test VCVH.sln -c Release --no-build --logger "console;verbosity=normal"
       - name: Package
+        if: steps.reuse.outputs.reused != 'true'
         shell: pwsh
         run: ./scripts/publish-release.ps1
       - name: Execute packaged app health check
+        if: steps.reuse.outputs.reused != 'true'
         shell: pwsh
         run: |
           $exe = (Resolve-Path artifacts/VCVH-Native-Windows/VCVH-Studio-Art.exe).Path
@@ -47,25 +82,22 @@ jobs:
           if (Test-Path $log) { Get-Content $log }
           if ($p.ExitCode -ne 0 -or !(Test-Path $log)) { throw "Package health check failed" }
           if (Test-Path artifacts/VCVH-Native-Windows/user.db) { throw "Health check modified user state" }
+      - name: Prepare verified release ZIP
+        if: steps.reuse.outputs.reused != 'true'
+        shell: pwsh
+        run: ./scripts/release-artifact.ps1 -Mode Prepare
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         with:
-          name: VCVH-Native-Windows
-          path: artifacts/VCVH-Native-Windows/
+          name: VCVH-Verified-Release
+          path: ${{ runner.temp }}/vcvh-verified-release/
           if-no-files-found: error
-
+          compression-level: 0
+          retention-days: 7
       - name: Publish native package
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          [xml]$project = Get-Content src/VCVH.Desktop/VCVH.Desktop.csproj
-          $version = $project.Project.PropertyGroup.Version
-          $tag = "native-v$version"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) { Write-Host "Existing release retained."; exit 0 }
-          $zip = Join-Path $env:RUNNER_TEMP "VCVH-Studio-Art-win-x64.zip"
-          Compress-Archive -Path artifacts/VCVH-Native-Windows/* -DestinationPath $zip -CompressionLevel Fastest
-          gh release create $tag $zip --target $env:GITHUB_SHA --title "VCVH Studio Art $version" --notes "Native Windows validation package with update support. Extract all resources together." --latest=false
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          VCVH_REUSED_RUN: ${{ steps.reuse.outputs.source_run }}
+        run: ./scripts/release-artifact.ps1 -Mode Publish
