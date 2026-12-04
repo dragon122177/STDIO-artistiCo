@@ -44,6 +44,10 @@ public partial class App : Application
             Localization.Loc.Initialize(Localization.Loc.CreateDefault());
             MainWindow = new MainWindow();
             MainWindow.Show();
+            // Only normal startup after a successful installation, never package-check.
+            try { VCVH.Core.Services.UpdateFiles.CleanupCompletedUpdates(AppContext.BaseDirectory); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
         catch (Exception ex)
         {

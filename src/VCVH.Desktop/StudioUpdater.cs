@@ -54,11 +54,10 @@ internal static class StudioUpdater
 
     internal static async Task<string> Stage(Candidate candidate, IProgress<int> progress)
     {
-        var id = Guid.NewGuid().ToString("N");
-        var folder = Path.Combine(AppContext.BaseDirectory, ".vcvh-updates", id);
+        var id = UpdateFiles.WorkSlot;
+        var folder = UpdateFiles.ReserveWorkSlot(AppContext.BaseDirectory);
         var zip = Path.Combine(folder, "package.zip");
         var stage = Path.Combine(folder, "package");
-        Directory.CreateDirectory(folder);
         try
         {
             using var response = await Client.GetAsync(candidate.Url, HttpCompletionOption.ResponseHeadersRead);
@@ -126,7 +125,7 @@ internal static class StudioUpdater
             var work = stage.Parent ?? throw new IOException("Missing update folder.");
             var updates = work.Parent ?? throw new IOException("Missing update root.");
             if (stage.Name != "package" || updates.Name != ".vcvh-updates" || updates.Parent == null ||
-                !Guid.TryParseExact(work.Name, "N", out _)) throw new IOException("Invalid update location.");
+                !UpdateFiles.IsWorkSlot(work.Name)) throw new IOException("Invalid update location.");
             var root = updates.Parent.FullName;
             using (var parent = Process.GetProcessById(int.Parse(pid)))
             {
