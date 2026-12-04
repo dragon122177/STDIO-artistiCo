@@ -44,15 +44,17 @@ public sealed class AccessoryEditService
     public static string InstallationKey(string playerPath) =>
         Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(playerPath).ToUpperInvariant())));
 
-    public static void Execute(string playerPath,AccessoryGroup group,string? imagePath,string backupRoot)
+    public static void Execute(string playerPath,AccessoryGroup group,string? imagePath,string backupRoot,bool reinterpretCardCase=false)
     {
         var targets=ValidateGroup(group);
-        ExecuteTargets(playerPath,targets,imagePath is null?null:targets.ToDictionary(t=>t.Bundle,t=>imagePath,StringComparer.OrdinalIgnoreCase),backupRoot);
+        if(reinterpretCardCase&&(imagePath is null||!CardCaseVariants.IsCardCase(group.Category)))
+            throw new InvalidOperationException("Reinterpretation is only available for card case replacement.");
+        ExecuteTargets(playerPath,targets,imagePath is null?null:targets.ToDictionary(t=>t.Bundle,t=>imagePath,StringComparer.OrdinalIgnoreCase),backupRoot,verifyPixels:reinterpretCardCase,reinterpretCardCase:reinterpretCardCase);
     }
 
     // All seven candidates share one staging, verification and rollback boundary.
     public static void ExecuteCardCaseSet(string playerPath,AccessoryGroup selected,IEnumerable<AccessoryGroup> catalog,
-        string? folder,string backupRoot,IProgress<string>? progress=null)
+        string? folder,string backupRoot,IProgress<string>? progress=null,bool reinterpretCardCase=false)
     {
         var groups=catalog.ToArray();
         var plan=CardCaseExtractionService.Plan(selected,groups);
@@ -60,6 +62,7 @@ public sealed class AccessoryEditService
             .SelectMany(ValidateGroup).ToArray();
         if(folder is null)
         {
+            if(reinterpretCardCase)throw new InvalidOperationException("Restore cannot reinterpret pixels.");
             ExecuteTargets(playerPath,targets,null,backupRoot,progress);
             return;
         }
@@ -81,13 +84,13 @@ public sealed class AccessoryEditService
                 CardCaseImportService.ValidatePng(file,destination);
                 images.Add(file.Bundle,destination);
             }
-            ExecuteTargets(playerPath,targets,images,backupRoot,progress,verifyPixels:true);
+            ExecuteTargets(playerPath,targets,images,backupRoot,progress,verifyPixels:true,reinterpretCardCase:reinterpretCardCase);
         }
         finally{try{Directory.Delete(stage,true);}catch{}}
     }
 
     private static void ExecuteTargets(string playerPath,AccessoryTexture[] targets,
-        IReadOnlyDictionary<string,string>? images,string backupRoot,IProgress<string>? progress=null,bool verifyPixels=false)
+        IReadOnlyDictionary<string,string>? images,string backupRoot,IProgress<string>? progress=null,bool verifyPixels=false,bool reinterpretCardCase=false)
     {
         bool restore=images is null;
         if(!restore&&targets.Any(t=>!images!.TryGetValue(t.Bundle,out var p)||!File.Exists(p)))
@@ -99,6 +102,7 @@ public sealed class AccessoryEditService
         string recovery=Path.Combine(root,"transaction-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(recovery);
         var work=new List<Work>();var written=new List<Work>();
+        var effectiveImages=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         bool keepRecovery=false;
         var integrity=new InstalledModIntegrity(playerPath,backupRoot,accessory:true);
         using var reader=new CardArtBundleService();
@@ -132,7 +136,18 @@ public sealed class AccessoryEditService
                 if(restore)integrity.AssertRestoreAllowed(t.Bundle,original);
                 File.Copy(restore?original:before,candidate);
                 if(!restore)
-                    reader.ReplaceTexture(candidate,images![t.Bundle],new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
+                {
+                    string image=images![t.Bundle];
+                    if(reinterpretCardCase)
+                    {
+                        if(!CardCaseVariants.IsCardCase(t.Category))throw new InvalidOperationException("Not a card case texture.");
+                        string filtered=Path.Combine(recovery,t.Bundle+".reinterpreted.png");
+                        CardCaseImportService.PrepareReinterpreted(image,t.Width,t.Height,filtered);
+                        image=filtered;
+                    }
+                    effectiveImages.Add(t.Bundle,image);
+                    reader.ReplaceTexture(candidate,image,new TextureReplaceOptions{Width=t.Width,Height=t.Height},t.Name);
+                }
                 var verify=reader.ReadTextureInfo(candidate,t.Name);
                 if(verify.Width!=t.Width||verify.Height!=t.Height||verify.Name!=t.Name)
                     throw new InvalidDataException("Candidate texture failed verification.");
@@ -140,7 +155,7 @@ public sealed class AccessoryEditService
                 {
                     string decoded=Path.Combine(recovery,t.Bundle+".png");
                     reader.ExtractTexturePng(candidate,decoded,t.Name,nativeSize:true);
-                    CardCaseImportService.VerifyPixels(images![t.Bundle],decoded);
+                    CardCaseImportService.VerifyPixels(effectiveImages[t.Bundle],decoded);
                 }
                 work.Add(new(t,path,before,candidate,hash));
             }
@@ -159,7 +174,7 @@ public sealed class AccessoryEditService
             else integrity.RecordBatch(work.Select(w=>new InstalledModIntegrity.Applied(
                 CardCaseVariants.IsCardCase(w.Texture.Category)?"Card case":w.Texture.Category,
                 w.Texture.Id,w.Texture.Id,w.Texture.Bundle,Hash(w.Candidate),w.Hash,
-                Hash(Path.Combine(root,w.Texture.Bundle+".bundle")),images![w.Texture.Bundle])));
+                Hash(Path.Combine(root,w.Texture.Bundle+".bundle")),effectiveImages[w.Texture.Bundle])));
         }
         catch(Exception ex)
         {

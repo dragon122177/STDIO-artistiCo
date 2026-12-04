@@ -20,6 +20,8 @@ internal sealed class AccessoryCropWindow : Window
     private readonly SharpImage _previewSource;
     private readonly bool _sleeve;
     private readonly bool _frameOnly;
+    private readonly bool _cardCase;
+    public bool ReinterpretCardCase => _cardCase && _reinterpretPixels.IsChecked==true;
     private readonly int _targetWidth,_targetHeight;
     private readonly int _nativeSleeveWidth,_nativeSleeveHeight;
     private readonly CheckBox _reinterpretPixels=new(){Content="Reinterpret pixels (gentle detail)",IsChecked=false,Margin=new Thickness(0,8,0,4),ToolTip="Optional mild mid-frequency detail enhancement. RGB/luma only; alpha and dimensions stay unchanged by this filter."};
@@ -50,7 +52,7 @@ internal sealed class AccessoryCropWindow : Window
         Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
-        _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;
+        _source=source;_sleeve=sleeve;_output=output;_frameOnly=frameOnly;_cardCase=cardCase;
         _nativeSleeveWidth=nativeSleeveWidth;_nativeSleeveHeight=nativeSleeveHeight;
         _previewSource=source.Clone(ctx=>ctx.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions
         {
@@ -86,10 +88,10 @@ internal sealed class AccessoryCropWindow : Window
         panel.Children.Add(new TextBlock{Text=background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
-        if(sleeve&&!frameOnly&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)
+        if(!frameOnly&&(cardCase||(sleeve&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)))
         {
             panel.Children.Add(_reinterpretPixels);
-            panel.Children.Add(new TextBlock{Text="Gentle wavelet detail · Y/RGB · preserves alpha. Preview is approximate; native texture is processed on Apply.",TextWrapping=TextWrapping.Wrap});
+            panel.Children.Add(new TextBlock{Text=cardCase?"Gentle wavelet detail · Y/RGB · preserves alpha. Each native box texture is filtered separately after framing. Preview is approximate.":"Gentle wavelet detail · Y/RGB · preserves alpha. Preview is approximate; native texture is processed on Apply.",TextWrapping=TextWrapping.Wrap});
             _reinterpretPixels.Checked+=(_,_)=>Queue();
             _reinterpretPixels.Unchecked+=(_,_)=>Queue();
         }
@@ -229,6 +231,9 @@ internal sealed class AccessoryCropWindow : Window
                 }
                 SleeveDetailFilter.Apply(artwork);
             }
+            // Card cases have several native sizes. Preview only here; the service
+            // applies the filter once, independently to each final native texture.
+            if(preview&&ReinterpretCardCase)SleeveDetailFilter.Apply(artwork);
             return artwork;
         }
         catch{artwork.Dispose();throw;}

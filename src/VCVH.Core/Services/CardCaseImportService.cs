@@ -47,6 +47,17 @@ public static class CardCaseImportService
             throw new InvalidDataException("Expected single-frame native PNG: "+file.RelativePath);
     }
 
+    // Filter each final-size texture, after the existing stretch framing. The
+    // optional filter itself never resizes or changes alpha. Save a verified copy.
+    public static void PrepareReinterpreted(string input,int width,int height,string output)
+    {
+        using var source=ImageReinterpretation.Load(input);
+        using var native=source.Width==width&&source.Height==height?source.Clone():
+            AccessoryFraming.Render(source,width,height,AccessoryFit.Stretch);
+        SleeveDetailFilter.Apply(native);
+        ImageReinterpretation.SaveNewPng(native,output);
+    }
+
     public static void VerifyPixels(string expected,string actual)
     {
         using var source=SafeImage.Load<Rgba32>(expected);
