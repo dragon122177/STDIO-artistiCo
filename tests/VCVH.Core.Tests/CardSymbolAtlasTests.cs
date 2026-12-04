@@ -10,7 +10,12 @@ public class CardSymbolAtlasTests
     {
         Assert.Equal(new Rectangle(40,1900,50,48),CardSymbolAtlas.ConvertRectangle(40,100,50,48,2048,2048));
         Assert.Throws<InvalidDataException>(()=>CardSymbolAtlas.ConvertRectangle(1000,100,50,48,1024,1024));
-        Assert.Throws<InvalidDataException>(()=>CardSymbolAtlas.ConvertRectangle(0.5f,100,50,48,1024,1024));
+        Assert.Equal(new Rectangle(1,876,50,48),CardSymbolAtlas.ConvertRectangle(0.5f,100,50,48,1024,1024));
+        Assert.Equal(new Rectangle(10,994,21,20),CardSymbolAtlas.ConvertRectangle(10.4f,10.4f,20.4f,20.0f,1024,1024));
+        Assert.Equal(new Rectangle(0,1004,20,20),CardSymbolAtlas.ConvertRectangle(-0.0001f,0,20,20,1024,1024));
+        Assert.Throws<InvalidDataException>(()=>CardSymbolAtlas.ConvertRectangle(float.NaN,0,20,20,1024,1024));
+        Assert.Throws<InvalidDataException>(()=>CardSymbolAtlas.ConvertRectangle(-1,0,20,20,1024,1024));
+        Assert.Throws<InvalidDataException>(()=>CardSymbolAtlas.ConvertRectangle(0,0,0,20,1024,1024));
     }
     [Theory]
     [InlineData("GUI_T_Icon1_Attr01","LIGHT","Attribute")]

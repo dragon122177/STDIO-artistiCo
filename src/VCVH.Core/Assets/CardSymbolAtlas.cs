@@ -22,21 +22,27 @@ public sealed class CardSymbolAtlas : IDisposable
 {
     public IReadOnlyList<CardSymbol> Symbols { get; }
     private readonly Image<Rgba32> _pixels;
-    private CardSymbolAtlas(Image<Rgba32> pixels,IReadOnlyList<CardSymbol> symbols)
-    { _pixels=pixels;Symbols=symbols; }
+    public IReadOnlyList<string> SkippedSymbols { get; }
+    private CardSymbolAtlas(Image<Rgba32> pixels,IReadOnlyList<CardSymbol> symbols,IReadOnlyList<string> skipped)
+    { _pixels=pixels;Symbols=symbols;SkippedSymbols=skipped; }
 
     public static Rectangle ConvertRectangle(float x,float y,float width,float height,int atlasWidth,int atlasHeight)
     {
-        static int Exact(float v)
-        {
-            if(!float.IsFinite(v)||v<0||v>int.MaxValue||Math.Abs(v-MathF.Round(v))>0.01f)
-                throw new InvalidDataException("Unexpected atlas rectangle.");
-            return checked((int)MathF.Round(v));
-        }
-        int left=Exact(x),bottom=Exact(y),w=Exact(width),h=Exact(height);
-        if(w<=0||h<=0||left>atlasWidth-w||bottom>atlasHeight-h)
-            throw new InvalidDataException("Atlas rectangle outside texture.");
-        return new(left,atlasHeight-bottom-h,w,h);
+        // Unity's Rect uses floats. Round the two edges, not the origin and
+        // width independently, to avoid accumulating a one-pixel offset.
+        // Only tolerate tiny float noise at the atlas boundary.
+        const double epsilon=0.01;
+        double right=(double)x+width,top=(double)y+height;
+        if(atlasWidth<=0||atlasHeight<=0||!float.IsFinite(x)||!float.IsFinite(y)||
+            !float.IsFinite(width)||!float.IsFinite(height)||width<=0||height<=0||
+            x< -epsilon||y< -epsilon||right>atlasWidth+epsilon||top>atlasHeight+epsilon)
+            throw new InvalidDataException($"Invalid atlas rectangle ({x:R}, {y:R}, {width:R}, {height:R}) on {atlasWidth}×{atlasHeight}.");
+        int left=(int)Math.Round(Math.Clamp((double)x,0,atlasWidth),MidpointRounding.AwayFromZero);
+        int bottom=(int)Math.Round(Math.Clamp((double)y,0,atlasHeight),MidpointRounding.AwayFromZero);
+        int endX=(int)Math.Round(Math.Clamp(right,0,atlasWidth),MidpointRounding.AwayFromZero);
+        int endY=(int)Math.Round(Math.Clamp(top,0,atlasHeight),MidpointRounding.AwayFromZero);
+        if(endX<=left||endY<=bottom)throw new InvalidDataException("Atlas rectangle rounds to an empty pixel region.");
+        return new(left,atlasHeight-endY,endX-left,endY-bottom);
     }
 
     public static (string Label,string Category) Describe(string key)
@@ -154,13 +160,21 @@ public sealed class CardSymbolAtlas : IDisposable
             using(var bgra=Image.LoadPixelData<Bgra32>(decoded,texture.m_Width,texture.m_Height))
                 pixels=bgra.CloneAs<Rgba32>();
             pixels.Mutate(ctx=>ctx.Flip(FlipMode.Vertical));
-            var symbols=rectangles.Select(r=>
+            var valid=new List<CardSymbol>();
+            var skipped=new List<string>();
+            foreach(var r in rectangles)
             {
-                var rect=ConvertRectangle(r.X,r.Y,r.W,r.H,pixels.Width,pixels.Height);
-                var (label,category)=Describe(r.Key);
-                return new CardSymbol(r.Key,label,category,rect.X,rect.Y,rect.Width,rect.Height);
-            }).OrderBy(s=>s.Category).ThenBy(s=>s.Label).ToArray();
-            var result=new CardSymbolAtlas(pixels,symbols);pixels=null;return result;
+                try
+                {
+                    var rect=ConvertRectangle(r.X,r.Y,r.W,r.H,pixels.Width,pixels.Height);
+                    var (label,category)=Describe(r.Key);
+                    valid.Add(new CardSymbol(r.Key,label,category,rect.X,rect.Y,rect.Width,rect.Height));
+                }
+                catch(InvalidDataException ex){skipped.Add(r.Key+": "+ex.Message);}
+            }
+            if(valid.Count==0)throw new InvalidDataException("No usable atlas rectangles. "+string.Join("; ",skipped.Take(3)));
+            var symbols=valid.OrderBy(s=>s.Category).ThenBy(s=>s.Label).ToArray();
+            var result=new CardSymbolAtlas(pixels,symbols,skipped.ToArray());pixels=null;return result;
         }
         finally{pixels?.Dispose();am.UnloadAll();}
     }

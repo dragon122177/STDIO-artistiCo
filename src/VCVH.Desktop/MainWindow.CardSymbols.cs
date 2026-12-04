@@ -41,7 +41,8 @@ public partial class MainWindow
             var stamp=(file.Length,file.LastWriteTimeUtc.Ticks);
             if(!refresh&&_cardSymbols is not null&&_cardAtlasStamp==stamp)
             {
-                CardSymbolStatus.Text=$"No atlas changes • {_cardSymbols.Symbols.Count:N0} symbols • Checked {DateTime.Now:g}.";
+                CardSymbolStatus.Text=$"No atlas changes • {_cardSymbols.Symbols.Count:N0} symbols • {_cardSymbols.SkippedSymbols.Count:N0} skipped • Checked {DateTime.Now:g}.";
+                CardSymbolStatus.ToolTip=string.Join(Environment.NewLine,_cardSymbols.SkippedSymbols.Take(20));
                 return;
             }
             var atlas=await Task.Run(()=>CardSymbolAtlas.Load(path));
@@ -56,7 +57,8 @@ public partial class MainWindow
             string summary=previous is null?"Initial atlas":$"+{delta.Added.Count:N0} new • {delta.Removed.Count:N0} removed";
             _cardSymbols=atlas;_cardAtlasStamp=stamp;previous?.Dispose();
             FilterCardSymbols();
-            CardSymbolStatus.Text=$"{summary} | {atlas.Symbols.Count:N0} symbols • Checked {DateTime.Now:g}. Read-only.";
+            CardSymbolStatus.Text=$"{summary} | {atlas.Symbols.Count:N0} symbols • {atlas.SkippedSymbols.Count:N0} skipped • Checked {DateTime.Now:g}. Read-only.";
+            CardSymbolStatus.ToolTip=string.Join(Environment.NewLine,atlas.SkippedSymbols.Take(20));
         }
         catch(Exception ex)
         {if(generation==_cardSymbolGeneration)CardSymbolStatus.Text="Atlas discovery failed: "+ex.Message;if(sync)throw;}
