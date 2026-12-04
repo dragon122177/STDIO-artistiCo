@@ -17,50 +17,91 @@ public partial class MainWindow
     private sealed record BackgroundChoice(string Name,string? Path);
     private bool _backgroundLoading;
     private int _backgroundGeneration;
-    private (long Length,long Modified)? _backgroundStamp;
+    private BackgroundFileStamp? _backgroundStamp;
+    private string? _backgroundLoadedPath;
+    private bool _backgroundVerified;
+    private string BackgroundCachePath(string player)=>BackgroundPreviewCache.PathFor(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","BackgroundCache"),player);
 
     private void InvalidateBackground()
     {
-        ++_backgroundGeneration;_background=null;_backgroundStamp=null;
+        ++_backgroundGeneration;_background=null;_backgroundStamp=null;_backgroundLoadedPath=null;_backgroundVerified=false;
         if(BackgroundPreview is not null)BackgroundPreview.Source=null;
         if(BackgroundExportButton is not null)BackgroundExportButton.IsEnabled=false;
         if(BackgroundReportButton is not null)BackgroundReportButton.IsEnabled=false;
         if(BackgroundApplyButton is not null)BackgroundApplyButton.IsEnabled=false;
         if(BackgroundRestoreButton is not null)BackgroundRestoreButton.IsEnabled=false;
-        if(BackgroundStatus is not null)BackgroundStatus.Text="Read the installed background.";
+        if(BackgroundStatus is not null)BackgroundStatus.Text="Load saved preview or refresh installed background manually.";
         if(BackgroundDiagnostics is not null)BackgroundDiagnostics.Text="";
+    }
+    private void DisplayBackground(SavedBackgroundPreview saved,string player,bool verified)
+    {
+        using var stream=new MemoryStream(saved.Inspection.Png);
+        var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;
+        bitmap.StreamSource=stream;bitmap.DecodePixelWidth=Math.Min(1200,saved.Inspection.Background.Width);bitmap.EndInit();bitmap.Freeze();
+        _background=saved.Inspection;_backgroundStamp=saved.Stamp;_backgroundLoadedPath=player;_backgroundVerified=verified;
+        BackgroundPreview.Source=bitmap;
+        BackgroundDiagnostics.Text=(verified?"Verified installed resource.":"Saved inspection — not rechecked against the current game file.")+"\n\n"+_background.Report();
+        BackgroundStatus.Text=$"{_background.Background.Name} • {_background.Background.Width} × {_background.Background.Height} • "+(verified?"Verified installed texture.":"Saved preview. No game scan. Refresh manually after a game update.");
+        BackgroundExportButton.IsEnabled=BackgroundReportButton.IsEnabled=BackgroundRestoreButton.IsEnabled=true;
+        BackgroundApplyButton.IsEnabled=(BackgroundLibraryBox.SelectedItem as BackgroundChoice)?.Path is not null;
+    }
+
+    private async Task LoadSavedBackgroundAsync()
+    {
+        if(_backgroundEditing||_backgroundLoading||BackgroundStatus is null||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
+        string player=GamePathBox.Text;
+        if(string.Equals(_backgroundLoadedPath,player,StringComparison.OrdinalIgnoreCase))return;
+        int generation=++_backgroundGeneration;
+        _backgroundLoading=true;
+        try
+        {
+            if(BackgroundLibraryBox.ItemsSource is null)RefreshBackgroundLibrary();
+            var saved=await Task.Run(()=>BackgroundPreviewCache.Load(BackgroundCachePath(player)));
+            if(generation!=_backgroundGeneration||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
+            _backgroundLoadedPath=player;
+            if(saved is null){BackgroundStatus.Text="No saved background yet. Click Refresh installed background once.";return;}
+            DisplayBackground(saved,player,false);
+        }
+        catch(Exception ex){if(generation==_backgroundGeneration)BackgroundStatus.Text="Saved preview unavailable. Refresh manually: "+ex.Message;}
+        finally{_backgroundLoading=false;}
     }
     private async Task ReadBackgroundAsync(bool force=false)
     {
+        if(!force){await LoadSavedBackgroundAsync();return;}
         if(_backgroundEditing||_backgroundLoading||BackgroundStatus is null||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
         string player=GamePathBox.Text;
         int generation=++_backgroundGeneration;
         _backgroundLoading=true;
         try
         {
-            var file=new FileInfo(GamePathLocator.ResolveUnity3dPath(player));
-            var stamp=(file.Length,file.LastWriteTimeUtc.Ticks);
             if(BackgroundLibraryBox.ItemsSource is null)RefreshBackgroundLibrary();
-            if(!force&&_background is not null&&_backgroundStamp==stamp)return;
-            _background=null;_backgroundStamp=null;BackgroundPreview.Source=null;
-            BackgroundExportButton.IsEnabled=BackgroundReportButton.IsEnabled=BackgroundApplyButton.IsEnabled=BackgroundRestoreButton.IsEnabled=false;
-            BackgroundStatus.Text="Inspecting shared resource file…";
-            var result=await Task.Run(()=>SharedBackgroundReader.Inspect(player));
+            BackgroundApplyButton.IsEnabled=BackgroundRestoreButton.IsEnabled=false;
+            BackgroundStatus.Text="Refreshing installed background…";
+            var result=await Task.Run(()=>
+            {
+                string file=GamePathLocator.ResolveUnity3dPath(player);
+                var stamp=BackgroundFileStamp.Read(file);
+                var inspection=SharedBackgroundReader.Inspect(player);
+                if(stamp!=BackgroundFileStamp.Read(file))throw new IOException("Resource changed during inspection.");
+                var saved=new SavedBackgroundPreview(stamp,inspection);
+                string? warning=null;
+                try{BackgroundPreviewCache.Save(BackgroundCachePath(player),saved);}
+                catch(Exception ex){warning=ex.Message;}
+                return (Saved:saved,Warning:warning);
+            });
             if(generation!=_backgroundGeneration||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
-            file.Refresh();
-            if(stamp!=(file.Length,file.LastWriteTimeUtc.Ticks))throw new IOException("Resource changed during inspection.");
-            using var stream=new MemoryStream(result.Png);
-            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;
-            bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
-            _background=result;_backgroundStamp=stamp;BackgroundPreview.Source=bitmap;
-            BackgroundDiagnostics.Text=result.Report();
-            BackgroundStatus.Text=$"{result.Background.Name} • {result.Background.Width} × {result.Background.Height} • Installed texture.";
-            BackgroundExportButton.IsEnabled=BackgroundReportButton.IsEnabled=BackgroundRestoreButton.IsEnabled=true;
-            BackgroundApplyButton.IsEnabled=(BackgroundLibraryBox.SelectedItem as BackgroundChoice)?.Path is not null;
+            BackgroundLibraryBox.SelectedIndex=0;
+            DisplayBackground(result.Saved,player,true);
+            if(result.Warning is not null)BackgroundStatus.Text+=" Preview cache could not be saved: "+result.Warning;
         }
         catch(Exception ex)
         {
-            if(generation==_backgroundGeneration)BackgroundStatus.Text="Background inspection failed: "+ex.Message;
+            if(generation==_backgroundGeneration)
+            {
+                _backgroundVerified=false;
+                BackgroundStatus.Text="Refresh failed; previous preview may be stale. "+ex.Message;
+                BackgroundDiagnostics.Text="Previous inspection is not verified. Refresh manually.";
+            }
         }
         finally{_backgroundLoading=false;}
     }
@@ -141,18 +182,24 @@ public partial class MainWindow
     private async Task EditBackgroundAsync(string? image)
     {
         string player=GamePathBox.Text;
+        var expectedStamp=_backgroundStamp;
+        var expectedTarget=_background?.Background;
         string backup=Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"background");
         _backgroundEditing=true;SetUiBusy(true);
         BackgroundApplyButton.IsEnabled=BackgroundRestoreButton.IsEnabled=false;
         try
         {
             var progress=new Progress<string>(s=>{BackgroundStatus.Text=s;Status(s);});
-            await Task.Run(()=>SharedBackgroundEditor.Apply(player,image,backup,progress));
+            var result=await Task.Run(()=>SharedBackgroundEditor.Apply(player,image,backup,progress,expectedStamp,expectedTarget));
+            string? warning=null;
+            try{await Task.Run(()=>BackgroundPreviewCache.Save(BackgroundCachePath(player),result));}
+            catch(Exception ex){warning=ex.Message;}
             InvalidateCardSymbols();InvalidateBackground();
             _backgroundEditing=false;
             BackgroundLibraryBox.SelectedIndex=0;
-            await ReadBackgroundAsync(true);
+            DisplayBackground(result,player,true);
             BackgroundStatus.Text=image is null?"Original background texture restored.":"Background replaced; unrelated resources verified.";
+            if(warning is not null)BackgroundStatus.Text+=" Preview cache could not be saved: "+warning;
         }
         catch(Exception ex){BackgroundStatus.Text="Background edit failed: "+ex.Message;}
         finally
@@ -168,7 +215,7 @@ public partial class MainWindow
         if(_background is null)return;
         var dialog=new SaveFileDialog{Filter="PNG (*.png)|*.png",FileName=SharedBackgroundReader.TargetName+".png"};
         if(dialog.ShowDialog(this)!=true)return;
-        try{File.WriteAllBytes(dialog.FileName,_background.Png);BackgroundStatus.Text="Native PNG exported.";}
+        try{File.WriteAllBytes(dialog.FileName,_background.Png);BackgroundStatus.Text=_backgroundVerified?"Native PNG exported.":"Saved native PNG exported (not rechecked against the game).";}
         catch(Exception ex){BackgroundStatus.Text="Export failed: "+ex.Message;}
     }
     private void BackgroundReport_Click(object sender,RoutedEventArgs e)

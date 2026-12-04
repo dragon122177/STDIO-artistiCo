@@ -123,9 +123,11 @@ public static class SharedBackgroundEditor
         }
         finally{am.UnloadAll();}
     }
-    public static void Apply(string playerPath,string? preparedPng,string backupRoot,IProgress<string>? progress=null)
+    public static SavedBackgroundPreview Apply(string playerPath,string? preparedPng,string backupRoot,IProgress<string>? progress=null,BackgroundFileStamp? expectedStamp=null,BackgroundTextureInfo? expectedTarget=null)
     {
         string live=GamePathLocator.ResolveUnity3dPath(playerPath);
+        if(expectedStamp is not null&&BackgroundFileStamp.Read(live)!=expectedStamp)
+            throw new IOException("Background changed since the saved preview. Click Refresh installed background.");
         string key=Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(live).ToUpperInvariant()));
         string backup=Path.Combine(backupRoot,key);
         string token=Guid.NewGuid().ToString("N");
@@ -134,6 +136,8 @@ public static class SharedBackgroundEditor
         progress?.Report("Reading current background and preserving other resources…");
         var current=SharedBackgroundReader.Inspect(playerPath);
         var target=current.Background;
+        if(expectedTarget is not null&&target!=expectedTarget)
+            throw new InvalidDataException("Background identity changed. Refresh before editing.");
         if(Hash(live)!=originalHash)throw new IOException("Shared file changed during inspection.");
         var before=Process(live,target);
         string? stage=null;
@@ -182,7 +186,9 @@ public static class SharedBackgroundEditor
             }
             progress?.Report("Verifying shared file before installation…");
             if(Hash(live)!=originalHash)throw new IOException("Shared file changed; no replacement was installed.");
+            var installedStamp=BackgroundFileStamp.Read(candidate);
             File.Move(candidate,live,true);
+            return new SavedBackgroundPreview(installedStamp,decoded);
         }
         finally
         {
