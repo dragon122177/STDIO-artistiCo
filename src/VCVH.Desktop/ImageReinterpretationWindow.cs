@@ -65,7 +65,7 @@ internal sealed class ImageReinterpretationWindow : Window
         using var small = image.Clone(ctx =>
         {
             if (image.Width > 1200 || image.Height > 1200)
-                ctx.Resize(new ResizeOptions { Size = new SixLabors.ImageSharp.Size(1200,1200), Mode = ResizeMode.Max, Sampler = KnownResamplers.Lanczos3 });
+                ctx.Resize(new ResizeOptions { Size = new SixLabors.ImageSharp.Size(1200,1200), Mode = SixLabors.ImageSharp.Processing.ResizeMode.Max, Sampler = KnownResamplers.Lanczos3 });
         });
         using var stream = new MemoryStream();
         small.Save(stream,new PngEncoder());
