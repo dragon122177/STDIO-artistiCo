@@ -35,13 +35,14 @@ public sealed class CardCatalogUpdater
             return CardCatalogUpdateResult.Fail(extract.Message);
 
         progress?.Report($"Writing {extract.Rows.Count} cards to master catalog…");
-        var written = database.ReplaceMasterCatalog(extract.Rows);
-        progress?.Report($"Catalog updated: {written} cards.");
+        int? changed=cachePath is not null||unified is not null?database.ApplyCatalogDelta(extract.Rows):null;
+        var written=changed.HasValue?extract.Rows.Count:database.ReplaceMasterCatalog(extract.Rows);
+        progress?.Report(changed.HasValue?$"Catalog: {written} cards; {changed.Value} row changes.":$"Catalog updated: {written} cards.");
         return CardCatalogUpdateResult.Ok(
             written,
             extract.CryptoKey,
             extract.IllustCount,
-            extract.BundlesScanned,extract.BundlesCached);
+            extract.BundlesScanned,extract.BundlesCached,changed);
     }
 }
 
@@ -59,11 +60,11 @@ public sealed class CardCatalogUpdateResult
         int cardsWritten,
         int? cryptoKey,
         int illustCount,
-        int bundlesScanned,int bundlesCached=0) =>
+        int bundlesScanned,int bundlesCached=0,int? changes=null) =>
         new()
         {
             Success = true,
-            Message = $"Updated master catalog with {cardsWritten} cards.",
+            Message = changes.HasValue?$"Catalog {cardsWritten} cards; {changes.Value} row operations.":$"Updated master catalog with {cardsWritten} cards.",
             CardsWritten = cardsWritten,
             CryptoKey = cryptoKey,
             IllustCount = illustCount,

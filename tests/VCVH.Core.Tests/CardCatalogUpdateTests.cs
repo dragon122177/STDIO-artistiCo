@@ -178,7 +178,13 @@ VALUES (1, 'Old', 'old', 'aaaaaaaa', 0, 0, 0, 0);";
             });
             Assert.Equal(1, written);
             Assert.Equal(1, db.CountCards());
-
+            var unchanged=new CatalogCardRow {Id=42,Name="Accesscode Talker",Description="[Cyberse/Link/Effect] Link-4",Bundle="abcd1234",DataIndex=99,CardType="Link",CreatedAt=created,LinkMarkers=LinkMarkerMask.Up|LinkMarkerMask.Left|LinkMarkerMask.Right|LinkMarkerMask.Down};
+            Assert.Equal(0,db.ApplyCatalogDelta(new[]{unchanged}));
+            var altered=new CatalogCardRow {Id=42,Name="Updated",Description=unchanged.Description,Bundle=unchanged.Bundle,DataIndex=99,CardType="Link",CreatedAt=created,LinkMarkers=unchanged.LinkMarkers};
+            Assert.Equal(1,db.ApplyCatalogDelta(new[]{altered}));
+            Assert.Equal("Updated",db.GetById(42)!.Name);
+            Assert.Equal(1,db.ApplyCatalogDelta(new[]{unchanged}));
+            Assert.Throws<InvalidDataException>(()=>db.ApplyCatalogDelta(Array.Empty<CatalogCardRow>()));
             var card = db.GetById(42);
             Assert.NotNull(card);
             Assert.Equal("Accesscode Talker", card!.Name);

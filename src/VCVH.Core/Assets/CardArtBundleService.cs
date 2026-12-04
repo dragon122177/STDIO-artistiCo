@@ -1,3 +1,4 @@
+using SixLabors.ImageSharp.Processing;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
 using AssetsTools.NET.Texture;
@@ -25,6 +26,26 @@ public sealed class CardArtBundleService : IDisposable
         using var session = Open(bundlePath, textureName);
         var tex = session.Texture;
         return new TextureInfo(tex.m_Name, tex.m_Width, tex.m_Height, tex.m_TextureFormat, tex.m_MipCount);
+    }
+
+    // Preview-only decoding with the same vertical orientation and pendulum
+    // normalization as the existing export. Caller owns the returned image.
+    public SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32> DecodeCardArtPreview(string bundlePath)
+    {
+        using var session=Open(bundlePath);
+        session.Texture.FillPictureData(session.Assets);
+        var decoded=session.Texture.DecodeTextureRaw(session.Texture.pictureData)
+            ??throw new InvalidDataException("Unable to decode texture.");
+        using var bgra=SixLabors.ImageSharp.Image.LoadPixelData<SixLabors.ImageSharp.PixelFormats.Bgra32>(
+            decoded,session.Texture.m_Width,session.Texture.m_Height);
+        var image=bgra.CloneAs<SixLabors.ImageSharp.PixelFormats.Rgba32>();
+        try
+        {
+            image.Mutate(ctx=>ctx.Flip(SixLabors.ImageSharp.Processing.FlipMode.Vertical));
+            ImagePreparation.NormalizeToCardArtExport(image);
+            return image;
+        }
+        catch{image.Dispose();throw;}
     }
 
     public void ExtractTexturePng(string bundlePath, string outputPngPath, string? textureName = null, bool nativeSize = false)
