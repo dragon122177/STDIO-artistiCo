@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace VCVH.Core.Services;
@@ -131,6 +133,7 @@ public sealed class PersonalTheme
 }
 public sealed class PersonalThemeLibrary
 {
+    [JsonIgnore] public string? RecoveryNotice {get;private set;}
     public string? Active {get;set;}
     public List<PersonalTheme> Themes {get;set;}=new();
     public List<ThemePalette> Palettes {get;set;}=new();
@@ -143,12 +146,94 @@ public sealed class PersonalThemeLibrary
         if(Palettes is null||Palettes.Count>64||Palettes.Any(p=>p is null)||Palettes.Select(p=>p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Palettes.Count)throw new InvalidDataException("Invalid palette library.");
         foreach(var palette in Palettes)palette.Validate();
     }
+    private sealed class CompatibleBoolean : JsonConverter<bool>
+    {
+        public override bool Read(ref Utf8JsonReader reader,Type typeToConvert,JsonSerializerOptions options)
+        {
+            if(reader.TokenType==JsonTokenType.True)return true;
+            if(reader.TokenType==JsonTokenType.False)return false;
+            if(reader.TokenType==JsonTokenType.String)
+            {
+                var value=reader.GetString()?.Trim();
+                if(bool.TryParse(value,out bool parsed))return parsed;
+                if(value=="1")return true;
+                if(value=="0")return false;
+            }
+            if(reader.TokenType==JsonTokenType.Number&&reader.TryGetInt32(out int n)&&(n==0||n==1))return n==1;
+            throw new JsonException("Expected true, false, 1 or 0.");
+        }
+        public override void Write(Utf8JsonWriter writer,bool value,JsonSerializerOptions options)=>writer.WriteBooleanValue(value);
+    }
+    private static readonly JsonSerializerOptions CompatibilityOptions=new(){Converters={new CompatibleBoolean()}};
     public static PersonalThemeLibrary Load(string path)
     {
         if(!File.Exists(path))return new();
         if(new FileInfo(path).Length>1024*1024)throw new InvalidDataException("Theme library too large.");
-        var result=JsonSerializer.Deserialize<PersonalThemeLibrary>(File.ReadAllText(path))??throw new InvalidDataException("Invalid theme library.");
-        result.Validate();return result;
+        byte[] original=File.ReadAllBytes(path);
+        if(original.Length>1024*1024)throw new InvalidDataException("Theme library too large.");
+        try
+        {
+            var result=JsonSerializer.Deserialize<PersonalThemeLibrary>(original)??throw new InvalidDataException("Invalid theme library.");
+            result.Validate();return result;
+        }
+        catch(Exception ex) when(ex is JsonException or InvalidDataException)
+        {
+            // Preserve exact original bytes before changing anything. Never silently discard
+            // an unrecognised value, corrupt preset, or malformed document.
+            var recovered=new PersonalThemeLibrary();
+            int skipped=0;
+            try
+            {
+                using var document=JsonDocument.Parse(original);
+                if(document.RootElement.ValueKind==JsonValueKind.Object)
+                {
+                    if(document.RootElement.TryGetProperty("Themes",out var themes)&&themes.ValueKind==JsonValueKind.Array)
+                    {
+                        foreach(var item in themes.EnumerateArray())
+                        {
+                            try
+                            {
+                                var t=item.Deserialize<PersonalTheme>(CompatibilityOptions)??throw new InvalidDataException("Null theme.");
+                                t.Validate();
+                                if(recovered.Themes.Count>=32||recovered.Themes.Any(x=>x.Name.Equals(t.Name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Duplicate or excess theme.");
+                                recovered.Themes.Add(t);
+                            }
+                            catch(Exception e) when(e is JsonException or InvalidDataException){skipped++;}
+                        }
+                    }
+                    if(document.RootElement.TryGetProperty("Palettes",out var palettes)&&palettes.ValueKind==JsonValueKind.Array)
+                    {
+                        foreach(var item in palettes.EnumerateArray())
+                        {
+                            try
+                            {
+                                var p=item.Deserialize<ThemePalette>(CompatibilityOptions)??throw new InvalidDataException("Null palette.");
+                                p.Validate();
+                                if(recovered.Palettes.Count>=64||recovered.Palettes.Any(x=>x.Name.Equals(p.Name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Duplicate or excess palette.");
+                                recovered.Palettes.Add(p);
+                            }
+                            catch(Exception e) when(e is JsonException or InvalidDataException){skipped++;}
+                        }
+                    }
+                }
+            }
+            catch(JsonException){skipped++;}
+            if(recovered.Themes.Count==0)recovered.Themes.Add(PersonalTheme.NeonIdol());
+            // Always reopen in classic mode after recovery, allowing explicit activation.
+            recovered.Active=null;
+            string backup=path+".recovery-"+Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant()+".json";
+            if(!File.Exists(backup))
+            {
+                using var output=new FileStream(backup,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                output.Write(original);output.Flush(true);
+            }
+            if(!File.ReadAllBytes(backup).AsSpan().SequenceEqual(original))throw new IOException("Cannot verify original theme recovery copy.");
+            // Do not overwrite changes made by another process while recovering.
+            if(!File.ReadAllBytes(path).AsSpan().SequenceEqual(original))throw new IOException("Theme library changed during recovery.");
+            recovered.Save(path);
+            recovered.RecoveryNotice=$"Theme settings recovered. {skipped} invalid preset(s) skipped; original preserved at {backup}. Classic appearance is active.";
+            return recovered;
+        }
     }
     public void Save(string path)
     {

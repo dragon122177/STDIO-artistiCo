@@ -16,6 +16,7 @@ public partial class MainWindow
         try
         {
             var library=PersonalThemeLibrary.Load(PersonalThemeVisuals.LibraryPath);
+            if(library.RecoveryNotice is string notice){Status(notice);return;}
             if(library.Active is not null)ApplyPersonalTheme(library.Themes.Single(t=>t.Name==library.Active));
             else if(!File.Exists(PersonalThemeVisuals.LibraryPath))
             {
@@ -134,6 +135,7 @@ public partial class MainWindow
             var library=PersonalThemeLibrary.Load(PersonalThemeVisuals.LibraryPath);
             var labels=ThemeTabs().ToDictionary(t=>t.Name,t=>t.Header?.ToString()??t.Name);
             var dialog=new PersonalThemeWindow(this,library,labels);
+            if(library.RecoveryNotice is string notice)MessageBox.Show(this,notice,"Theme settings recovered",MessageBoxButton.OK,MessageBoxImage.Information);
             if(dialog.ShowDialog()!=true)return;
             var previous=_personalTheme?.Clone();
             try
