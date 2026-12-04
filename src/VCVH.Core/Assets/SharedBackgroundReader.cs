@@ -54,9 +54,10 @@ public static class SharedBackgroundReader
         (328,"VideoPlayer",false),(329,"VideoClip",true),(213,"Sprite",false)
     };
 
-    public static BackgroundInspection Inspect(string playerPath)
+    public static BackgroundInspection Inspect(string playerPath)=>InspectFile(GamePathLocator.ResolveUnity3dPath(playerPath));
+
+    public static BackgroundInspection InspectFile(string path)
     {
-        string path=GamePathLocator.ResolveUnity3dPath(playerPath);
         var stamp=new FileInfo(path);
         long length=stamp.Length,modified=stamp.LastWriteTimeUtc.Ticks;
         var am=new AssetsManager();

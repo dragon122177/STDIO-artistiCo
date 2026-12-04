@@ -483,12 +483,21 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <StackPanel>
             <TextBlock Text="Shared background" FontSize="18" FontWeight="SemiBold"/>
-            <TextBlock Text="Inspect the fixed menu background independently of monster wallpapers. This phase is read-only." TextWrapping="Wrap" Margin="0,4,0,8"/>
+            <TextBlock Text="Edit the fixed menu background independently of monster wallpapers. Animation diagnostics remain read-only." TextWrapping="Wrap" Margin="0,4,0,8"/>
             <WrapPanel Margin="0,0,0,8">
               <Button Content="Read background" Click="BackgroundRead_Click"/>
               <Button x:Name="BackgroundExportButton" Content="Extract native PNG…" Click="BackgroundExport_Click" IsEnabled="False"/>
               <Button x:Name="BackgroundReportButton" Content="Export diagnostics…" Click="BackgroundReport_Click" IsEnabled="False"/>
+              <Button Content="Open library" Click="BackgroundFolder_Click"/>
+              <Button Content="Add images…" Click="BackgroundImport_Click"/>
+              <Button Content="Refresh library" Click="BackgroundRefresh_Click"/>
+              <Button x:Name="BackgroundApplyButton" Content="Adjust / Apply…" Click="BackgroundApply_Click" IsEnabled="False"/>
+              <Button x:Name="BackgroundRestoreButton" Content="Restore background" Click="BackgroundRestore_Click" IsEnabled="False"/>
             </WrapPanel>
+            <DockPanel Margin="0,0,0,8">
+              <TextBlock Text="Background library" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <ComboBox x:Name="BackgroundLibraryBox" DisplayMemberPath="Name" SelectionChanged="BackgroundLibrary_Changed" MinWidth="240"/>
+            </DockPanel>
           </StackPanel>
           <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
@@ -941,7 +950,7 @@
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.25"
+                <TextBlock x:Name="AboutVersionText" Text="Version 0.5.26"
                            Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>

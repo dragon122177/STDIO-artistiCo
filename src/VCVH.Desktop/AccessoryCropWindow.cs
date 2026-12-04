@@ -20,6 +20,7 @@ internal sealed class AccessoryCropWindow : Window
     private readonly SharpImage _previewSource;
     private readonly bool _sleeve;
     private readonly bool _frameOnly;
+    private readonly int _targetWidth,_targetHeight;
     private readonly SleeveFrameLibrary _library=new();
     private readonly ComboBox _frames=new(){MinWidth=210,DisplayMemberPath="Label"};
     private readonly Slider _opacity=new(){Minimum=0,Maximum=100,Value=100,Width=220};
@@ -39,9 +40,11 @@ internal sealed class AccessoryCropWindow : Window
     private readonly string _output;
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0)
     {
-        Owner=owner;Title=frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
+        bool background=backgroundWidth>0&&backgroundHeight>0;
+        _targetWidth=background?backgroundWidth:512;_targetHeight=background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
+        Owner=owner;Title=background?"Adjust background":frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
         Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         Background=owner.Background;Foreground=owner.Foreground;
@@ -64,7 +67,7 @@ internal sealed class AccessoryCropWindow : Window
         DockPanel.SetDock(scroll,Dock.Right);root.Children.Add(scroll);
         if(!frameOnly)
         {
-        panel.Children.Add(new TextBlock{Text=sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        panel.Children.Add(new TextBlock{Text=background?$"Native background · {_targetWidth} × {_targetHeight}":sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
         _mode.Items.Add("Stretch (no crop)");
@@ -77,7 +80,7 @@ internal sealed class AccessoryCropWindow : Window
         reset.Click+=(_,_)=>{_zoom.Value=1;_x.Value=0;_y.Value=0;};
         panel.Children.Add(reset);
         panel.Children.Add(_info);
-        panel.Children.Add(new TextBlock{Text=sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
+        panel.Children.Add(new TextBlock{Text=background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
         if(sleeve) BuildFrameControls(panel);
@@ -93,7 +96,7 @@ internal sealed class AccessoryCropWindow : Window
         _preview.MouseMove+=(_,e)=>{
             if(_drag is not System.Windows.Point p)return;
             var next=e.GetPosition(_preview);
-            int tw=512,th=_sleeve?AccessoryFraming.SleeveDisplayHeight:512;
+            int tw=_targetWidth,th=_targetHeight;
             var rect=AccessoryFraming.CropRectangle(_source.Width,_source.Height,tw,th,_zoom.Value,_x.Value,_y.Value);
             double displayScale=Math.Min(_preview.ActualWidth/tw,_preview.ActualHeight/th);
             if(displayScale>0)
@@ -199,7 +202,9 @@ internal sealed class AccessoryCropWindow : Window
             }
             catch{artwork.Dispose();throw;}
         }
-        artwork=AccessoryFraming.Render(preview?_previewSource:_source,512,_sleeve?AccessoryFraming.SleeveDisplayHeight:512,Mode,_zoom.Value,_x.Value,_y.Value);
+        double scale=preview?Math.Min(1,1000d/Math.Max(_targetWidth,_targetHeight)):1;
+        int w=Math.Max(1,(int)Math.Round(_targetWidth*scale)),h=Math.Max(1,(int)Math.Round(_targetHeight*scale));
+        artwork=AccessoryFraming.Render(preview?_previewSource:_source,w,h,Mode,_zoom.Value,_x.Value,_y.Value);
         try
         {
             if(_sleeve&&_selectedFrame is not null)AccessoryFraming.ApplySleeveFrame(artwork,_selectedFrame,(float)(_opacity.Value/100));
