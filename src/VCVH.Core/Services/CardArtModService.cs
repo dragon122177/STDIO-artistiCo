@@ -64,9 +64,12 @@ public sealed class CardArtModService : IDisposable
             return CardArtReplacementResult.Fail(validation.Error ?? "Invalid image.");
 
         string? backupPath = null;
+        bool normalArt = !IsLiveOverFrameTexture(card.IsOverframe, info.Width, info.Height);
+        string? staged = null;
         try
         {
             var backupCreated = false;
+            string? beforeHash = normalArt ? InstalledModIntegrity.Hash(bundlePath) : null;
             if (createBackup)
             {
                 // One-time bundle snapshot of whatever is live before overwrite (never clobber).
@@ -98,7 +101,26 @@ public sealed class CardArtModService : IDisposable
             }
 
             // Keeps live Texture2D width/height (Pendulum canvas or normal 512×512).
-            _bundleService.ReplaceTexture(bundlePath, replacementImagePath, packer);
+            string? trackingWarning = null;
+            if (normalArt)
+            {
+                // Stage on the same volume; never roll back a patch with an old backup.
+                staged = bundlePath + ".vcvh-" + Guid.NewGuid().ToString("N") + ".tmp";
+                File.Copy(bundlePath, staged);
+                if (InstalledModIntegrity.Hash(staged) != beforeHash) throw new IOException("Bundle changed before staging.");
+                _bundleService.ReplaceTexture(staged, replacementImagePath, packer);
+                string appliedHash = InstalledModIntegrity.Hash(staged);
+                if (InstalledModIntegrity.Hash(bundlePath) != beforeHash) throw new IOException("Bundle changed during staging.");
+                File.Move(staged, bundlePath, true);
+                try
+                {
+                    var integrity = new InstalledModIntegrity(playerDataPath, _backupService.RootDirectory);
+                    integrity.RecordBatch(new[] { new InstalledModIntegrity.Applied("Card art", card.Bundle, card.DisplayName,
+                        card.Bundle, appliedHash, beforeHash!, backupPath is not null ? InstalledModIntegrity.Hash(backupPath) : null, replacementImagePath) });
+                }
+                catch (Exception ex) { trackingWarning = " Applied, but integrity history could not be saved: " + ex.Message; }
+            }
+            else _bundleService.ReplaceTexture(bundlePath, replacementImagePath, packer);
 
             // OF Auto-create / Preview previously preferred a stale *-overframe.png (or the
             // pre-replace bundle backup). Drop the OF pre-art snapshot so the next OF run
@@ -118,11 +140,11 @@ public sealed class CardArtModService : IDisposable
                     : " Existing backup kept.";
             }
 
-            return CardArtReplacementResult.Ok(msg, bundlePath, backupPath);
+            return CardArtReplacementResult.Ok(msg + trackingWarning, bundlePath, backupPath);
         }
         catch (Exception ex)
         {
-            if (backupPath is not null)
+            if (!normalArt && backupPath is not null)
             {
                 try { _backupService.TryRestoreBundleFile(bundlePath, card.Bundle); }
                 catch { /* best effort */ }
@@ -130,14 +152,20 @@ public sealed class CardArtModService : IDisposable
 
             return CardArtReplacementResult.Fail($"Replacement failed: {ex.Message}");
         }
+        finally { if (staged is not null && File.Exists(staged)) try { File.Delete(staged); } catch { } }
     }
 
     public bool RestoreCardArt(string playerDataPath, CardRecord card, CardDatabase? database = null)
     {
         var bundlePath = BundlePathResolver.ResolveExistingBundlePath(playerDataPath, card.Bundle);
+        var integrity = new InstalledModIntegrity(playerDataPath, _backupService.RootDirectory);
+        integrity.AssertRestoreAllowed(card.Bundle, _backupService.GetBundleBackupPath(card.Bundle));
         var ok = _backupService.TryRestoreBundleFile(bundlePath, card.Bundle);
         if (ok)
+        {
+            integrity.MarkRestored(new[] { card.Bundle });
             database?.SetHasBackup(card.Id, true);
+        }
         return ok;
     }
 
