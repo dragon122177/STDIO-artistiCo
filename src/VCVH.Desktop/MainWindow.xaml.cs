@@ -284,6 +284,7 @@ public partial class MainWindow : Window
         GamePathBox.Text = path;
         InvalidateAccessoryDiscovery();
         InvalidateCardSymbols();
+        InvalidateBackground();
         StartResourceChangeWatch(path);
         try { _database?.SetStoredGamePath(path); } catch { /* read-only ok */ }
         _ofGateReady = false;
@@ -1574,6 +1575,8 @@ public partial class MainWindow : Window
         if (!IsLoaded)
             return;
 
+        if (ReferenceEquals(e.Source, MainTabs) && BackgroundTab is not null && ReferenceEquals(MainTabs.SelectedItem, BackgroundTab))
+            _ = ReadBackgroundAsync();
         if (ReferenceEquals(e.Source, MainTabs) && CardSymbolsTab is not null && ReferenceEquals(MainTabs.SelectedItem, CardSymbolsTab))
         {
             _ = LoadCardSymbolsAsync();
@@ -2828,6 +2831,7 @@ public partial class MainWindow : Window
         StopResourceChangeWatch();
         CancelAccessoryDiscovery();
         InvalidateCardSymbols();
+        InvalidateBackground();
         _cardArtThumbLoader.Dispose();
         _ofCardThumbLoader.Dispose();
         _cardSearchDebounceTimer.Stop();
