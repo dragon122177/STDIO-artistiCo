@@ -192,6 +192,11 @@ public partial class MainWindow
             var info=SafeImage.Identify(dialog.FileName);
             if((long)info.Width*info.Height>100_000_000)throw new InvalidDataException("Image exceeds the 100 megapixel editing limit.");
             using var source=SafeImage.Load<Rgba32>(dialog.FileName);
+            if(CardCaseVariants.IsCardCase(group.Category))
+            {
+                await ReplaceCardCaseOrientationAsync(group,targets,source);
+                return;
+            }
             bool sleeve=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
             var crop=new AccessoryCropWindow(this,source,sleeve,temp,cardCase:CardCaseVariants.IsCardCase(group.Category),
                 nativeSleeveWidth:sleeve?targets[0].Width:0,nativeSleeveHeight:sleeve?targets[0].Height:0,caseOrientation:group.Category);
@@ -203,6 +208,59 @@ public partial class MainWindow
         }
         catch(Exception ex){AccessoryStatusText.Text="Image preparation failed: "+ex.Message;}
         finally{try{File.Delete(temp);}catch{}}
+    }
+
+    private async Task ReplaceCardCaseOrientationAsync(AccessoryGroup group,AccessoryTexture[] targets,
+        SixLabors.ImageSharp.Image<Rgba32> source)
+    {
+        string player=GamePathBox.Text;
+        string backup=Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"accessories");
+        string folder=Path.Combine(Path.GetTempPath(),"vcvh-case-slots-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var images=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            _accessoryEditing=true;
+            foreach(var target in targets.OrderBy(t=>CardCaseVariants.Slot(t.Category,t.Name,t.Width,t.Height)=="Small"?0:targetSlot(t)))
+            {
+                string slot=CardCaseVariants.Slot(target.Category,target.Name,target.Width,target.Height)!;
+                string reference=Path.Combine(folder,target.Bundle+"-reference.png");
+                string output=Path.Combine(folder,target.Bundle+".png");
+                bool original;
+                SetUiBusy(true);
+                try{original=await Task.Run(()=>AccessoryEditService.ExtractCardCaseReference(player,target,backup,reference));}
+                finally{SetUiBusy(false);}
+                var bitmap=new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();bitmap.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                using(var stream=File.OpenRead(reference)){bitmap.StreamSource=stream;bitmap.EndInit();}
+                bitmap.Freeze();
+                var crop=new AccessoryCropWindow(this,source,false,output,cardCase:true,
+                    caseOrientation:$"{group.Category} / {slot} ({images.Count+1}/{targets.Length})",
+                    caseWidth:target.Width,caseHeight:target.Height,caseReference:bitmap,originalReference:original);
+                if(crop.ShowDialog()!=true)return;
+                images.Add(target.Bundle,output);
+            }
+            if(MessageBox.Show(this,$"Apply {images.Count} individually framed native textures for {group.Label}? Close the game before continuing. Existing original backups are retained.",
+                "Card case",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            if(!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Installation changed.");
+            AccessoryEditButtons.IsEnabled=false;AccessoryList.IsEnabled=false;
+            SetUiBusy(true);
+            try
+            {
+                await Task.Run(()=>AccessoryEditService.ExecuteCardCaseOrientation(player,group,images,backup));
+                AccessoryStatusText.Text="All selected native slots independently replaced and pixel-verified.";
+            }
+            finally{SetUiBusy(false);AccessoryEditButtons.IsEnabled=true;AccessoryList.IsEnabled=true;}
+        }
+        finally
+        {
+            _accessoryEditing=false;
+            try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            if(string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))
+                AccessorySelection_Changed(AccessoryList,null!);
+        }
+        static int targetSlot(AccessoryTexture t)=>CardCaseVariants.Slot(t.Category,t.Name,t.Width,t.Height)=="Medium"?1:2;
     }
 
     private async void AccessoryAddFrame_Click(object sender,RoutedEventArgs e)

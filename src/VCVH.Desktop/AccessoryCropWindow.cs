@@ -22,6 +22,9 @@ internal sealed class AccessoryCropWindow : Window
     private readonly bool _frameOnly;
     private readonly bool _cardCase;
     private readonly Canvas _safeOverlay=new(){IsHitTestVisible=false};
+    private readonly WpfImage _caseReference=new(){Stretch=System.Windows.Media.Stretch.Uniform,IsHitTestVisible=false,Opacity=0.45,Visibility=Visibility.Collapsed};
+    private readonly bool _nativeCaseSlot;
+    private readonly bool _originalReference;
     private readonly ComboBox _casePreviewMode=new(){SelectedIndex=1};
     private readonly Slider _safeTop=new(){Minimum=0,Maximum=40,Value=20,TickFrequency=1};
     private readonly Slider _safeSide=new(){Minimum=0,Maximum=25,Value=8,TickFrequency=1};
@@ -55,10 +58,12 @@ internal sealed class AccessoryCropWindow : Window
     private RenderSettings CaptureSettings()=>new(Mode,_zoom.Value,_x.Value,_y.Value,(float)(_opacity.Value/100),_reinterpretPixels.IsChecked==true);
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0,bool wallpaper=false,string? caseOrientation=null)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0,bool wallpaper=false,string? caseOrientation=null,int caseWidth=0,int caseHeight=0,BitmapSource? caseReference=null,bool originalReference=false)
     {
         bool background=backgroundWidth>0&&backgroundHeight>0;
-        _targetWidth=background?backgroundWidth:512;_targetHeight=background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
+        _nativeCaseSlot=cardCase&&caseWidth>0&&caseHeight>0;
+        _originalReference=originalReference;_caseReference.Source=caseReference;
+        _targetWidth=_nativeCaseSlot?caseWidth:background?backgroundWidth:512;_targetHeight=_nativeCaseSlot?caseHeight:background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
         Owner=owner;Title=wallpaper?"Customize wallpaper layer":background?"Adjust background":frameOnly?"Add sleeve frame":sleeve?"Adjust sleeve — card preview":cardCase?"Adjust card case":"Adjust profile icon";
         Width=800;Height=760;MinWidth=640;MinHeight=560;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
@@ -84,7 +89,7 @@ internal sealed class AccessoryCropWindow : Window
         DockPanel.SetDock(scroll,Dock.Right);root.Children.Add(scroll);
         if(!frameOnly)
         {
-        panel.Children.Add(new TextBlock{Text=wallpaper?$"Native wallpaper layer · {_targetWidth} × {_targetHeight}":background?$"Native background · {_targetWidth} × {_targetHeight}":sleeve?"Sleeve display ratio":cardCase?"Card case texture (square)":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        panel.Children.Add(new TextBlock{Text=wallpaper?$"Native wallpaper layer · {_targetWidth} × {_targetHeight}":background?$"Native background · {_targetWidth} × {_targetHeight}":sleeve?"Sleeve display ratio":cardCase?$"Card case texture · {_targetWidth} × {_targetHeight}":"Square icon crop",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
         _mode.Items.Add("Stretch (no crop)");
@@ -99,7 +104,7 @@ internal sealed class AccessoryCropWindow : Window
         panel.Children.Add(reset);
         panel.Children.Add(_info);
         if(cardCase)BuildCaseGuide(panel,caseOrientation);
-        panel.Children.Add(new TextBlock{Text=wallpaper?"Fit preserves the whole image and transparent margins. Use Cover to crop and zoom or Stretch to fill the native texture. The game retains its existing placement, sprite geometry and motion.":background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
+        panel.Children.Add(new TextBlock{Text=wallpaper?"Fit preserves the whole image and transparent margins. Use Cover to crop and zoom or Stretch to fill the native texture. The game retains its existing placement, sprite geometry and motion.":background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"Adjust this native slot independently. Compare the original outline and transparent margins; the game still uses its existing sprite geometry.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
         if(!frameOnly&&(wallpaper||cardCase||(sleeve&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)))
@@ -111,7 +116,7 @@ internal sealed class AccessoryCropWindow : Window
         }
         if(sleeve) BuildFrameControls(panel);
         var previewHost=new Grid();previewHost.Children.Add(_preview);
-        if(cardCase){previewHost.Children.Add(_safeOverlay);_preview.SizeChanged+=(_,_)=>DrawCaseGuide();}
+        if(cardCase){previewHost.Children.Add(_caseReference);previewHost.Children.Add(_safeOverlay);_preview.SizeChanged+=(_,_)=>DrawCaseGuide();}
         var frame=new Border{Background=System.Windows.Media.Brushes.DimGray,Padding=new Thickness(8),Child=previewHost};
         root.Children.Add(frame);Content=root;
         _mode.SelectionChanged+=(_,_)=>{UpdateMovementControls();Queue();};
@@ -158,15 +163,34 @@ internal sealed class AccessoryCropWindow : Window
         panel.Children.Add(new TextBlock{Text="Card case • "+(orientation??"selected orientation"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
         _casePreviewMode.Items.Add("Texture only");
         _casePreviewMode.Items.Add("Safe area guide");
-        _casePreviewMode.Items.Add("Compact crop simulation (approx.)");
+        _casePreviewMode.Items.Add("Manual crop guide (approx.)");
         _casePreviewMode.SelectedIndex=1;
         panel.Children.Add(_casePreviewMode);
+        if(_caseReference.Source is not null)
+        {
+            var compare=new CheckBox{Content=_originalReference?"Overlay original texture":"Overlay installed reference (unverified)",IsChecked=true,Margin=new Thickness(0,5,0,3)};
+            var opacity=new Slider{Minimum=0,Maximum=100,Value=45};
+            compare.Checked+=(_,_)=>_caseReference.Visibility=Visibility.Visible;
+            compare.Unchecked+=(_,_)=>_caseReference.Visibility=Visibility.Collapsed;
+            opacity.ValueChanged+=(_,_)=>_caseReference.Opacity=opacity.Value/100;
+            _caseReference.Visibility=Visibility.Visible;
+            panel.Children.Add(compare);panel.Children.Add(new TextBlock{Text="Reference opacity"});panel.Children.Add(opacity);
+            _casePreviewMode.SelectedIndex=0;
+        }
         panel.Children.Add(new TextBlock{Text="Adjustable guide · top / sides / bottom (%)",TextWrapping=TextWrapping.Wrap});
         panel.Children.Add(new TextBlock{Text="Top"});panel.Children.Add(_safeTop);
         panel.Children.Add(new TextBlock{Text="Sides"});panel.Children.Add(_safeSide);
         panel.Children.Add(new TextBlock{Text="Bottom"});panel.Children.Add(_safeBottom);
         var place=new Button{Content="Adjust artwork inside safe area",Margin=new Thickness(0,6,0,4)};
-        place.Click+=(_,_)=>{_mode.SelectedIndex=3;_zoom.Value=0.72;_x.Value=0;_y.Value=0.35;};
+        place.Click+=(_,_)=>{
+            _mode.SelectedIndex=3;
+            double scale=Math.Min(1-_safeSide.Value/50,1-(_safeTop.Value+_safeBottom.Value)/100);
+            _zoom.Value=Math.Clamp(scale,_zoom.Minimum,_zoom.Maximum);
+            _x.Value=0;
+            var rect=AccessoryFraming.PlacementRectangle(_source.Width,_source.Height,_targetWidth,_targetHeight,_zoom.Value,0,0);
+            double offset=_targetHeight*(_safeTop.Value-_safeBottom.Value)/200;
+            _y.Value=Math.Abs(_targetHeight-rect.Height)>0?Math.Clamp(2*offset/Math.Abs(_targetHeight-rect.Height),-1,1):0;
+        };
         panel.Children.Add(place);
         panel.Children.Add(new TextBlock{Text="Drag the artwork and use the mouse wheel in Place mode. Green outline = advisory safe region. Adjust margins to match your game screen. This is not a measured Unity sprite mask; actual clipping varies. Guides never export.",TextWrapping=TextWrapping.Wrap});
         _casePreviewMode.SelectionChanged+=(_,_)=>DrawCaseGuide();
@@ -313,7 +337,7 @@ internal sealed class AccessoryCropWindow : Window
             }
             // Card cases have several native sizes. Preview only here; the service
             // applies the filter once, independently to each final native texture.
-            if(((_cardCase&&preview)||_wallpaper)&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
+            if(((_cardCase&&(preview||_nativeCaseSlot))||_wallpaper)&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
             return artwork;
         }
         catch{artwork.Dispose();throw;}
@@ -348,7 +372,7 @@ internal sealed class AccessoryCropWindow : Window
             if(!_closed&&!_saving&&revision==_previewRevision)
             {
                 _preview.Source=bitmap;DrawCaseGuide();
-                _info.Text=$"Source: {_source.Width} × {_source.Height}\\nZoom: {settings.Zoom:F2}×";
+                _info.Text=$"Source: {_source.Width} × {_source.Height}\nZoom: {settings.Zoom:F2}×";
             }
         }
         catch(Exception ex){if(!_closed&&revision==_previewRevision)_frameInfo.Text=ex.Message;}
