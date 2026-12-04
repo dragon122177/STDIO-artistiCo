@@ -531,6 +531,7 @@
               <Button x:Name="WallpaperExtractButton" Content="Extract native PNG" Click="WallpaperExtract_Click" IsEnabled="False"/>
               <Button Content="Open extracted folder" Click="WallpaperOpenExtracted_Click"/>
               <Button x:Name="WallpaperEditButton" Content="Customize / Apply" Click="WallpaperEdit_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperQueueButton" Content="Add to ZIP" Click="WallpaperQueue_Click" IsEnabled="False" ToolTip="Add the installed layer or editable layers of the selected region to Mod pack/unpack"/>
               <Button x:Name="WallpaperZipButton" Content="Customize / Export ZIP" Click="WallpaperZip_Click" IsEnabled="False"/>
               <Button x:Name="WallpaperRestoreButton" Content="Restore original" Click="WallpaperRestore_Click" IsEnabled="False"/>
             </WrapPanel>

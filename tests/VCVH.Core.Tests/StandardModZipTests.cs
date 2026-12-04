@@ -34,6 +34,24 @@ public class StandardModZipTests
     }
 
     [Fact]
+    public void WallpaperLayersShareTheStandardQueueWithoutOverwritingEachOther()
+    {
+        var first=new VCVH.Core.Data.WallpaperTexture("0152","TCG","WallPaper0152_1","c9b10bbf","unused",1480,1172,true);
+        var second=new VCVH.Core.Data.WallpaperTexture("0152","TCG","WallPaper0152_2","50b85a05","unused",960,960,true);
+        var a=StandardModItem.Wallpaper(first,"Whisker Blitzclique");
+        var b=StandardModItem.Wallpaper(second,"Whisker Blitzclique");
+        Assert.NotEqual(a.Id,b.Id);
+        var card=new StandardModItem("Card","42","Card",new[]{new StandardModFile("aabbccdd",null,0,0)});
+        StandardModZip.ValidateSelection(new[]{a,b,card});
+        var readme=StandardModZip.BuildReadme("Pack",new[]{a,b,card});
+        Assert.Contains("Whisker Blitzclique",readme);
+        Assert.Contains(first.Bundle,readme);Assert.Contains(second.Bundle,readme);
+        Assert.Throws<InvalidDataException>(()=>StandardModZip.ValidateSelection(new[]{a,a}));
+        Assert.Throws<InvalidDataException>(()=>StandardModItem.Wallpaper(first with {Editable=false}));
+        Assert.Throws<InvalidDataException>(()=>StandardModZip.ValidateSelection(new[]{a with {Id="0152/TCG/aaaaaaaa"}}));
+    }
+
+    [Fact]
     public void RejectsOverframeAndDuplicateBundle()
     {
         Assert.Throws<InvalidDataException>(()=>StandardModItem.Card(new CardRecord{IsOverframe=true}));

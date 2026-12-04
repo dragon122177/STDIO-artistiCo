@@ -37,7 +37,7 @@ public partial class MainWindow
         if(WallpaperList is null)return;
         _wallpaperNames.Clear();WallpaperList.ItemsSource=Array.Empty<WallpaperGroup>();
         WallpaperPreview.Source=null;WallpaperDetail.Text="";
-        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=false;
+        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=WallpaperQueueButton.IsEnabled=false;
         WallpaperStatus.Text="Find wallpapers in the selected installation.";
     }
     private string WallpaperIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","WallpaperCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
@@ -126,7 +126,7 @@ public partial class MainWindow
         int generation=++_wallpaperGeneration;
         if(WallpaperPreview is null)return;
         WallpaperPreview.Source=null;
-        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=false;
+        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=WallpaperQueueButton.IsEnabled=false;
         var selection=WallpaperList.SelectedItem;
         var item=selection as WallpaperTexture;
         var variant=selection as WallpaperVariant;
@@ -136,6 +136,7 @@ public partial class MainWindow
             if(group.Variants.Length==1)variant=group.Variants[0];else return;
         }
         if(item is null&&variant is null)return;
+        WallpaperQueueButton.IsEnabled=item?.Editable==true||variant?.Layers.Any(t=>t.Editable)==true;
         string player=GamePathBox.Text;
         WallpaperDetail.Text=item is not null?$"Wallpaper {item.Id} / {item.Region}\n{item.TreeLabel}\n"+(item.Editable?"Isolated texture candidate":"Inspection only"):
             variant!.Label+"\nLoading group preview…";
@@ -221,6 +222,30 @@ public partial class MainWindow
         var bitmap=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
         bitmap.Render(visual);bitmap.Freeze();return (bitmap,note);
     }
+    private void WallpaperQueue_Click(object sender,RoutedEventArgs e)
+    {
+        if(_wallpaperWorking||_wallpaperScan is not null||_uiBusyDepth>0)return;
+        try
+        {
+            var selection=WallpaperList.SelectedItem;
+            WallpaperTexture[] all=selection switch
+            {
+                WallpaperTexture texture=>new[]{texture},
+                WallpaperVariant variant=>variant.Layers.ToArray(),
+                WallpaperGroup group when group.Variants.Length==1=>group.Variants[0].Layers.ToArray(),
+                _=>Array.Empty<WallpaperTexture>()
+            };
+            var eligible=all.Where(t=>t.Editable).ToArray();
+            if(eligible.Length==0)throw new InvalidDataException("Select an editable layer or a region with editable layers.");
+            if(all.Length>1&&MessageBox.Show(this,$"Add {eligible.Length} currently installed layer bundle(s) to your existing mod ZIP list? {all.Length-eligible.Length} read-only layer(s) are excluded. Only selected region textures are included, not Unity effects.",
+                "Add wallpapers to ZIP",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            var items=eligible.Select(t=>StandardModItem.Wallpaper(t,_wallpaperNames.GetValueOrDefault(t.Id))).ToArray();
+            QueueStandardItems(items);
+            WallpaperStatus.Text=$"{items.Length} wallpaper layer(s) added to Mod pack/unpack. Current game bundles are read when exporting.";
+        }
+        catch(Exception ex){WallpaperStatus.Text="Add to ZIP failed: "+ex.Message;}
+    }
+
     private async void WallpaperExtract_Click(object sender,RoutedEventArgs e)
     {
         if(_wallpaperWorking||_wallpaperScan is not null||_uiBusyDepth>0||WallpaperList.SelectedItem is not WallpaperTexture item)return;

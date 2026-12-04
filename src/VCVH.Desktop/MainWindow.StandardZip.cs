@@ -21,13 +21,16 @@ public partial class MainWindow
         StandardZipStatus.Text=$"{_standardZipQueue.Count} resources queued.";
     }
 
-    private void QueueStandardItem(StandardModItem item)
+    private void QueueStandardItem(StandardModItem item)=>QueueStandardItems(new[]{item});
+    private void QueueStandardItems(IReadOnlyList<StandardModItem> items)
     {
-        var updated=_standardZipQueue.Where(x=>x.Category!=item.Category||x.Id!=item.Id).Append(item).ToArray();
+        if(items.Count==0)throw new InvalidDataException("No eligible resources selected.");
+        var keys=items.Select(x=>(x.Category,x.Id)).ToHashSet();
+        var updated=_standardZipQueue.Where(x=>!keys.Contains((x.Category,x.Id))).Concat(items).ToArray();
         StandardModZip.ValidateSelection(updated);
         _standardZipQueue.Clear();_standardZipQueue.AddRange(updated);
         RefreshStandardZipList();
-        Status($"Added to ZIP: {item.Name} ({_standardZipQueue.Count} resources)");
+        Status($"Added to ZIP: {items.Count} resource(s) ({_standardZipQueue.Count} total)");
     }
     private void AddCardToZip_Click(object sender,RoutedEventArgs e)
     {
@@ -59,7 +62,7 @@ public partial class MainWindow
 
     private async void StandardZipExport_Click(object sender,RoutedEventArgs e)
     {
-        if(_uiBusyDepth>0||_accessoryEditing||_accessoryScan is not null)return;
+        if(_uiBusyDepth>0||_accessoryEditing||_accessoryScan is not null||_wallpaperWorking||_wallpaperScan is not null)return;
         if(_standardZipQueue.Count==0){StandardZipStatus.Text="Add resources to the ZIP first.";return;}
         string player=GamePathBox.Text,description=StandardZipDescription.Text,notes=StandardZipNotes.Text;
         var items=_standardZipQueue.ToArray();
