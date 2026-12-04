@@ -10,6 +10,18 @@ public class PersonalThemeTests
         try{new PersonalThemeLibrary{Active=theme.Name,Themes=new(){theme}}.Save(file);var loaded=PersonalThemeLibrary.Load(file);Assert.Equal("Chibi",loaded.Active);Assert.Equal("#FF44CC",loaded.Themes[0].Colors["AccentBrush"]);Assert.Equal(theme.Buttons["CardArtTab"].Hover,loaded.Themes[0].Buttons["CardArtTab"].Hover);}
         finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
     }
+    [Fact] public void PopOutReservesBothImageStatesAndPersists()
+    {
+        var t=PersonalTheme.Create();var b=t.Buttons["CardArtTab"];b.PopOut=true;b.Width=100;b.Height=45;b.IconWidth=140;b.IconHeight=160;b.OffsetX=-50;b.OffsetY=-20;
+        var g=ThemePopOutLayout.Calculate(b,true);
+        Assert.True(g.ImageX>=0&&g.ImageY>=0&&g.HoverY>=0);
+        Assert.True(g.ImageX+g.HoverWidth<=b.Width+g.Left+g.Right);
+        Assert.True(g.HoverY+g.HoverHeight<=b.Height+g.Top+g.Bottom);
+        Assert.True(g.ImageY+b.IconHeight<=b.Height+g.Top+g.Bottom);
+        Assert.True(g.Top>0);Assert.True(t.Clone().Buttons["CardArtTab"].PopOut);
+        Assert.Equal(default(ThemePopOutLayout),ThemePopOutLayout.Calculate(b,false));
+        Assert.False(PersonalTheme.Create().Buttons["CardArtTab"].PopOut);
+    }
     [Fact] public void RejectInvalidThemeInputs()
     {
         var t=PersonalTheme.Create();t.Buttons["CardArtTab"].Normal="../outside.png";Assert.Throws<InvalidDataException>(t.Validate);

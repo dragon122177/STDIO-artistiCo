@@ -62,12 +62,22 @@ public sealed class PersonalThemeVisuals
         public BitmapSource? Normal {get;init;} public BitmapSource? Hover {get;init;} public BitmapSource? Selected {get;init;} public BitmapSource? Backdrop {get;init;}
         public Stretch Stretch {get;init;} public string Position {get;init;}="Right"; public string Label {get;init;}=""; public string Glyph {get;init;}="✦";
         public Visibility GlyphVisible {get;init;}
+        public bool PopOut {get;init;}
+        public Thickness FrameMargin {get;init;}
+        public double OuterWidth {get;init;} public double OuterHeight {get;init;}
+        public double PopX {get;init;} public double PopY {get;init;} public double PopHoverY {get;init;}
+        public double PopHoverWidth {get;init;} public double PopHoverHeight {get;init;}
     }
     public Visual For(PersonalTheme theme,string id,string defaultLabel)
     {
         var b=theme.Buttons[id];Brush C(string key)=>BrushOf(theme.Colors[key]);
         var normal=Read(b.Normal);var hover=Read(b.Hover);var selected=Read(b.Selected);
+        bool pop=b.PopOut&&normal is not null;
+        var geometry=ThemePopOutLayout.Calculate(b,pop);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
+            PopOut=pop,FrameMargin=new(geometry.Left,geometry.Top,geometry.Right,geometry.Bottom),
+            OuterWidth=b.Width+geometry.Left+geometry.Right,OuterHeight=b.Height+geometry.Top+geometry.Bottom,
+            PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
             FontSize=b.FontSize,Radius=new(b.Radius),BorderWidth=new(b.BorderWidth),Background=b.Background is null?C("ButtonBgBrush"):BrushOf(b.Background),
             Border=b.Border is null?C("ControlBorderBrush"):BrushOf(b.Border),Foreground=b.Foreground is null?C("TextBrush"):BrushOf(b.Foreground),
             Accent=C("AccentBrush"),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
@@ -80,7 +90,8 @@ public sealed class PersonalThemeVisuals
     private static ControlTemplate? _buttonTemplate,_navigationTemplate;
     public static ControlTemplate ButtonTemplate=>_buttonTemplate??=(ControlTemplate)XamlReader.Parse("""
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TabItem">
- <Border x:Name="Frame" Width="{Binding Tag.Width,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.Height,RelativeSource={RelativeSource TemplatedParent}}" Background="{Binding Tag.Background,RelativeSource={RelativeSource TemplatedParent}}" BorderBrush="{Binding Tag.Border,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="{Binding Tag.BorderWidth,RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" Margin="3" ClipToBounds="True" SnapsToDevicePixels="True">
+ <Grid Background="Transparent" Width="{Binding Tag.OuterWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.OuterHeight,RelativeSource={RelativeSource TemplatedParent}}" Margin="3" ClipToBounds="True">
+ <Border x:Name="Frame" Width="{Binding Tag.Width,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.Height,RelativeSource={RelativeSource TemplatedParent}}" Background="{Binding Tag.Background,RelativeSource={RelativeSource TemplatedParent}}" BorderBrush="{Binding Tag.Border,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="{Binding Tag.BorderWidth,RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Tag.FrameMargin,RelativeSource={RelativeSource TemplatedParent}}" ClipToBounds="True" SnapsToDevicePixels="True">
   <Grid ClipToBounds="True">
    <Image Source="{Binding Tag.Backdrop,RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill" IsHitTestVisible="False"/>
    <Grid x:Name="Layout" Margin="4" ClipToBounds="True">
@@ -96,7 +107,15 @@ public sealed class PersonalThemeVisuals
    <Border x:Name="SelectedLine" BorderThickness="0,0,0,3" BorderBrush="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" Visibility="Collapsed" IsHitTestVisible="False"/>
   </Grid>
  </Border>
+ <Canvas x:Name="PopLayer" Visibility="Collapsed" IsHitTestVisible="False">
+  <Image x:Name="PopIcon" Canvas.Left="{Binding Tag.PopX,RelativeSource={RelativeSource TemplatedParent}}" Canvas.Top="{Binding Tag.PopY,RelativeSource={RelativeSource TemplatedParent}}" Width="{Binding Tag.IconWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.IconHeight,RelativeSource={RelativeSource TemplatedParent}}" Source="{Binding Tag.Normal,RelativeSource={RelativeSource TemplatedParent}}" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
+ </Canvas>
+ </Grid>
  <ControlTemplate.Triggers>
+  <DataTrigger Binding="{Binding Tag.PopOut,RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+   <Setter TargetName="Art" Property="Visibility" Value="Hidden"/>
+   <Setter TargetName="PopLayer" Property="Visibility" Value="Visible"/>
+  </DataTrigger>
   <DataTrigger Binding="{Binding Tag.Position,RelativeSource={RelativeSource TemplatedParent}}" Value="Below">
    <Setter TargetName="IconColumn" Property="Width" Value="*"/><Setter TargetName="TextColumn" Property="Width" Value="0"/>
    <Setter TargetName="IconRow" Property="Height" Value="*"/><Setter TargetName="TextRow" Property="Height" Value="Auto"/>
@@ -110,16 +129,16 @@ public sealed class PersonalThemeVisuals
   <DataTrigger Binding="{Binding Tag.Position,RelativeSource={RelativeSource TemplatedParent}}" Value="Hidden">
    <Setter TargetName="IconColumn" Property="Width" Value="*"/><Setter TargetName="TextColumn" Property="Width" Value="0"/><Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
   </DataTrigger>
-  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.SelectedBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="SelectedLine" Property="Visibility" Value="Visible"/></Trigger>
-  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.HoverBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
-  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/></Trigger>
+  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.SelectedBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="SelectedLine" Property="Visibility" Value="Visible"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.HoverBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Width" Value="{Binding Tag.PopHoverWidth,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Height" Value="{Binding Tag.PopHoverHeight,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Canvas.Top" Value="{Binding Tag.PopHoverY,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/><Setter TargetName="PopLayer" Property="Opacity" Value=".5"/></Trigger>
  </ControlTemplate.Triggers>
 </ControlTemplate>
 """);
     public static ControlTemplate NavigationTemplate=>_navigationTemplate??=(ControlTemplate)XamlReader.Parse("""
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TabControl">
  <DockPanel KeyboardNavigation.TabNavigation="Local">
-  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="220">
+  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="300">
    <StackPanel x:Name="HeaderPanel" IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.DirectionalNavigation="Cycle"/>
   </ScrollViewer>
   <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
@@ -129,7 +148,7 @@ public sealed class PersonalThemeVisuals
  <ControlTemplate.Triggers>
   <Trigger Property="TabStripPlacement" Value="Left">
    <Setter TargetName="HeaderPanel" Property="Orientation" Value="Vertical"/>
-   <Setter TargetName="NavigationScroll" Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+   <Setter TargetName="NavigationScroll" Property="HorizontalScrollBarVisibility" Value="Auto"/>
    <Setter TargetName="NavigationScroll" Property="VerticalScrollBarVisibility" Value="Auto"/>
    <Setter TargetName="NavigationScroll" Property="MaxHeight" Value="Infinity"/>
    <Setter TargetName="NavigationScroll" Property="MaxWidth" Value="350"/>
