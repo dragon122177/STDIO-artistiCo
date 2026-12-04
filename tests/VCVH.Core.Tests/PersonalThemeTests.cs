@@ -22,6 +22,13 @@ public class PersonalThemeTests
         Assert.Equal(default(ThemePopOutLayout),ThemePopOutLayout.Calculate(b,false));
         Assert.False(PersonalTheme.Create().Buttons["CardArtTab"].PopOut);
     }
+    [Fact] public void NeonStarterAndClassicAreIndependent()
+    {
+        var t=PersonalTheme.NeonIdol();t.Validate();Assert.True(t.DecorativeChrome);Assert.False(PersonalTheme.Create().DecorativeChrome);
+        Assert.All(t.Buttons.Values,b=>Assert.Null(b.Normal));
+        t.Buttons["CardArtTab"].FrameStyle="Circuit";Assert.Equal("Circuit",t.Clone().Buttons["CardArtTab"].FrameStyle);
+        t.Buttons["CardArtTab"].FrameStyle="unknown";Assert.Throws<InvalidDataException>(t.Validate);
+    }
     [Fact] public void RejectInvalidThemeInputs()
     {
         var t=PersonalTheme.Create();t.Buttons["CardArtTab"].Normal="../outside.png";Assert.Throws<InvalidDataException>(t.Validate);

@@ -10,6 +10,7 @@ public sealed record ThemeButton
     public string? Selected {get;set;}
     public string? Backdrop {get;set;}
     public bool PopOut {get;set;}
+    public string FrameStyle {get;set;}="Inherit";
     public double Width {get;set;}=168;
     public double Height {get;set;}=70;
     public double IconWidth {get;set;}=56;
@@ -49,6 +50,8 @@ public sealed class PersonalTheme
 {
     public string Name {get;set;}="My theme";
     public bool Sidebar {get;set;}=true;
+    public bool DecorativeChrome {get;set;}
+    public string? HeaderImage {get;set;}
     public bool UseLegacyBackground {get;set;}=true;
     public string? BackgroundImage {get;set;}
     public double Dim {get;set;}=.42;
@@ -75,6 +78,26 @@ public sealed class PersonalTheme
         ["SelectionHoverBrush"]="#365544"
     };
     public static PersonalTheme Create()=>new(){Buttons=ButtonIds.ToDictionary(id=>id,_=>new ThemeButton())};
+    public static PersonalTheme NeonIdol()
+    {
+        var t=Create();t.Name="Neon Idol";t.DecorativeChrome=true;
+        t.Colors=new()
+        {
+            ["BgBrush"]="#151125",["PanelBrush"]="#241B38",["AccentBrush"]="#F18BDA",
+            ["TextBrush"]="#FFF4FF",["MutedBrush"]="#CEBEDF",["WarningBrush"]="#FFD089",
+            ["ControlBgBrush"]="#1B152C",["ControlBorderBrush"]="#7958A1",["ButtonBgBrush"]="#342044",
+            ["SelectedBrush"]="#563269",["TabSelectedBrush"]="#5B305F",["HoverBrush"]="#4C2F62",
+            ["AlternateBrush"]="#2C2040",["StatusBrush"]="#1A132B",["TabIdleBrush"]="#251932",
+            ["SelectionHoverBrush"]="#604079"
+        };
+        foreach(var b in t.Buttons.Values){b.Width=174;b.Height=55;b.IconWidth=38;b.IconHeight=42;b.Radius=9;b.FontSize=14;b.BorderWidth=1.5;}
+        t.Buttons["OverFrameTab"].Border="#9A91FF";
+        t.Buttons["WallpapersTab"].Border="#77DFFF";
+        t.Buttons["BackgroundTab"].Border="#77DFFF";
+        t.Buttons["OptionsTab"].Border="#77DFFF";
+        t.Buttons["ImportExportTab"].Border="#BEA0FF";
+        return t;
+    }
     public PersonalTheme Clone()=>JsonSerializer.Deserialize<PersonalTheme>(JsonSerializer.Serialize(this))!;
     public static bool ValidColor(string? s)=>s is not null&&Regex.IsMatch(s,@"\A#[0-9a-fA-F]{6}\z");
     public static bool ValidAsset(string? s)=>s is null||Regex.IsMatch(s,@"\A[0-9a-f]{64}\.png\z");
@@ -82,7 +105,7 @@ public sealed class PersonalTheme
     public void Validate()
     {
         static bool Range(double n,double a,double b)=>double.IsFinite(n)&&n>=a&&n<=b;
-        if(!ValidName(Name)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||Colors is null||Buttons is null||
+        if(!ValidName(Name)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||!ValidAsset(HeaderImage)||Colors is null||Buttons is null||
             Colors.Count!=DefaultColors().Count||Colors.Any(x=>!DefaultColors().ContainsKey(x.Key)||!ValidColor(x.Value))||
             Buttons.Count!=ButtonIds.Length||Buttons.Keys.Any(k=>!ButtonIds.Contains(k)))
             throw new InvalidDataException("Invalid theme settings.");
@@ -92,6 +115,7 @@ public sealed class PersonalTheme
                 !Range(b.Width,72,320)||!Range(b.Height,32,200)||!Range(b.IconWidth,12,240)||!Range(b.IconHeight,12,180)||
                 !Range(b.OffsetX,-150,150)||!Range(b.OffsetY,-100,100)||!Range(b.FontSize,10,36)||
                 !Range(b.Radius,0,40)||!Range(b.BorderWidth,0,8)||
+                b.FrameStyle is not ("Inherit" or "Clean" or "Idol" or "Circuit" or "Star")||
                 b.TextPosition is not ("Right" or "Below" or "Overlay" or "Hidden")||b.Fit is not ("Fit" or "Fill" or "Stretch")||
                 (b.Label is not null&&(b.Label.Length>64||b.Label.Any(char.IsControl)))||
                 (b.Background is not null&&!ValidColor(b.Background))||(b.Border is not null&&!ValidColor(b.Border))||

@@ -63,10 +63,21 @@ public sealed class PersonalThemeVisuals
         public Stretch Stretch {get;init;} public string Position {get;init;}="Right"; public string Label {get;init;}=""; public string Glyph {get;init;}="✦";
         public Visibility GlyphVisible {get;init;}
         public bool PopOut {get;init;}
+        public string FrameStyle {get;init;}="Clean";
+        public Brush? Shine {get;init;}
+        public Brush? SoftBorder {get;init;}
         public Thickness FrameMargin {get;init;}
         public double OuterWidth {get;init;} public double OuterHeight {get;init;}
         public double PopX {get;init;} public double PopY {get;init;} public double PopHoverY {get;init;}
         public double PopHoverWidth {get;init;} public double PopHoverHeight {get;init;}
+    }
+    private static Color ParseColor(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+    private static Brush Gradient(string hex)
+    {
+        var color=ParseColor(hex);
+        byte Lift(byte v)=>(byte)Math.Min(255,v+20);
+        var brush=new LinearGradientBrush(Color.FromRgb(Lift(color.R),Lift(color.G),Lift(color.B)),color,90);
+        brush.Freeze();return brush;
     }
     public Visual For(PersonalTheme theme,string id,string defaultLabel)
     {
@@ -74,7 +85,11 @@ public sealed class PersonalThemeVisuals
         var normal=Read(b.Normal);var hover=Read(b.Hover);var selected=Read(b.Selected);
         bool pop=b.PopOut&&normal is not null;
         var geometry=ThemePopOutLayout.Calculate(b,pop);
+        var frame=b.FrameStyle=="Inherit"?(theme.DecorativeChrome?"Idol":"Clean"):b.FrameStyle;
+        string baseColor=b.Background??theme.Colors["ButtonBgBrush"],border=b.Border??theme.Colors["AccentBrush"];
+        var soft=ParseColor(border);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
+            FrameStyle=frame,Shine=Gradient(baseColor),SoftBorder=new SolidColorBrush(Color.FromArgb(90,soft.R,soft.G,soft.B)),
             PopOut=pop,FrameMargin=new(geometry.Left,geometry.Top,geometry.Right,geometry.Bottom),
             OuterWidth=b.Width+geometry.Left+geometry.Right,OuterHeight=b.Height+geometry.Top+geometry.Bottom,
             PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
@@ -94,7 +109,14 @@ public sealed class PersonalThemeVisuals
  <Border x:Name="Frame" Width="{Binding Tag.Width,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.Height,RelativeSource={RelativeSource TemplatedParent}}" Background="{Binding Tag.Background,RelativeSource={RelativeSource TemplatedParent}}" BorderBrush="{Binding Tag.Border,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="{Binding Tag.BorderWidth,RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Tag.FrameMargin,RelativeSource={RelativeSource TemplatedParent}}" ClipToBounds="True" SnapsToDevicePixels="True">
   <Grid ClipToBounds="True">
    <Image Source="{Binding Tag.Backdrop,RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill" IsHitTestVisible="False"/>
-   <Grid x:Name="Layout" Margin="4" ClipToBounds="True">
+   <Grid x:Name="Ornaments" Visibility="Collapsed" IsHitTestVisible="False" ClipToBounds="True">
+    <Border Margin="2" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="2" BorderBrush="{Binding Tag.SoftBorder,RelativeSource={RelativeSource TemplatedParent}}"/>
+    <Path x:Name="IdolCorners" Visibility="Collapsed" Data="M0,13 L13,0 34,0 M0,18 L8,18 18,8 M100,37 L87,50 66,50 M100,32 L92,32 82,42" Stretch="Fill" Stroke="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" StrokeThickness="1.3" Margin="3"/>
+    <Path x:Name="CircuitCorners" Visibility="Collapsed" Data="M0,16 L0,5 5,0 28,0 M4,23 L4,10 11,3 22,3 M100,34 L100,45 95,50 72,50 M96,27 L96,40 89,47 78,47" Stretch="Fill" Stroke="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" StrokeThickness="1.3" Margin="4"/>
+    <Path x:Name="StarCorners" Visibility="Collapsed" Data="M0,10 L10,10 14,0 18,10 28,10 20,16 23,24 14,19 5,24 8,16 Z M80,35 L87,35 90,28 93,35 100,35 94,40 96,47 90,43 84,47 86,40 Z" Stretch="Fill" Fill="{Binding Tag.SoftBorder,RelativeSource={RelativeSource TemplatedParent}}" Margin="4"/>
+    <Path x:Name="ShineStripe" Data="M0,5 L5,0 11,0 6,5Z M9,5 L14,0 20,0 15,5Z M18,5 L23,0 29,0 24,5Z" Width="32" Height="6" Stretch="Fill" Fill="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" Opacity=".7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,13,5"/>
+   </Grid>
+   <Grid x:Name="Layout" Margin="5" ClipToBounds="True">
     <Grid.ColumnDefinitions><ColumnDefinition x:Name="IconColumn" Width="Auto"/><ColumnDefinition x:Name="TextColumn" Width="*"/></Grid.ColumnDefinitions>
     <Grid.RowDefinitions><RowDefinition x:Name="IconRow" Height="*"/><RowDefinition x:Name="TextRow" Height="0"/></Grid.RowDefinitions>
     <Grid x:Name="Art" Width="{Binding Tag.IconWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.IconHeight,RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
@@ -112,6 +134,21 @@ public sealed class PersonalThemeVisuals
  </Canvas>
  </Grid>
  <ControlTemplate.Triggers>
+  <DataTrigger Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Idol">
+   <Setter TargetName="Ornaments" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="IdolCorners" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="Frame" Property="Background" Value="{Binding Tag.Shine,RelativeSource={RelativeSource TemplatedParent}}"/>
+  </DataTrigger>
+  <DataTrigger Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Circuit">
+   <Setter TargetName="Ornaments" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="CircuitCorners" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="Frame" Property="Background" Value="{Binding Tag.Shine,RelativeSource={RelativeSource TemplatedParent}}"/>
+  </DataTrigger>
+  <DataTrigger Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Star">
+   <Setter TargetName="Ornaments" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="StarCorners" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="Frame" Property="Background" Value="{Binding Tag.Shine,RelativeSource={RelativeSource TemplatedParent}}"/>
+  </DataTrigger>
   <DataTrigger Binding="{Binding Tag.PopOut,RelativeSource={RelativeSource TemplatedParent}}" Value="True">
    <Setter TargetName="Art" Property="Visibility" Value="Hidden"/>
    <Setter TargetName="PopLayer" Property="Visibility" Value="Visible"/>
@@ -130,7 +167,7 @@ public sealed class PersonalThemeVisuals
    <Setter TargetName="IconColumn" Property="Width" Value="*"/><Setter TargetName="TextColumn" Property="Width" Value="0"/><Setter TargetName="Label" Property="Visibility" Value="Collapsed"/>
   </DataTrigger>
   <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.SelectedBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="SelectedLine" Property="Visibility" Value="Visible"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
-  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.HoverBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Width" Value="{Binding Tag.PopHoverWidth,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Height" Value="{Binding Tag.PopHoverHeight,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Canvas.Top" Value="{Binding Tag.PopHoverY,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ShineStripe" Property="Opacity" Value="1"/><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.HoverBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Width" Value="{Binding Tag.PopHoverWidth,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Height" Value="{Binding Tag.PopHoverHeight,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Canvas.Top" Value="{Binding Tag.PopHoverY,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
   <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/><Setter TargetName="PopLayer" Property="Opacity" Value=".5"/></Trigger>
  </ControlTemplate.Triggers>
 </ControlTemplate>

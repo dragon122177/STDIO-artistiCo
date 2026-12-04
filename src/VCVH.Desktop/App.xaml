@@ -3,6 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    <Visibility x:Key="ThemeChromeVisibility">Collapsed</Visibility>
+    <CornerRadius x:Key="ThemeControlRadius">3</CornerRadius>
+    <CornerRadius x:Key="ThemePanelRadius">4</CornerRadius>
+    <Thickness x:Key="ThemePanelStroke">0</Thickness>
     <SolidColorBrush x:Key="BgBrush" Color="#1A1F24"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#242B33"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#2F9E6B"/>
@@ -39,10 +43,11 @@
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="3"
+                    CornerRadius="{DynamicResource ThemeControlRadius}"
                     Padding="{TemplateBinding Padding}"
                     SnapsToDevicePixels="True">
               <Grid>
+                <Border Visibility="{DynamicResource ThemeChromeVisibility}" IsHitTestVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,1" Opacity=".5" Margin="2"/>
                 <ContentPresenter HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
                                   RecognizesAccessKey="True"
