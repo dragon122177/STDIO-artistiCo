@@ -95,7 +95,7 @@ public sealed class PersonalThemeVisuals
             PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
             FontSize=b.FontSize,Radius=new(b.Radius),BorderWidth=new(b.BorderWidth),Background=b.Background is null?C("ButtonBgBrush"):BrushOf(b.Background),
             Border=b.Border is null?C("ControlBorderBrush"):BrushOf(b.Border),Foreground=b.Foreground is null?C("TextBrush"):BrushOf(b.Foreground),
-            Accent=C("AccentBrush"),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
+            Accent=frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
             Normal=normal,Hover=hover??normal,Selected=selected??normal,Backdrop=Read(b.Backdrop),
             GlyphVisible=normal is null?Visibility.Visible:Visibility.Collapsed,
             Position=b.TextPosition,Label=string.IsNullOrWhiteSpace(b.Label)?defaultLabel:b.Label,
