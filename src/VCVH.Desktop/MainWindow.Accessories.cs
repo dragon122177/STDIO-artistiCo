@@ -37,29 +37,63 @@ public partial class MainWindow
         if(AccessoryPreviewImage is not null) AccessoryPreviewImage.Source=null;
     }
 
-    private async Task DiscoverAccessoriesAsync(bool refresh=false, bool fullScan=false)
+    private string AccessoryIndexPath(string path)
+    {
+        string key=AccessoryEditService.InstallationKey(path);
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v3-"+key+".json");
+    }
+
+    private void DisplayAccessoryGroups(IReadOnlyList<AccessoryGroup> groups,string path)
+    {
+        _accessories=groups;_discoveredAccessoryPath=path;
+        var languages=_accessories.SelectMany(g=>g.Names.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>x).ToList();
+        if(!languages.Contains("en-us"))languages.Insert(0,"en-us");
+        var previous=AccessoryLanguageBox.SelectedItem as string;
+        AccessoryLanguageBox.ItemsSource=languages;
+        AccessoryLanguageBox.SelectedItem=previous is not null&&languages.Contains(previous)?previous:"en-us";
+        FilterAccessories();
+    }
+
+    private async Task LoadAccessoryCatalogAsync()
+    {
+        if(_accessoryScan is not null||_accessoryEditing)return;
+        string path=GamePathBox.Text;
+        if(string.IsNullOrWhiteSpace(path)){AccessoryStatusText.Text="Select an installation first.";return;}
+        if(string.Equals(_discoveredAccessoryPath,path,StringComparison.OrdinalIgnoreCase))return;
+        using var cts=new CancellationTokenSource();
+        _accessoryScan=cts;
+        AccessoryStatusText.Text="Loading saved accessory catalog (no game scan)…";
+        try
+        {
+            string cache=AccessoryIndexPath(path);
+            var groups=await Task.Run(()=>CardCatalogExtractor.LoadAccessoryCatalog(path,cache),cts.Token);
+            if(cts.IsCancellationRequested||!string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
+            DisplayAccessoryGroups(groups??Array.Empty<AccessoryGroup>(),path);
+            AccessoryStatusText.Text=groups is null
+                ?"No saved catalog yet. Click Find new resources to scan manually."
+                :$"{groups.Count:N0} saved resources. No game scan. Click Find new resources after a game update.";
+        }
+        catch(OperationCanceledException){}
+        catch(Exception ex){if(!cts.IsCancellationRequested)AccessoryStatusText.Text="Saved catalog unavailable. Click Find new resources: "+ex.Message;}
+        finally{_accessoryScan=null;}
+    }
+
+    private async Task DiscoverAccessoriesAsync(bool fullScan=false)
     {
         if(_accessoryScan is not null || _accessoryEditing) return;
         string path=GamePathBox.Text;
         if(string.IsNullOrWhiteSpace(path)) { AccessoryStatusText.Text="Select an installation first.";return; }
-        // Re-entering this tab checks file stamps, even when its catalog is already loaded.
+        // Only explicit scan buttons invoke discovery.
         using var cts=new CancellationTokenSource();
         _accessoryScan=cts;
         AccessoryStatusText.Text="Reading installed resource metadata…";
         var progress=new Progress<string>(s=>{if(!cts.IsCancellationRequested)AccessoryStatusText.Text=s;});
         try
         {
-            string key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
-            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v3-"+key+".json");
+            string cache=AccessoryIndexPath(path);
             var result=await Task.Run(()=>CardCatalogExtractor.DiscoverAccessories(path,cache,progress,cts.Token,fullScan),cts.Token);
             if(cts.IsCancellationRequested || !string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
-            _accessories=result.Groups;_discoveredAccessoryPath=path;
-            var languages=_accessories.SelectMany(g=>g.Names.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>x).ToList();
-            if(!languages.Contains("en-us"))languages.Insert(0,"en-us");
-            var previous=AccessoryLanguageBox.SelectedItem as string;
-            AccessoryLanguageBox.ItemsSource=languages;
-            AccessoryLanguageBox.SelectedItem=previous is not null&&languages.Contains(previous)?previous:"en-us";
-            FilterAccessories();
+            DisplayAccessoryGroups(result.Groups,path);
             string delta=result.HadBaseline
                 ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • +{result.NewCardCases:N0} card cases • {result.Removed:N0} removed"
                 : "Initial catalog";
@@ -71,8 +105,8 @@ public partial class MainWindow
         finally{_accessoryScan=null;}
     }
 
-    private async void AccessoryRefresh_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true);
-    private async void AccessoryFullScan_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true,true);
+    private async void AccessoryRefresh_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(false);
+    private async void AccessoryFullScan_Click(object sender,RoutedEventArgs e)=>await DiscoverAccessoriesAsync(true);
     private void AccessoryCancel_Click(object sender,RoutedEventArgs e)=>CancelAccessoryDiscovery();
     private void AccessoryFilter_Changed(object sender,RoutedEventArgs e)=>FilterAccessories();
     private void FilterAccessories()

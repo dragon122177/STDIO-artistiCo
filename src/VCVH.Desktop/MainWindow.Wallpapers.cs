@@ -33,7 +33,28 @@ public partial class MainWindow
         WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=false;
         WallpaperStatus.Text="Find wallpapers in the selected installation.";
     }
-    private Task EnsureWallpaperCatalogAsync()=>string.Equals(_wallpaperCatalogPath,GamePathBox.Text,StringComparison.OrdinalIgnoreCase)?Task.CompletedTask:ScanWallpapersAsync(false);
+    private string WallpaperIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","WallpaperCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
+
+    private async Task EnsureWallpaperCatalogAsync()
+    {
+        if(_wallpaperScan is not null||_wallpaperWorking)return;
+        string player=GamePathBox.Text;
+        if(string.IsNullOrWhiteSpace(player)||string.Equals(_wallpaperCatalogPath,player,StringComparison.OrdinalIgnoreCase))return;
+        using var cts=new CancellationTokenSource();
+        _wallpaperScan=cts;
+        WallpaperStatus.Text="Loading saved wallpaper catalog (no game scan)…";
+        try
+        {
+            var rows=await Task.Run(()=>CardCatalogExtractor.LoadWallpaperCatalog(WallpaperIndexPath(player)),cts.Token);
+            if(cts.IsCancellationRequested||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
+            _wallpapers=rows??Array.Empty<WallpaperTexture>();_wallpaperCatalogPath=player;FilterWallpapers();
+            WallpaperStatus.Text=rows is null?"No saved wallpapers. Click Find wallpapers / refresh to scan manually.":
+                $"{rows.Length:N0} saved layers. No game scan. Refresh manually after a game update.";
+        }
+        catch(OperationCanceledException){}
+        catch(Exception ex){if(!cts.IsCancellationRequested)WallpaperStatus.Text="Saved catalog unavailable: "+ex.Message;}
+        finally{_wallpaperScan=null;}
+    }
     private async void WallpaperScan_Click(object sender,RoutedEventArgs e)=>await ScanWallpapersAsync(false);
     private async void WallpaperFullScan_Click(object sender,RoutedEventArgs e)=>await ScanWallpapersAsync(true);
     private async Task ScanWallpapersAsync(bool fullScan)
@@ -48,8 +69,7 @@ public partial class MainWindow
         try
         {
             var progress=new Progress<string>(s=>{if(!cts.IsCancellationRequested)WallpaperStatus.Text=s;});
-            string key=AccessoryEditService.InstallationKey(player);
-            string cache=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","WallpaperCache","v1-"+key+".json");
+            string cache=WallpaperIndexPath(player);
             var result=await Task.Run(()=>CardCatalogExtractor.DiscoverWallpapers(player,progress,cts.Token,cache,fullScan),cts.Token);
             if(cts.IsCancellationRequested||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _wallpapers=result.Rows;_wallpaperCatalogPath=player;FilterWallpapers();

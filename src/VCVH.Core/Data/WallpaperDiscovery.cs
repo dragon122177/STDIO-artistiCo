@@ -94,6 +94,16 @@ public sealed partial class CardCatalogExtractor
         return new(rows.Distinct().OrderBy(t=>t.Id).ThenBy(t=>t.Region).ThenBy(t=>t.Name).ThenBy(t=>t.Bundle).ToArray(),scanned,skipped,cached);
     }
 
+    // Saved metadata only; no enumeration of the installation or asset reads.
+    public static WallpaperTexture[]? LoadWallpaperCatalog(string cachePath)
+    {
+        if(!File.Exists(cachePath))return null;
+        var saved=JsonSerializer.Deserialize<Dictionary<string,WallpaperCacheEntry>>(File.ReadAllText(cachePath));
+        if(saved is null||saved.Values.Any(e=>e is null||e.Rows is null))throw new InvalidDataException("Invalid wallpaper index. Refresh manually.");
+        return saved.Where(pair=>CacheMatches(pair.Value,pair.Key,pair.Value.Length,pair.Value.Modified))
+            .SelectMany(pair=>pair.Value.Rows).Distinct().OrderBy(t=>t.Id).ThenBy(t=>t.Region).ThenBy(t=>t.Name).ThenBy(t=>t.Bundle).ToArray();
+    }
+
     public static bool CacheMatches(WallpaperCacheEntry entry,string path,long length,long modified) =>
         entry is not null&&entry.Length==length&&entry.Modified==modified&&entry.Rows is not null&&
         entry.Rows.All(row=>row is not null&&string.Equals(row.Path,path,StringComparison.OrdinalIgnoreCase)&&

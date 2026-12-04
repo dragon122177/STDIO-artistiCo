@@ -1592,7 +1592,7 @@ public partial class MainWindow : Window
 
         if (ReferenceEquals(e.Source, MainTabs) && AccessoriesTab is not null && ReferenceEquals(MainTabs.SelectedItem, AccessoriesTab))
         {
-            _ = DiscoverAccessoriesAsync();
+            _ = LoadAccessoryCatalogAsync();
             return;
         }
 

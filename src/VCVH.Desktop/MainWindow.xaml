@@ -436,7 +436,7 @@
       <TabItem x:Name="AccessoriesTab" Header="Accessories">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <TextBlock Text="Automatic asset discovery" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+          <TextBlock Text="Saved accessory catalog" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
           <WrapPanel Grid.Row="1" Margin="0,0,0,8">
             <ComboBox x:Name="AccessoryTypeBox" Width="156" SelectedIndex="0" SelectionChanged="AccessoryFilter_Changed">
               <ComboBoxItem Content="All"/><ComboBoxItem Content="Sleeves"/><ComboBoxItem Content="Profile icons"/><ComboBoxItem Content="Card Cases"/>
@@ -475,7 +475,7 @@
               </DockPanel>
             </Border>
           </Grid>
-          <TextBlock x:Name="AccessoryStatusText" Grid.Row="3" Text="Discovery starts when this tab opens." Margin="0,8,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="AccessoryStatusText" Grid.Row="3" Text="Saved catalog loads without scanning. Use Find new resources after a game update." Margin="0,8,0,0" TextWrapping="Wrap"/>
         </Grid>
       </TabItem>
       <TabItem x:Name="BackgroundTab" Header="Background">

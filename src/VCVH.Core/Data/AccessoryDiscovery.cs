@@ -133,26 +133,7 @@ public sealed partial class CardCatalogExtractor
             File.Move(temp,cachePath,true);
         }
         finally { if(File.Exists(temp)) File.Delete(temp); }
-        var names=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
-        // A local table wins over a shipped table. Deterministic within the same tier.
-        foreach(var path in files)
-        {
-            if(!next.TryGetValue(path,out var entry))continue;
-            foreach(var table in entry.Names ?? Array.Empty<AccessoryNameTable>())
-            {
-                if(!names.TryGetValue(table.Locale,out var map))
-                    names[table.Locale]=map=new(StringComparer.OrdinalIgnoreCase);
-                foreach(var item in table.Items)map.TryAdd(item.Key,item.Value);
-            }
-        }
-        var groups=GroupAccessories(next.Values.SelectMany(e=>e.Textures)).Select(g=>
-        {
-            string key=AccessoryNames.ItemKey(g.Id);
-            var localized=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-            foreach(var pair in names)
-                if(pair.Value.TryGetValue(key,out var label))localized[pair.Key]=label;
-            return (g with { Names=localized }).InLanguage("en-us");
-        }).ToArray();
+        var groups=BuildAccessoryGroups(next,files);
         var delta=ResourceCatalogDelta.Compare(
             GroupAccessories(old.Values.SelectMany(e=>e.Textures)).Select(g=>(g.Category,g.Id)),
             groups.Select(g=>(g.Category,g.Id)));
@@ -160,6 +141,43 @@ public sealed partial class CardCatalogExtractor
             delta.Added.Count(x=>x.Category.StartsWith("Sleeve ",StringComparison.Ordinal)),
             delta.Added.Count(x=>x.Category=="Profile icon"),delta.Removed.Count,hadBaseline,
             delta.Added.Where(x=>CardCaseVariants.IsCardCase(x.Category)).Select(x=>x.Id).Distinct().Except(old.Values.SelectMany(e=>e.Textures).Where(t=>CardCaseVariants.IsCardCase(t.Category)).Select(t=>t.Id)).Count());
+    }
+
+    // Reads only the saved JSON index. Never enumerates or opens game bundles.
+    public static IReadOnlyList<AccessoryGroup>? LoadAccessoryCatalog(string playerPath,string cachePath)
+    {
+        if(!File.Exists(cachePath))return null;
+        var saved=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath));
+        if(saved is null||saved.Values.Any(e=>e is null||e.Textures is null))
+            throw new InvalidDataException("Invalid accessory index. Run Find new resources.");
+        string local=Path.GetFullPath(BundlePathResolver.GetLocalDataRoot(playerPath)).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+        var order=saved.Keys.OrderBy(k=>k.StartsWith(local,StringComparison.OrdinalIgnoreCase)?0:1)
+            .ThenBy(k=>k,StringComparer.OrdinalIgnoreCase);
+        return BuildAccessoryGroups(saved,order);
+    }
+
+    private static AccessoryGroup[] BuildAccessoryGroups(IReadOnlyDictionary<string,AccessoryCacheEntry> entries,IEnumerable<string> orderedPaths)
+    {
+        var names=new Dictionary<string,Dictionary<string,string>>(StringComparer.OrdinalIgnoreCase);
+        // A local table wins over a shipped table. Deterministic within the same tier.
+        foreach(var path in orderedPaths)
+        {
+            if(!entries.TryGetValue(path,out var entry))continue;
+            foreach(var table in entry.Names ?? Array.Empty<AccessoryNameTable>())
+            {
+                if(!names.TryGetValue(table.Locale,out var map))
+                    names[table.Locale]=map=new(StringComparer.OrdinalIgnoreCase);
+                foreach(var item in table.Items)map.TryAdd(item.Key,item.Value);
+            }
+        }
+        return GroupAccessories(entries.Values.SelectMany(e=>e.Textures)).Select(g=>
+        {
+            string key=AccessoryNames.ItemKey(g.Id);
+            var localized=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var pair in names)
+                if(pair.Value.TryGetValue(key,out var label))localized[pair.Key]=label;
+            return (g with { Names=localized }).InLanguage("en-us");
+        }).ToArray();
     }
 
     private static (AccessoryTexture[] Textures, AccessoryNameTable[] Names) ReadAccessoryBundle(ScanWorker worker,string path)
