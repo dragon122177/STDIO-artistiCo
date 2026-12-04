@@ -38,7 +38,7 @@ public partial class MainWindow
             ToolsModIntegrityStatus.Text = $"{rows.Length} tracked groups · {rows.Count(r => r.Row.Status == "Installed")} installed · " +
                 $"{rows.Count(r => r.Row.Status is not ("Installed" or "Archived"))} need review · " +
                 $"{results.Sum(r => r.Report.LegacyBackups)} unverified legacy backup bundle(s) (may include OF). " +
-                "New replacements save their source. Refresh after edits or a game patch.";
+                "New replacements track hashes only; no artwork copy. Refresh after edits or a game patch.";
         }
         catch (Exception ex)
         {
@@ -66,6 +66,24 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unlink blocked", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally { SetUiBusy(false); await RefreshModIntegrityAsync(); }
     }
+    private async void ToolsCompactIntegritySources_Click(object sender,RoutedEventArgs e)
+    {
+        if(_uiBusyDepth!=0||_accessoryEditing||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
+        if(MessageBox.Show(this,"Remove ALL generated copies of applied standard card and accessory artwork, including the latest? Original game backups, installed game files, integrity records and unknown files are preserved. Applied artwork will not be recoverable from this history.",
+            "Keep original backups only",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        string player=GamePathBox.Text;
+        SetUiBusy(true);
+        try
+        {
+            int count=await Task.Run(()=>IntegrityRegistries(player).Sum(r=>r.CompactSavedSources()));
+            Status($"Removed {count:N0} generated artwork copies. Original backups unchanged.");
+            MessageBox.Show(this,$"Removed {count:N0} generated artwork copies. Unknown files and original backups were retained.",
+                "Saved artwork cleanup",MessageBoxButton.OK,MessageBoxImage.Information);
+        }
+        catch(Exception ex){MessageBox.Show(this,ex.Message,"Cleanup unavailable",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        finally{SetUiBusy(false);}
+    }
+
     private void ToolsOpenIntegritySources_Click(object sender, RoutedEventArgs e)
     {
         if (ToolsModIntegrityList.SelectedItem is not IntegrityItem item) return;
