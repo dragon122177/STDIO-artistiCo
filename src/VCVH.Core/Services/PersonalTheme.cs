@@ -9,6 +9,7 @@ public sealed record ThemeButton
     public string? Hover {get;set;}
     public string? Selected {get;set;}
     public string? Backdrop {get;set;}
+    public bool PopOut {get;set;}
     public double Width {get;set;}=168;
     public double Height {get;set;}=70;
     public double IconWidth {get;set;}=56;
@@ -26,6 +27,24 @@ public sealed record ThemeButton
     public string? Foreground {get;set;}
 }
 
+// Layout in device-independent pixels. Reserve the full normal and hover
+// bounds outside the frame, so nearby navigation items never need to overlap.
+public readonly record struct ThemePopOutLayout(double Left,double Top,double Right,double Bottom,
+    double ImageX,double ImageY,double HoverY,double HoverWidth,double HoverHeight)
+{
+    public static ThemePopOutLayout Calculate(ThemeButton b,bool enabled)
+    {
+        if(!enabled)return default;
+        double x=(b.TextPosition=="Right"?6:(b.Width-b.IconWidth)/2)+b.OffsetX;
+        double y=-Math.Max(10,b.IconHeight*.24)+b.OffsetY;
+        double hw=b.IconWidth*1.08,hh=b.IconHeight*1.08,hy=y-6;
+        double left=Math.Ceiling(Math.Max(0,-x));
+        double top=Math.Ceiling(Math.Max(0,-hy));
+        double right=Math.Ceiling(Math.Max(0,x+hw-b.Width));
+        double bottom=Math.Ceiling(Math.Max(0,Math.Max(y+b.IconHeight,hy+hh)-b.Height));
+        return new(left,top,right,bottom,x+left,y+top,hy+top,hw,hh);
+    }
+}
 public sealed class PersonalTheme
 {
     public string Name {get;set;}="My theme";

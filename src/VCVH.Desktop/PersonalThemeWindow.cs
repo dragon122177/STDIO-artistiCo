@@ -19,7 +19,7 @@ internal sealed class PersonalThemeWindow : Window
     private readonly TextBox _name=new(){MinWidth=180};
     private readonly ListBox _buttons=new(){MinWidth=155};
     private readonly StackPanel _fields=new();
-    private readonly TabControl _preview=new(){Height=225,MinWidth=330};
+    private readonly TabControl _preview=new(){Height=300,MinWidth=330};
     private readonly TextBlock _message=new(){TextWrapping=TextWrapping.Wrap};
     private bool _building;
     private string _id="CardArtTab";
@@ -92,6 +92,10 @@ internal sealed class PersonalThemeWindow : Window
         ImageField("Normal image",()=>b.Normal,v=>b.Normal=v,false);
         ImageField("Hover image",()=>b.Hover,v=>b.Hover=v,false);
         ImageField("Selected image",()=>b.Selected,v=>b.Selected=v,false);
+        var pop=new CheckBox{Content="3D Pop-Out Card Effect (automatic)",IsChecked=b.PopOut,Margin=new Thickness(0,6,0,6),ToolTip="Use a transparent PNG. Automatically lifts the character beyond the frame, reserves space, and enlarges it on hover."};
+        pop.Checked+=(_,_)=>{b.PopOut=true;Preview();};pop.Unchecked+=(_,_)=>{b.PopOut=false;Preview();};
+        _fields.Children.Add(pop);
+        _fields.Children.Add(new TextBlock{Text="Pop-out needs a normal image. Transparent PNGs look best; existing size and position sliders still apply.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)});
         ImageField("Button background image",()=>b.Backdrop,v=>b.Backdrop=v,false);
         Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
         Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
