@@ -19,6 +19,8 @@ public partial class MainWindow
     private CancellationTokenSource? _wallpaperScan;
     private int _wallpaperGeneration;
     private bool _wallpaperWorking;
+    private string WallpaperBackupRoot=>Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"wallpapers");
+    private static string WallpaperExtractionRoot=>Path.Combine(AppContext.BaseDirectory,"extracted","wallpapers");
     private readonly System.Windows.Threading.DispatcherTimer _wallpaperFilterTimer=new(){Interval=TimeSpan.FromMilliseconds(220)};
     private bool _wallpaperFilterWired;
     private string? _wallpaperCatalogPath;
@@ -35,7 +37,7 @@ public partial class MainWindow
         if(WallpaperList is null)return;
         _wallpaperNames.Clear();WallpaperList.ItemsSource=Array.Empty<WallpaperGroup>();
         WallpaperPreview.Source=null;WallpaperDetail.Text="";
-        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=false;
+        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=false;
         WallpaperStatus.Text="Find wallpapers in the selected installation.";
     }
     private string WallpaperIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","WallpaperCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
@@ -124,7 +126,7 @@ public partial class MainWindow
         int generation=++_wallpaperGeneration;
         if(WallpaperPreview is null)return;
         WallpaperPreview.Source=null;
-        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=false;
+        WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=false;
         var selection=WallpaperList.SelectedItem;
         var item=selection as WallpaperTexture;
         var variant=selection as WallpaperVariant;
@@ -152,7 +154,8 @@ public partial class MainWindow
             if(cts.IsCancellationRequested||generation!=_wallpaperGeneration)return;
             WallpaperPreview.Source=result.Bitmap;
             if(result.Note.Length>0)WallpaperDetail.Text=variant!.Label+"\n"+result.Note;
-            WallpaperExtractButton.IsEnabled=item is not null;WallpaperEditButton.IsEnabled=item?.Editable==true;
+            WallpaperExtractButton.IsEnabled=item is not null;WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=item?.Editable==true;
+            WallpaperRestoreButton.IsEnabled=item?.Editable==true&&File.Exists(Path.Combine(WallpaperBackupRoot,AccessoryEditService.InstallationKey(player),item.Bundle+".bundle"));
         }
         catch(OperationCanceledException){}
         catch(Exception ex){if(generation==_wallpaperGeneration)WallpaperDetail.Text+="\nPreview unavailable: "+ex.Message;}
@@ -220,20 +223,37 @@ public partial class MainWindow
     }
     private async void WallpaperExtract_Click(object sender,RoutedEventArgs e)
     {
-        if(_wallpaperWorking||_wallpaperScan is not null||WallpaperList.SelectedItem is not WallpaperTexture item)return;
-        var dialog=new SaveFileDialog{Filter="PNG (*.png)|*.png",FileName=$"wallpaper-{item.Id}-{item.Region}-{item.Bundle}.png"};
-        if(dialog.ShowDialog(this)!=true)return;
+        if(_wallpaperWorking||_wallpaperScan is not null||_uiBusyDepth>0||WallpaperList.SelectedItem is not WallpaperTexture item)return;
         string player=GamePathBox.Text;
+        string output=WallpaperPack.ExtractionPath(WallpaperExtractionRoot,item);
+        bool overwrite=File.Exists(output);
+        if(overwrite&&MessageBox.Show(this,"Replace the previously extracted PNG of this resource? This does not change the game or its original backup.","Extract native PNG",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         _wallpaperWorking=true;SetUiBusy(true);
-        try{await Task.Run(()=>WallpaperPack.Extract(player,item,dialog.FileName));WallpaperStatus.Text="Native PNG extracted.";}
+        try
+        {
+            await Task.Run(()=>WallpaperPack.ExtractSaved(player,item,output,overwrite));
+            WallpaperStatus.Text="Native PNG saved: "+output;
+        }
         catch(Exception ex){WallpaperStatus.Text="Extraction failed: "+ex.Message;}
         finally{_wallpaperWorking=false;SetUiBusy(false);}
     }
-    private async void WallpaperEdit_Click(object sender,RoutedEventArgs e)
+    private void WallpaperOpenExtracted_Click(object sender,RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(WallpaperExtractionRoot);
+            OpenPathInExplorer(WallpaperExtractionRoot);
+        }
+        catch(Exception ex){WallpaperStatus.Text=ex.Message;}
+    }
+    private async void WallpaperEdit_Click(object sender,RoutedEventArgs e)=>await CustomizeWallpaperAsync(false);
+    private async void WallpaperZip_Click(object sender,RoutedEventArgs e)=>await CustomizeWallpaperAsync(true);
+    private async Task CustomizeWallpaperAsync(bool export)
     {
         if(_wallpaperWorking||_wallpaperScan is not null||_uiBusyDepth>0||WallpaperList.SelectedItem is not WallpaperTexture item||!item.Editable)return;
         string player=GamePathBox.Text;
         var open=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
+        if(Directory.Exists(WallpaperExtractionRoot))open.InitialDirectory=WallpaperExtractionRoot;
         if(open.ShowDialog(this)!=true)return;
         string temp=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-edit-"+Guid.NewGuid().ToString("N")+".png");
         try
@@ -241,17 +261,53 @@ public partial class MainWindow
             using var source=ImageReinterpretation.Load(open.FileName);
             var crop=new AccessoryCropWindow(this,source,false,temp,backgroundWidth:item.Width,backgroundHeight:item.Height,wallpaper:true);
             if(crop.ShowDialog()!=true)return;
-            var save=new SaveFileDialog{Filter="ZIP (*.zip)|*.zip",FileName=$"VCVH-wallpaper-{item.Id}-{item.Region}-{item.Bundle}.zip"};
-            if(save.ShowDialog(this)!=true)return;
+            string? zip=null;
+            if(export)
+            {
+                var save=new SaveFileDialog{Filter="ZIP (*.zip)|*.zip",FileName=$"VCVH-wallpaper-{item.Id}-{item.Region}-{item.Bundle}.zip"};
+                if(save.ShowDialog(this)!=true)return;
+                zip=save.FileName;
+            }
+            else if(MessageBox.Show(this,$"Replace {item.Name} directly in the active game resource? Close the game first. The first original bundle backup is retained. Other layers are not changed.","Apply wallpaper",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            if(!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Installation changed.");
             _wallpaperWorking=true;SetUiBusy(true);
             try
             {
-                await Task.Run(()=>WallpaperPack.ExportEdited(player,item,temp,save.FileName));
-                WallpaperStatus.Text="Customized wallpaper ZIP exported and verified. No game files changed. Install the ZIP to test the existing animation in game.";
+                if(zip is not null)
+                {
+                    await Task.Run(()=>WallpaperPack.ExportEdited(player,item,temp,zip));
+                    WallpaperStatus.Text="Customized wallpaper ZIP exported and verified. No game files changed.";
+                }
+                else
+                {
+                    await Task.Run(()=>AccessoryEditService.ExecuteWallpaper(player,item,temp,WallpaperBackupRoot));
+                    WallpaperStatus.Text="Wallpaper applied directly and pixel-verified. Original backup retained.";
+                }
             }
             finally{_wallpaperWorking=false;SetUiBusy(false);}
+            if(!export)
+            {
+                WallpaperSelection_Changed(WallpaperList,null!);
+                await RefreshModIntegrityAsync();
+            }
         }
-        catch(Exception ex){WallpaperStatus.Text="Wallpaper export failed: "+ex.Message;}
+        catch(Exception ex){WallpaperStatus.Text="Wallpaper operation failed: "+ex.Message;}
         finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    private async void WallpaperRestore_Click(object sender,RoutedEventArgs e)
+    {
+        if(_wallpaperWorking||_wallpaperScan is not null||_uiBusyDepth>0||WallpaperList.SelectedItem is not WallpaperTexture item||!item.Editable)return;
+        if(MessageBox.Show(this,"Restore this selected layer's verified original bundle? Close the game first.","Restore wallpaper",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        string player=GamePathBox.Text;
+        _wallpaperWorking=true;SetUiBusy(true);
+        try
+        {
+            await Task.Run(()=>AccessoryEditService.ExecuteWallpaper(player,item,null,WallpaperBackupRoot));
+            WallpaperStatus.Text="Original wallpaper layer restored.";
+        }
+        catch(Exception ex){WallpaperStatus.Text="Restore blocked: "+ex.Message;}
+        finally{_wallpaperWorking=false;SetUiBusy(false);}
+        WallpaperSelection_Changed(WallpaperList,null!);
+        await RefreshModIntegrityAsync();
     }
 }

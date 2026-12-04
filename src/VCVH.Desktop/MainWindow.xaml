@@ -528,15 +528,23 @@
               <Button Content="Full rescan" Click="WallpaperFullScan_Click"/>
               <Button Content="Cancel scan" Click="WallpaperCancel_Click"/>
               <TextBox x:Name="WallpaperSearch" Width="210" TextChanged="WallpaperSearch_Changed" ToolTip="Wallpaper name, ID, region, texture or bundle code"/>
-              <Button x:Name="WallpaperExtractButton" Content="Extract native PNG…" Click="WallpaperExtract_Click" IsEnabled="False"/>
-              <Button x:Name="WallpaperEditButton" Content="Customize wallpaper / export ZIP…" Click="WallpaperEdit_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperExtractButton" Content="Extract native PNG" Click="WallpaperExtract_Click" IsEnabled="False"/>
+              <Button Content="Open extracted folder" Click="WallpaperOpenExtracted_Click"/>
+              <Button x:Name="WallpaperEditButton" Content="Customize / Apply" Click="WallpaperEdit_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperZipButton" Content="Customize / Export ZIP" Click="WallpaperZip_Click" IsEnabled="False"/>
+              <Button x:Name="WallpaperRestoreButton" Content="Restore original" Click="WallpaperRestore_Click" IsEnabled="False"/>
             </WrapPanel>
           </StackPanel>
           <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
             <TreeView x:Name="WallpaperList" SelectedItemChanged="WallpaperSelection_Changed"
+                      Background="{StaticResource ControlBgBrush}" Foreground="{StaticResource TextBrush}"
                       VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
               <TreeView.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#365544"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#344454"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#E8EEF2"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#E8EEF2"/>
                 <HierarchicalDataTemplate DataType="{x:Type catalog:WallpaperGroup}" ItemsSource="{Binding Variants}">
                   <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
                 </HierarchicalDataTemplate>
