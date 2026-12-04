@@ -21,6 +21,12 @@ internal sealed class AccessoryCropWindow : Window
     private readonly bool _sleeve;
     private readonly bool _frameOnly;
     private readonly bool _cardCase;
+    private readonly Canvas _safeOverlay=new(){IsHitTestVisible=false};
+    private readonly ComboBox _casePreviewMode=new(){SelectedIndex=1};
+    private readonly Slider _safeTop=new(){Minimum=0,Maximum=40,Value=20,TickFrequency=1};
+    private readonly Slider _safeSide=new(){Minimum=0,Maximum=25,Value=8,TickFrequency=1};
+    private readonly Slider _safeBottom=new(){Minimum=0,Maximum=25,Value=8,TickFrequency=1};
+    private bool CanMove=>!_frameOnly&&(Mode==AccessoryFit.Cover||Mode==AccessoryFit.Place);
     private readonly bool _wallpaper;
     public bool ReinterpretCardCase => _cardCase && _reinterpretPixels.IsChecked==true;
     private readonly int _targetWidth,_targetHeight;
@@ -49,7 +55,7 @@ internal sealed class AccessoryCropWindow : Window
     private RenderSettings CaptureSettings()=>new(Mode,_zoom.Value,_x.Value,_y.Value,(float)(_opacity.Value/100),_reinterpretPixels.IsChecked==true);
     private AccessoryFit Mode=>(AccessoryFit)Math.Max(0,_mode.SelectedIndex);
 
-    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0,bool wallpaper=false)
+    public AccessoryCropWindow(Window owner,SharpImage source,bool sleeve,string output,bool frameOnly=false,bool cardCase=false,int backgroundWidth=0,int backgroundHeight=0,int nativeSleeveWidth=0,int nativeSleeveHeight=0,bool wallpaper=false,string? caseOrientation=null)
     {
         bool background=backgroundWidth>0&&backgroundHeight>0;
         _targetWidth=background?backgroundWidth:512;_targetHeight=background?backgroundHeight:sleeve?AccessoryFraming.SleeveDisplayHeight:512;
@@ -82,6 +88,7 @@ internal sealed class AccessoryCropWindow : Window
         _mode.Items.Add("Cover / Fill (automatic crop)");
         _mode.Items.Add("Fit / Contain (transparent margins)");
         _mode.Items.Add("Stretch (no crop)");
+        if(cardCase)_mode.Items.Add("Place / move inside transparent canvas");
         _mode.SelectedIndex=wallpaper?1:cardCase?2:0;
         panel.Children.Add(_mode);
         panel.Children.Add(new TextBlock{Text="Zoom",Margin=new Thickness(0,12,0,0)});panel.Children.Add(_zoom);
@@ -91,6 +98,7 @@ internal sealed class AccessoryCropWindow : Window
         reset.Click+=(_,_)=>{_zoom.Value=1;_x.Value=0;_y.Value=0;};
         panel.Children.Add(reset);
         panel.Children.Add(_info);
+        if(cardCase)BuildCaseGuide(panel,caseOrientation);
         panel.Children.Add(new TextBlock{Text=wallpaper?"Fit preserves the whole image and transparent margins. Use Cover to crop and zoom or Stretch to fill the native texture. The game retains its existing placement, sprite geometry and motion.":background?"Cover fills the entire background. Drag or zoom to adjust; Stretch retains all of the source image.":sleeve?"Cover fills the card; Stretch keeps the full image without cropping. The native texture size is preserved.":cardCase?"All sizes of this orientation use the same image. Keep the original silhouette and transparent margins to avoid clipping.":"Drag to move the artwork. Scroll to zoom. All three icon sizes use the same crop.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)});
         }
         else panel.Children.Add(new TextBlock{Text="The installed sleeve artwork stays at its native size and is not cropped.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)});
@@ -102,30 +110,94 @@ internal sealed class AccessoryCropWindow : Window
             _reinterpretPixels.Unchecked+=(_,_)=>Queue();
         }
         if(sleeve) BuildFrameControls(panel);
-        var frame=new Border{Background=System.Windows.Media.Brushes.DimGray,Padding=new Thickness(8),Child=_preview};
+        var previewHost=new Grid();previewHost.Children.Add(_preview);
+        if(cardCase){previewHost.Children.Add(_safeOverlay);_preview.SizeChanged+=(_,_)=>DrawCaseGuide();}
+        var frame=new Border{Background=System.Windows.Media.Brushes.DimGray,Padding=new Thickness(8),Child=previewHost};
         root.Children.Add(frame);Content=root;
-        _mode.SelectionChanged+=(_,_)=>Queue();
+        _mode.SelectionChanged+=(_,_)=>{UpdateMovementControls();Queue();};
         _zoom.ValueChanged+=(_,_)=>Queue();_x.ValueChanged+=(_,_)=>Queue();_y.ValueChanged+=(_,_)=>Queue();
         _timer.Tick+=async (_,_)=>{_timer.Stop();await RefreshAsync();};
-        _preview.MouseWheel+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_zoom.Value=Math.Clamp(_zoom.Value+(e.Delta>0?0.12:-0.12),1,4);e.Handled=true;}};
-        _preview.MouseLeftButtonDown+=(_,e)=>{if(!_frameOnly&&Mode==AccessoryFit.Cover){_drag=e.GetPosition(_preview);_preview.CaptureMouse();}};
+        _preview.MouseWheel+=(_,e)=>{if(CanMove){_zoom.Value=Math.Clamp(_zoom.Value+(e.Delta>0?0.12:-0.12),_zoom.Minimum,_zoom.Maximum);e.Handled=true;}};
+        _preview.MouseLeftButtonDown+=(_,e)=>{if(CanMove){_drag=e.GetPosition(_preview);_preview.CaptureMouse();}};
         _preview.MouseLeftButtonUp+=(_,_)=>{_drag=null;_preview.ReleaseMouseCapture();};
         _preview.LostMouseCapture+=(_,_)=>_drag=null;
         _preview.MouseMove+=(_,e)=>{
             if(_drag is not System.Windows.Point p)return;
             var next=e.GetPosition(_preview);
             int tw=_targetWidth,th=_targetHeight;
-            var rect=AccessoryFraming.CropRectangle(_source.Width,_source.Height,tw,th,_zoom.Value,_x.Value,_y.Value);
+            var rect=Mode==AccessoryFit.Place?AccessoryFraming.PlacementRectangle(_source.Width,_source.Height,tw,th,_zoom.Value,_x.Value,_y.Value):AccessoryFraming.CropRectangle(_source.Width,_source.Height,tw,th,_zoom.Value,_x.Value,_y.Value);
             double displayScale=Math.Min(_preview.ActualWidth/tw,_preview.ActualHeight/th);
             if(displayScale>0)
             {
+                if(Mode==AccessoryFit.Place)
+                {
+                    double tx=Math.Abs(tw-rect.Width)*displayScale,ty=Math.Abs(th-rect.Height)*displayScale;
+                    if(tx>0)_x.Value=Math.Clamp(_x.Value+2*(next.X-p.X)/tx,-1,1);
+                    if(ty>0)_y.Value=Math.Clamp(_y.Value+2*(next.Y-p.Y)/ty,-1,1);
+                }
+                else
+                {
                 if(_source.Width>rect.Width)_x.Value=Math.Clamp(_x.Value-2*(next.X-p.X)*rect.Width/(tw*displayScale*(_source.Width-rect.Width)),-1,1);
                 if(_source.Height>rect.Height)_y.Value=Math.Clamp(_y.Value-2*(next.Y-p.Y)*rect.Height/(th*displayScale*(_source.Height-rect.Height)),-1,1);
+                }
             }
             _drag=next;
         };
-        Loaded+=(_,_)=>Queue();
+        Loaded+=(_,_)=>{UpdateMovementControls();Queue();DrawCaseGuide();};
     }
+    private void UpdateMovementControls()
+    {
+        bool place=Mode==AccessoryFit.Place;
+        _zoom.Minimum=place?0.35:1;_zoom.Maximum=place?1.5:4;
+        _zoom.IsEnabled=_x.IsEnabled=_y.IsEnabled=CanMove;
+    }
+
+    private void BuildCaseGuide(StackPanel panel,string? orientation)
+    {
+        panel.Children.Add(new Separator{Margin=new Thickness(0,8,0,8)});
+        panel.Children.Add(new TextBlock{Text="Card case • "+(orientation??"selected orientation"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+        _casePreviewMode.Items.Add("Texture only");
+        _casePreviewMode.Items.Add("Safe area guide");
+        _casePreviewMode.Items.Add("Compact crop simulation (approx.)");
+        _casePreviewMode.SelectedIndex=1;
+        panel.Children.Add(_casePreviewMode);
+        panel.Children.Add(new TextBlock{Text="Adjustable guide · top / sides / bottom (%)",TextWrapping=TextWrapping.Wrap});
+        panel.Children.Add(new TextBlock{Text="Top"});panel.Children.Add(_safeTop);
+        panel.Children.Add(new TextBlock{Text="Sides"});panel.Children.Add(_safeSide);
+        panel.Children.Add(new TextBlock{Text="Bottom"});panel.Children.Add(_safeBottom);
+        var place=new Button{Content="Adjust artwork inside safe area",Margin=new Thickness(0,6,0,4)};
+        place.Click+=(_,_)=>{_mode.SelectedIndex=3;_zoom.Value=0.72;_x.Value=0;_y.Value=0.35;};
+        panel.Children.Add(place);
+        panel.Children.Add(new TextBlock{Text="Drag the artwork and use the mouse wheel in Place mode. Green outline = advisory safe region. Adjust margins to match your game screen. This is not a measured Unity sprite mask; actual clipping varies. Guides never export.",TextWrapping=TextWrapping.Wrap});
+        _casePreviewMode.SelectionChanged+=(_,_)=>DrawCaseGuide();
+        _safeTop.ValueChanged+=(_,_)=>DrawCaseGuide();
+        _safeSide.ValueChanged+=(_,_)=>DrawCaseGuide();
+        _safeBottom.ValueChanged+=(_,_)=>DrawCaseGuide();
+    }
+    private void DrawCaseGuide()
+    {
+        _safeOverlay.Children.Clear();
+        if(!_cardCase||_casePreviewMode.SelectedIndex<=0||_preview.Source is null)return;
+        double scale=Math.Min(_preview.ActualWidth/_targetWidth,_preview.ActualHeight/_targetHeight);
+        if(!double.IsFinite(scale)||scale<=0)return;
+        double w=_targetWidth*scale,h=_targetHeight*scale;
+        double left=(_preview.ActualWidth-w)/2,top=(_preview.ActualHeight-h)/2;
+        double sx=w*_safeSide.Value/100,st=h*_safeTop.Value/100,sb=h*_safeBottom.Value/100;
+        var shade=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(
+            _casePreviewMode.SelectedIndex==2?(byte)235:(byte)100,15,18,23));
+        void Mask(double x,double y,double width,double height)
+        {
+            var rect=new System.Windows.Shapes.Rectangle{Width=width,Height=height,Fill=shade};
+            Canvas.SetLeft(rect,x);Canvas.SetTop(rect,y);_safeOverlay.Children.Add(rect);
+        }
+        Mask(left,top,w,st);Mask(left,top+h-sb,w,sb);
+        Mask(left,top+st,sx,h-st-sb);Mask(left+w-sx,top+st,sx,h-st-sb);
+        var outline=new System.Windows.Shapes.Rectangle{Width=w-2*sx,Height=h-st-sb,
+            Stroke=System.Windows.Media.Brushes.LawnGreen,StrokeThickness=2,
+            StrokeDashArray=new System.Windows.Media.DoubleCollection{5,3}};
+        Canvas.SetLeft(outline,left+sx);Canvas.SetTop(outline,top+st);_safeOverlay.Children.Add(outline);
+    }
+
     private void BuildFrameControls(StackPanel panel)
     {
         panel.Children.Add(new Separator{Margin=new Thickness(0,10,0,10)});
@@ -258,8 +330,7 @@ internal sealed class AccessoryCropWindow : Window
         _previewRunning=true;
         long revision=_previewRevision;
         var settings=CaptureSettings();
-        bool cover=settings.Fit==AccessoryFit.Cover;
-        _zoom.IsEnabled=_x.IsEnabled=_y.IsEnabled=cover;
+        UpdateMovementControls();
         SharpImage? frame=null;
         try
         {
@@ -276,7 +347,7 @@ internal sealed class AccessoryCropWindow : Window
             });
             if(!_closed&&!_saving&&revision==_previewRevision)
             {
-                _preview.Source=bitmap;
+                _preview.Source=bitmap;DrawCaseGuide();
                 _info.Text=$"Source: {_source.Width} × {_source.Height}\\nZoom: {settings.Zoom:F2}×";
             }
         }
