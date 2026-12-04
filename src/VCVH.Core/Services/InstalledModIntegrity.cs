@@ -71,86 +71,60 @@ public sealed class InstalledModIntegrity
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
-    private string SaveSource(string source)
-    {
-        string digest = Hash(source);
-        string ext = Path.GetExtension(source).ToLowerInvariant();
-        if (!Regex.IsMatch(ext, @"\A\.[a-z0-9]{1,8}\z")) ext = ".image";
-        string rel = Path.Combine("sources", digest + ext);
-        string destination = Path.Combine(_folder, rel);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        if (!File.Exists(destination))
-        {
-            string temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.Copy(source, temp);
-                if (Hash(temp) != digest) throw new IOException("Source changed while saving.");
-                File.Move(temp, destination, true);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
-        }
-        if (Hash(destination) != digest) throw new IOException("Saved source failed verification.");
-        return rel;
-    }
-    // Keep active sources and only the most recent archived source for each
-    // bundle that is no longer active. Keep the original bundle backups intact.
-    // An archived entry still blocks restoration of obsolete game resources.
-    private static State Compact(State state)
+    // Hash-only records for all new replacements. Legacy source references
+    // survive until the user explicitly confirms the one-time cleanup.
+    private static State CompactMetadata(State state)
     {
         var seen=state.Active.Select(e=>e.Bundle).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var latest=new List<Entry>();
+        var history=new List<Entry>();
         foreach(var entry in state.History.AsEnumerable().Reverse())
-            if(seen.Add(entry.Bundle))latest.Add(entry);
-        latest.Reverse();
-        return new(state.Active,latest);
+            if(seen.Add(entry.Bundle)||!string.IsNullOrEmpty(entry.Source))history.Add(entry);
+        history.Reverse();
+        return new(state.Active,history);
     }
 
-    // Only delete verified, content-addressed copies explicitly referenced by the
-    // old index and not referenced by any surviving entry. No arbitrary folder
-    // cleaning, no game writes and no removal of recovery or user files.
-    private int DeleteRetiredSources(IEnumerable<Entry> retired,State kept)
-    {
-        var used=kept.Active.Concat(kept.History).Select(e=>e.Source)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int removed=0;
-        foreach(string relative in retired.Select(e=>e.Source).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if(string.IsNullOrWhiteSpace(relative)||used.Contains(relative))continue;
-            try
-            {
-                string name=Path.GetFileName(relative);
-                if(!string.Equals(relative,Path.Combine("sources",name),StringComparison.OrdinalIgnoreCase)||
-                    !Regex.IsMatch(name,@"\A[0-9A-F]{64}\.[a-z0-9]{1,8}\z"))continue;
-                string path=Path.Combine(_folder,"sources",name);
-                if(!File.Exists(path))continue;
-                bool safe=true;
-                for(string? current=path;current is not null;current=Path.GetDirectoryName(current))
-                    if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0){safe=false;break;}
-                if(!safe||Hash(path)!=Path.GetFileNameWithoutExtension(name))continue;
-                File.Delete(path);removed++;
-            }
-            catch(IOException){}
-            catch(UnauthorizedAccessException){}
-        }
-        return removed;
-    }
-    private int CompactAndWrite(State state)
-    {
-        var compact=Compact(state);
-        // The index must commit first. Failure cannot delete any referenced image.
-        Write(compact);
-        return DeleteRetiredSources(state.History,compact);
-    }
+    // Delete only verified generated copies listed in this registry, not arbitrary
+    // artwork, original backups, game files, editable layers or external paths.
     public int CompactSavedSources()
     {
         lock(Gate)
         {
             if(!File.Exists(_file))return 0;
             var state=Read();
-            var compact=Compact(state);
-            if(compact.History.Count==state.History.Count)return 0;
-            return CompactAndWrite(state);
+            var entries=state.Active.Concat(state.History).ToArray();
+            var retired=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var paths=new List<(string Relative,string Full)>();
+            foreach(string relative in entries.Select(e=>e.Source).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if(string.IsNullOrWhiteSpace(relative))continue;
+                try
+                {
+                    string name=Path.GetFileName(relative);
+                    if(!string.Equals(relative,Path.Combine("sources",name),StringComparison.OrdinalIgnoreCase)||
+                        !Regex.IsMatch(name,@"\A[0-9A-F]{64}\.[a-z0-9]{1,8}\z"))continue;
+                    string path=Path.Combine(_folder,"sources",name);
+                    if(!File.Exists(path)){retired.Add(relative);continue;}
+                    bool safe=true;
+                    for(string? current=path;current is not null;current=Path.GetDirectoryName(current))
+                        if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0){safe=false;break;}
+                    if(!safe||Hash(path)!=Path.GetFileNameWithoutExtension(name))continue;
+                    paths.Add((relative,path));
+                }
+                catch(IOException){}
+                catch(UnauthorizedAccessException){}
+            }
+            // Source references are not used for restoring original game files.
+            // Keep failed deletions in the index for a retry.
+            int removed=0;
+            foreach(var path in paths)
+            {
+                try{File.Delete(path.Full);retired.Add(path.Relative);removed++;}
+                catch(IOException){}
+                catch(UnauthorizedAccessException){}
+            }
+            Entry Clear(Entry e)=>retired.Contains(e.Source)?e with { Source="" }:e;
+            Write(CompactMetadata(new(state.Active.Select(Clear).ToList(),state.History.Select(Clear).ToList())));
+            return removed;
         }
     }
 
@@ -175,7 +149,7 @@ public sealed class InstalledModIntegrity
                     previous is not null && previous.InstalledHash == a.BeforeHash &&
                     previous.RestoreHash == a.BackupHash ? a.BackupHash : null;
                 var entry = new Entry(a.Category, a.Id, a.Label, a.Bundle, a.InstalledHash,
-                    restoreHash, SaveSource(a.Source), "Active");
+                    restoreHash, "", "Active");
                 ValidateEntry(entry);
                 if (previous is not null)
                 {
@@ -184,7 +158,7 @@ public sealed class InstalledModIntegrity
                 }
                 state.Active.Add(entry);
             }
-            CompactAndWrite(state);
+            Write(CompactMetadata(state));
         }
     }
 
@@ -221,7 +195,7 @@ public sealed class InstalledModIntegrity
                 state.Active.Remove(e);
                 state.History.Add(e with { Disposition = "Restored" });
             }
-            CompactAndWrite(state);
+            Write(CompactMetadata(state));
         }
     }
 
@@ -280,7 +254,7 @@ public sealed class InstalledModIntegrity
                 state.Active.Remove(e);
                 state.History.Add(e with { Disposition = "Unlinked" });
             }
-            CompactAndWrite(state);
+            Write(CompactMetadata(state));
         }
     }
 }

@@ -7,7 +7,7 @@ namespace VCVH.Core.Tests;
 public class InstalledModRetentionTests
 {
     [Fact]
-    public void ReplacementsKeepLatestSourceAndRetainSharedReferences()
+    public void ReplacementsDoNotSaveAppliedArtwork()
     {
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         string player=Path.Combine(root,"LocalData","123");
@@ -31,21 +31,20 @@ public class InstalledModRetentionTests
             }
             Apply(a,"12345678",old);Apply(b,"23456789",old);
             string sources=Path.Combine(registry.SavedFolder,"sources");
-            Assert.Single(Directory.GetFiles(sources));
+            Assert.False(Directory.Exists(sources));
             Apply(a,"12345678",latest);
-            Assert.Equal(2,Directory.GetFiles(sources).Length);
             Apply(b,"23456789",latest);
-            Assert.Single(Directory.GetFiles(sources));
+            Assert.False(Directory.Exists(sources));
             Assert.True(File.Exists(old));Assert.True(File.Exists(latest));
             registry.MarkRestored(new[]{"12345678","23456789"});
-            Assert.Single(Directory.GetFiles(sources));
+            Assert.False(Directory.Exists(sources));
             Assert.Throws<InvalidOperationException>(()=>registry.AssertRestoreAllowed("12345678",old));
         }
         finally{if(Directory.Exists(root))Directory.Delete(root,true);}
     }
 
     [Fact]
-    public void ExplicitCompactionOnlyDeletesKnownSupersededCopies()
+    public void ExplicitCleanupDeletesAllKnownAppliedCopiesButNotUnknownFiles()
     {
         string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         try
@@ -65,9 +64,9 @@ public class InstalledModRetentionTests
             var active=old with { Source=current,Disposition="Active" };
             string index=Path.Combine(registry.SavedFolder,"integrity.json");
             File.WriteAllText(index,JsonSerializer.Serialize(new InstalledModIntegrity.State(new(){active},new(){old})));
-            Assert.Equal(1,registry.CompactSavedSources());
+            Assert.Equal(2,registry.CompactSavedSources());
             Assert.False(File.Exists(Path.Combine(registry.SavedFolder,stale)));
-            Assert.True(File.Exists(Path.Combine(registry.SavedFolder,current)));
+            Assert.False(File.Exists(Path.Combine(registry.SavedFolder,current)));
             Assert.True(File.Exists(Path.Combine(registry.SavedFolder,unknown)));
             Assert.Equal(0,registry.CompactSavedSources());
         }
