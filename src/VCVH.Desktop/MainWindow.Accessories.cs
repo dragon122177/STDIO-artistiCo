@@ -147,7 +147,7 @@ public partial class MainWindow
             string warning=CardCaseVariants.IsCardCase(group.Category)
                 ? "\nOnly this orientation is replaced. Original sprite geometry is retained; artwork beyond the original silhouette can be clipped in the game." : "";
             if(MessageBox.Show(this,$"Replace {group.Label} ({group.Category}) in {group.Textures.Count} bundle(s)? Close the target application before continuing. Original bundles will be backed up."+warning,"Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-            await EditAccessoryAsync(group,temp);
+            await EditAccessoryAsync(group,temp,crop.ReinterpretCardCase);
         }
         catch(Exception ex){AccessoryStatusText.Text="Image preparation failed: "+ex.Message;}
         finally{try{File.Delete(temp);}catch{}}
@@ -182,7 +182,7 @@ public partial class MainWindow
         await EditAccessoryAsync(group,null);
     }
 
-    private async Task EditAccessoryAsync(AccessoryGroup group,string? image)
+    private async Task EditAccessoryAsync(AccessoryGroup group,string? image,bool reinterpretCardCase=false)
     {
         string player=GamePathBox.Text;
         string backup=Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"accessories");
@@ -193,7 +193,7 @@ public partial class MainWindow
         try
         {
             AccessoryStatusText.Text=image is null?"Restoring verified backups…":"Preparing and verifying replacement bundles…";
-            await Task.Run(()=>AccessoryEditService.Execute(player,group,image,backup));
+            await Task.Run(()=>AccessoryEditService.Execute(player,group,image,backup,reinterpretCardCase));
             AccessoryStatusText.Text=image is null?"Original backups restored.":"Replacement verified.";
         }
         catch(Exception ex){AccessoryStatusText.Text="Accessory edit failed: "+ex.Message;}
