@@ -17,7 +17,7 @@ public partial class MainWindow
         new InstalledModIntegrity(player, _backupRoot),
         new InstalledModIntegrity(player, Path.Combine(new BackupService().RootDirectory, "accessories"), accessory: true)
     };
-    private async Task RefreshModIntegrityAsync()
+    private async Task RefreshModIntegrityAsync(bool sync=false)
     {
         int epoch = ++_integrityEpoch;
         string player = GamePathBox.Text;
@@ -43,6 +43,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             if (epoch == _integrityEpoch) ToolsModIntegrityStatus.Text = "Integrity check unavailable: " + ex.Message;
+            if(sync)throw;
         }
     }
     private async void ToolsCheckModIntegrity_Click(object sender, RoutedEventArgs e)

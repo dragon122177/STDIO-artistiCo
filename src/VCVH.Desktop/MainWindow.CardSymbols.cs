@@ -26,7 +26,7 @@ public partial class MainWindow
         if(CardSymbolList is not null)CardSymbolList.ItemsSource=null;
         if(CardSymbolPreview is not null)CardSymbolPreview.Source=null;
     }
-    private async Task LoadCardSymbolsAsync(bool refresh=false)
+    private async Task LoadCardSymbolsAsync(bool refresh=false,bool sync=false)
     {
         if(_cardSymbolLoading)return;
         if(string.IsNullOrWhiteSpace(GamePathBox.Text))
@@ -59,7 +59,7 @@ public partial class MainWindow
             CardSymbolStatus.Text=$"{summary} | {atlas.Symbols.Count:N0} symbols • Checked {DateTime.Now:g}. Read-only.";
         }
         catch(Exception ex)
-        {if(generation==_cardSymbolGeneration)CardSymbolStatus.Text="Atlas discovery failed: "+ex.Message;}
+        {if(generation==_cardSymbolGeneration)CardSymbolStatus.Text="Atlas discovery failed: "+ex.Message;if(sync)throw;}
         finally{_cardSymbolLoading=false;}
     }
     private async void CardSymbolsRefresh_Click(object sender,RoutedEventArgs e)=>await LoadCardSymbolsAsync();
