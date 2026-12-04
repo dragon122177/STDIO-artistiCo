@@ -50,7 +50,14 @@
       <Button Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
       <Button Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
     </StackPanel>
-    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="10" CornerRadius="{DynamicResource ThemePanelRadius}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="{DynamicResource ThemePanelStroke}" Margin="0,0,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Grid x:Name="ThemeHeaderChrome" Visibility="Collapsed" IsHitTestVisible="False" Grid.ColumnSpan="2" ClipToBounds="True">
+          <Path Data="M0,18 L18,0 120,0 M0,24 L24,0 130,0 M160,40 L180,20 210,20 M210,0 L240,0 260,20 300,20" Stretch="Fill" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" Opacity=".38"/>
+          <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2" VerticalAlignment="Bottom" Opacity=".75"/>
+        </Grid>
+        <Image x:Name="ThemeHeaderImage" Grid.Column="1" Width="280" Height="60" Stretch="Uniform" HorizontalAlignment="Right" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">
         <Expander.Header>
           <StackPanel Orientation="Vertical" Margin="4,0,0,0">
@@ -76,6 +83,7 @@
           </StackPanel>
         </Grid>
       </Expander>
+      </Grid>
     </Border>
 
     <StatusBar DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -96,7 +104,7 @@
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <DockPanel>
               <TextBlock x:Name="CardArtCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -120,7 +128,7 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <DockPanel>
               <TextBlock x:Name="CardArtSelectedHeader" DockPanel.Dock="Top" Text="Selected card" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
@@ -174,7 +182,7 @@
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <DockPanel>
               <TextBlock x:Name="OfCardsHeader" DockPanel.Dock="Top" Text="Over-frame cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <TextBlock x:Name="OfGateStatusText" DockPanel.Dock="Top"
@@ -207,7 +215,7 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <DockPanel>
               <TextBlock x:Name="OfEditorHeader" DockPanel.Dock="Top" Text="Over-frame editor" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -335,7 +343,7 @@
             <ColumnDefinition Width="1.35*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <DockPanel>
               <TextBlock x:Name="CutinInstalledHeader" DockPanel.Dock="Top" Text="Installed cut-ins" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
               <TextBlock x:Name="CutinInstalledHelpText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"
@@ -382,7 +390,7 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel>
                 <TextBlock x:Name="CutinNewHeader" Text="New cut-in from a video" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
@@ -604,7 +612,7 @@
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
             <StackPanel>
               <Button Content="Sync all resources" Click="SyncAllResources_Click" HorizontalAlignment="Left" Margin="0,0,0,6"/>
               <TextBlock x:Name="DbFiltersHeader" Text="Filters" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -677,7 +685,7 @@
               <ColumnDefinition Width="0.95*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <DockPanel>
                 <TextBlock x:Name="DbCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <DataGrid x:Name="DbCardGrid"
@@ -705,7 +713,7 @@
               </DockPanel>
             </Border>
 
-            <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <DockPanel>
                 <TextBlock x:Name="DbRecordHeader" DockPanel.Dock="Top" Text="Record details" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
@@ -771,7 +779,7 @@
               </DockPanel>
             </Border>
 
-            <Border Grid.Column="4" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Grid.Column="4" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <DockPanel>
                 <TextBlock x:Name="DbArtHeader" DockPanel.Dock="Top" Text="Card art" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="DbArtMetaText" DockPanel.Dock="Top"
@@ -791,7 +799,7 @@
                       HorizontalScrollBarVisibility="Disabled"
                       Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Performance monitor" FontWeight="SemiBold" FontSize="16"/>
                 <TextBlock x:Name="PerformanceMetricsText" Text="Refresh to inspect current memory and cache." TextWrapping="Wrap" Margin="0,6,0,6"/>
@@ -799,7 +807,7 @@
                 <TextBlock x:Name="PerformanceSyncText" TextWrapping="Wrap" Margin="0,6,0,0"/>
               </StackPanel>
             </Border>
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsDbHeader" DockPanel.Dock="Top" Text="Card database" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsDbHelpText" DockPanel.Dock="Top"
@@ -820,7 +828,7 @@
               </DockPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOfGateHeader" DockPanel.Dock="Top" Text="of_card_asset gate" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOfGateHelpText" DockPanel.Dock="Top"
@@ -837,7 +845,7 @@
               </DockPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOfAfterPatchHeader" DockPanel.Dock="Top" Text="Over-frames after patch" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOfAfterPatchHelpText" DockPanel.Dock="Top"
@@ -858,7 +866,7 @@
               </DockPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Installed mod integrity" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock Text="Cards, profile icons, sleeves and card cases. Checks compare installed bundle hashes; nothing is automatically restored. Legacy backups are unverified." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
@@ -873,7 +881,7 @@
               </StackPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Image reinterpretation" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock Text="Apply the same gentle Haar detail filter as sleeves to an independent image. Original dimensions and decoded alpha are preserved; export a new lossless PNG. No game installation required." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
@@ -881,7 +889,7 @@
               </StackPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOnnxHeader" DockPanel.Dock="Top" Text="ONNX models" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOnnxHelpText" DockPanel.Dock="Top"
@@ -898,7 +906,7 @@
               </DockPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <DockPanel>
                 <TextBlock x:Name="ToolsBackupsHeader" DockPanel.Dock="Top" Text="Backups" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsBackupsHelpText" DockPanel.Dock="Top"
@@ -1004,7 +1012,7 @@
       <TabItem x:Name="OptionsTab" Header="Options">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <StackPanel>
                 <TextBlock x:Name="OptionsHeader" Text="Options" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="OptionsIntroText"
@@ -1095,7 +1103,7 @@
               </StackPanel>
             </Border>
 
-            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="{DynamicResource ThemePanelRadius}" BorderThickness="{DynamicResource ThemePanelStroke}" BorderBrush="{DynamicResource ControlBorderBrush}">
               <StackPanel>
                 <TextBlock x:Name="AboutThirdPartyHeader" Text="Third-party notices" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutThirdPartyHelpText" Text="Licenses and attributions for libraries and inspiration used by this app."

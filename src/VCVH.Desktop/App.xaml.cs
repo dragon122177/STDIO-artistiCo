@@ -26,6 +26,13 @@ public partial class App : Application
             try
             {
                 var result = PackageHealth.Check(AppContext.BaseDirectory);
+                // Exercise the actual runtime XAML templates in the packaged WPF process.
+                var theme=VCVH.Core.Services.PersonalTheme.NeonIdol();theme.Validate();
+                var visuals=new PersonalThemeVisuals();
+                var tab=new System.Windows.Controls.TabItem{Header="Preview",Tag=visuals.For(theme,"CardArtTab","Card Art"),Template=PersonalThemeVisuals.ButtonTemplate};
+                tab.ApplyTemplate();tab.Measure(new Size(400,300));tab.Arrange(new Rect(0,0,400,300));
+                if(tab.Template.FindName("Frame",tab) is null||tab.Template.FindName("Ornaments",tab) is null)throw new InvalidDataException("Theme template failed to instantiate.");
+                _=PersonalThemeVisuals.NavigationTemplate;
                 File.WriteAllText(e.Args[1], $"PASS: {result.Cards} cards, {result.Frames} frames, read-only catalog and class database.");
                 Shutdown(0);
             }

@@ -17,6 +17,12 @@ public partial class MainWindow
         {
             var library=PersonalThemeLibrary.Load(PersonalThemeVisuals.LibraryPath);
             if(library.Active is not null)ApplyPersonalTheme(library.Themes.Single(t=>t.Name==library.Active));
+            else if(!File.Exists(PersonalThemeVisuals.LibraryPath))
+            {
+                // First theme-enabled launch only; an explicitly saved classic selection is respected.
+                var starter=PersonalTheme.NeonIdol();ApplyPersonalTheme(starter);
+                library.Themes.Add(starter);library.Active=starter.Name;library.Save(PersonalThemeVisuals.LibraryPath);
+            }
         }
         catch(Exception ex){Status("Personal theme unavailable; classic appearance retained: "+ex.Message);try{ApplyPersonalTheme(null);}catch{}}
     }
@@ -30,6 +36,15 @@ public partial class MainWindow
         var nav=theme is null?null:PersonalThemeVisuals.NavigationTemplate;
         var bitmap=theme is not null&&!theme.UseLegacyBackground?visuals.Read(theme.BackgroundImage):
             File.Exists(ApplicationBackgroundPath)?ReadApplicationBackground(ApplicationBackgroundPath):null;
+        var header=theme is null?null:visuals.Read(theme.HeaderImage);
+        bool decorated=theme?.DecorativeChrome==true;
+        Application.Current.Resources["ThemeChromeVisibility"]=decorated?Visibility.Visible:Visibility.Collapsed;
+        Application.Current.Resources["ThemeControlRadius"]=new CornerRadius(decorated?7:3);
+        Application.Current.Resources["ThemePanelRadius"]=new CornerRadius(decorated?10:4);
+        Application.Current.Resources["ThemePanelStroke"]=new Thickness(decorated?1:0);
+        ThemeHeaderImage.Source=header;ThemeHeaderImage.Visibility=header is null?Visibility.Collapsed:Visibility.Visible;
+        ThemeHeaderChrome.Visibility=decorated?Visibility.Visible:Visibility.Collapsed;
+        HomeTitleText.FontStyle=decorated?FontStyles.Italic:FontStyles.Normal;
         foreach(var kv in theme?.Colors??PersonalTheme.DefaultColors())
             Application.Current.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
         foreach(var tab in tabs)
