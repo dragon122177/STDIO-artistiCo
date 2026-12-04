@@ -20,6 +20,7 @@ public partial class MainWindow
         string player=GamePathBox.Text;
         var catalog=_accessories.ToArray();
         string? folder=null;
+        bool reinterpret=false;
         try
         {
             var plan=CardCaseExtractionService.Plan(group,catalog);
@@ -29,7 +30,7 @@ public partial class MainWindow
                 if(dialog.ShowDialog(this)!=true)return;
                 folder=dialog.FolderName;
                 var paths=CardCaseImportService.Validate(plan,folder);
-                if(!ConfirmCardCaseSet(plan,paths))return;
+                if(!ConfirmCardCaseSet(plan,paths,out reinterpret))return;
             }
             else if(MessageBox.Show(this,$"Restore all seven verified backups for {plan.Name} ({plan.Id})?\nClose the game before continuing.",
                 "Restore full card case",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
@@ -44,7 +45,7 @@ public partial class MainWindow
             try
             {
                 var progress=new Progress<string>(s=>{AccessoryStatusText.Text=s;Status(s);});
-                await Task.Run(()=>AccessoryEditService.ExecuteCardCaseSet(player,group,catalog,folder,backup,progress));
+                await Task.Run(()=>AccessoryEditService.ExecuteCardCaseSet(player,group,catalog,folder,backup,progress,reinterpret));
                 AccessoryStatusText.Text=restore?"All seven original backups restored.":"All seven card case textures replaced and verified.";
                 Status(AccessoryStatusText.Text);
             }
@@ -59,7 +60,7 @@ public partial class MainWindow
         catch(Exception ex){AccessoryStatusText.Text="Full set failed: "+ex.Message;Status(AccessoryStatusText.Text);}
     }
 
-    private bool ConfirmCardCaseSet(CardCaseExtractionPlan plan,IReadOnlyDictionary<string,string> paths)
+    private bool ConfirmCardCaseSet(CardCaseExtractionPlan plan,IReadOnlyDictionary<string,string> paths,out bool reinterpret)
     {
         var window=new Window{Owner=this,Title="Review full card case replacement",Width=790,Height=650,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
@@ -67,6 +68,8 @@ public partial class MainWindow
         var heading=new TextBlock{Text=$"{plan.Name} · {plan.Id}\n7 verified native PNGs. Each texture is applied independently.\nClose the game before applying. Existing sprite geometry is retained; keep the original silhouette.",
             TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
         DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
+        var filter=new CheckBox{Content="Reinterpret pixels (gentle detail) — all 7 textures",IsChecked=false,Margin=new Thickness(0,0,0,8),ToolTip="Same Haar Y/RGB filter as sleeves; native dimensions and alpha are retained. The thumbnails below show the original inputs."};
+        DockPanel.SetDock(filter,Dock.Top);root.Children.Add(filter);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=new Button{Content="Cancel",IsCancel=true,Margin=new Thickness(4)};
         var apply=new Button{Content="Replace all 7 textures",Margin=new Thickness(4)};
@@ -84,6 +87,9 @@ public partial class MainWindow
             panel.Children.Add(tile);
         }
         root.Children.Add(new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        window.Content=root;return window.ShowDialog()==true;
+        window.Content=root;
+        bool accepted=window.ShowDialog()==true;
+        reinterpret=accepted&&filter.IsChecked==true;
+        return accepted;
     }
 }
