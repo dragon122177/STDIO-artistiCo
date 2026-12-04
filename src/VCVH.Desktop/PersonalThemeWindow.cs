@@ -22,6 +22,8 @@ internal sealed class PersonalThemeWindow : Window
     private readonly TabControl _preview=new(){Height=180};
     private readonly ComboBox _section=new(){ItemsSource=new[]{"Button & artwork","Whole application & colors"},SelectedIndex=0};
     private readonly WrapPanel _paletteSwatches=new();
+    private readonly Border _previewShell=new(){CornerRadius=new CornerRadius(9),BorderThickness=new Thickness(1),Padding=new Thickness(6),Margin=new Thickness(0,4,0,4)};
+    private string? _lastChrome;
     private readonly TextBlock _message=new(){TextWrapping=TextWrapping.Wrap};
     private bool _building;
     private string _id="CardArtTab";
@@ -60,7 +62,8 @@ internal sealed class PersonalThemeWindow : Window
         var left=new DockPanel();
         var previewPane=new StackPanel{Margin=new Thickness(0,0,0,8)};
         previewPane.Children.Add(new TextBlock{Text="✦ LIVE BUTTON PREVIEW",FontSize=15,FontWeight=FontWeights.Bold,Margin=new Thickness(0,0,0,4)});
-        previewPane.Children.Add(_preview);previewPane.Children.Add(_paletteSwatches);
+        _previewShell.Child=_preview;_previewShell.SetResourceReference(Border.BackgroundProperty,"ThemeSurfaceBrush");_previewShell.SetResourceReference(Border.BorderBrushProperty,"ThemePanelOutlineBrush");
+        previewPane.Children.Add(_previewShell);previewPane.Children.Add(_paletteSwatches);
         DockPanel.SetDock(previewPane,Dock.Top);left.Children.Add(previewPane);left.Children.Add(_buttons);main.Children.Add(left);_buttons.SelectedIndex=0;
         var right=new DockPanel{Margin=new Thickness(12,0,0,0)};Grid.SetColumn(right,1);main.Children.Add(right);
         _section.SelectionChanged+=(_,_)=>RebuildFields();DockPanel.SetDock(_section,Dock.Top);right.Children.Add(_section);
@@ -111,7 +114,11 @@ internal sealed class PersonalThemeWindow : Window
         _fields.Children.Add(new TextBlock{Text="Pop-out needs a normal image. Transparent PNGs look best; existing size and position sliders still apply.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)});
         ImageField("Button background image",()=>b.Backdrop,v=>b.Backdrop=v,false);
         Choice("Decorative frame",["Inherit","Clean","Idol","Circuit","Star","Stage"],b.FrameStyle,v=>b.FrameStyle=v);
-        var frames=new WrapPanel();foreach(string style in new[]{"Clean","Idol","Circuit","Star","Stage"}){var choice=Action(style,()=>{b.FrameStyle=style;RebuildFields();});frames.Children.Add(choice);} _fields.Children.Add(frames);
+        var frames=new WrapPanel();foreach(string style in new[]{"Clean","Idol","Circuit","Star","Stage"}){
+            var choice=Action(style,()=>{b.FrameStyle=style;RebuildFields();});
+            var tile=new StackPanel();var sample=new TabItem{Tag=_visuals.For(FrameSample(style),_id,""),Template=PersonalThemeVisuals.ButtonTemplate,IsHitTestVisible=false,Focusable=false};
+            var view=new Viewbox{Width=72,Height=30,Stretch=Stretch.Uniform,Child=sample};tile.Children.Add(view);tile.Children.Add(new TextBlock{Text=style,FontSize=11,HorizontalAlignment=HorizontalAlignment.Center});choice.Content=tile;frames.Children.Add(choice);
+        } _fields.Children.Add(frames);
         Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
         Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
         Number("Image horizontal position",b.OffsetX,-150,150,v=>b.OffsetX=v);Number("Image vertical position",b.OffsetY,-100,100,v=>b.OffsetY=v);
@@ -123,7 +130,7 @@ internal sealed class PersonalThemeWindow : Window
         ColorField("Button color",b.Background,v=>b.Background=v,true);
         ColorField("Button border",b.Border,v=>b.Border=v,true);
         ColorField("Button text",b.Foreground,v=>b.Foreground=v,true);
-        _fields.Children.Add(Action("Copy dimensions and frame to all buttons",()=>{foreach(var other in _draft.Buttons.Values){other.Width=b.Width;other.Height=b.Height;other.IconWidth=b.IconWidth;other.IconHeight=b.IconHeight;other.Radius=b.Radius;other.BorderWidth=b.BorderWidth;}Preview();}));
+        _fields.Children.Add(Action("Copy dimensions and frame to all buttons",()=>{foreach(var other in _draft.Buttons.Values){other.Width=b.Width;other.Height=b.Height;other.IconWidth=b.IconWidth;other.IconHeight=b.IconHeight;other.Radius=b.Radius;other.BorderWidth=b.BorderWidth;other.FrameStyle=b.FrameStyle;}Preview();}));
         _fields.Children.Add(Action("Inherit palette colors for ALL buttons",()=>{foreach(var item in _draft.Buttons.Values)item.Background=item.Border=item.Foreground=null;RebuildFields();}));
         _fields.Children.Add(Action("Reset this button",()=>{_draft.Buttons[_id]=new ThemeButton();RebuildFields();}));
         }
@@ -132,6 +139,8 @@ internal sealed class PersonalThemeWindow : Window
         Section("Whole application");
         _fields.Children.Add(Action("Color Harmony & palette presets…",()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
         _fields.Children.Add(new TextBlock{Text="Palette presets change only shared colors. Full themes also save characters, button geometry and artwork. Clear a button color to inherit the palette.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
+        var stage=new CheckBox{Content="Stage Pop decorations across the app",IsChecked=_draft.StageChrome,Margin=new Thickness(0,4,0,8)};
+        stage.Checked+=(_,_)=>{_draft.StageChrome=true;Preview();};stage.Unchecked+=(_,_)=>{_draft.StageChrome=false;Preview();};_fields.Children.Add(stage);
         var chrome=new CheckBox{Content="Decorative Neon chrome",IsChecked=_draft.DecorativeChrome,Margin=new Thickness(0,4,0,8)};
         chrome.Checked+=(_,_)=>{_draft.DecorativeChrome=true;Preview();};chrome.Unchecked+=(_,_)=>{_draft.DecorativeChrome=false;Preview();};_fields.Children.Add(chrome);
         ImageField("Header character / banner image",()=>_draft.HeaderImage,v=>_draft.HeaderImage=v,true);
@@ -144,6 +153,7 @@ internal sealed class PersonalThemeWindow : Window
         }
         _building=false;Preview();
     }
+    private PersonalTheme FrameSample(string style){var t=_draft.Clone();var b=t.Buttons[_id];b.Normal=b.Hover=b.Selected=b.Backdrop=null;b.PopOut=false;b.FrameStyle=style;b.Width=120;b.Height=42;b.IconWidth=24;b.IconHeight=24;b.Label=" ";b.TextPosition="Hidden";return t;}
     private void Section(string title)=>_fields.Children.Add(new TextBlock{Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6)});
     private void Field(string name,FrameworkElement control)
     {
@@ -197,8 +207,16 @@ internal sealed class PersonalThemeWindow : Window
         if(_building)return;
         try
         {
-            foreach(var kv in _draft.Colors)Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
-            _paletteSwatches.Children.Clear();foreach(string key in new[]{"BgBrush","PanelBrush","AccentBrush","ControlBorderBrush","TextBrush"})_paletteSwatches.Children.Add(new Border{Width=36,Height=9,Margin=new Thickness(2,4,2,4),CornerRadius=new CornerRadius(2),Background=PersonalThemeVisuals.BrushOf(_draft.Colors[key])});
+            string signature=string.Join("|",_draft.Colors.OrderBy(k=>k.Key).Select(k=>k.Value))+"|"+_draft.StageChrome+"|"+_draft.DecorativeChrome;
+            if(signature!=_lastChrome){
+                foreach(var kv in _draft.Colors)Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
+                Resources["ThemeChromeVisibility"]=_draft.DecorativeChrome?Visibility.Visible:Visibility.Collapsed;
+                Resources["ThemeControlRadius"]=new CornerRadius(_draft.DecorativeChrome?7:3);
+                Resources["ThemePanelRadius"]=new CornerRadius(_draft.DecorativeChrome?10:4);
+                StageArtwork.ApplyChrome(Resources,_draft);
+                _paletteSwatches.Children.Clear();foreach(string key in new[]{"BgBrush","PanelBrush","AccentBrush","ControlBorderBrush","TextBrush"})_paletteSwatches.Children.Add(new Border{Width=36,Height=9,Margin=new Thickness(2,4,2,4),CornerRadius=new CornerRadius(2),Background=PersonalThemeVisuals.BrushOf(_draft.Colors[key])});
+                _lastChrome=signature;
+            }
             var visual=_visuals.For(_draft,_id,_labels.GetValueOrDefault(_id,_id));
             // Reuse the real tab template; selected state and hover are genuine WPF triggers.
             if(_preview.Items.Count==0)

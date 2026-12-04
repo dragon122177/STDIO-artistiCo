@@ -10,7 +10,7 @@ internal static class StageArtwork
     private static Color Mix(Color a,Color b,double t)=>Color.FromRgb((byte)(a.R+(b.R-a.R)*t),(byte)(a.G+(b.G-a.G)*t),(byte)(a.B+(b.B-a.B)*t));
     private static void Shape(DrawingContext d,string path,Brush? fill,Brush? stroke=null,double thickness=1)
         =>d.DrawGeometry(fill,stroke is null?null:new Pen(stroke,thickness),Geometry.Parse(path));
-    public static DrawingImage Frame(string background,string accent,int state)
+    public static DrawingImage Frame(string background,string accent,int state,double stroke=1.8)
     {
         var a=ColorOf(accent);var b=ColorOf(background);var pale=Mix(a,Colors.White,.64);
         var drawing=new DrawingGroup();
@@ -18,13 +18,13 @@ internal static class StageArtwork
         {
             d.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,220,64));
             const string outline="M 8,15 L 19,5 192,5 214,27 214,38 194,58 16,58 5,46 5,20 Z";
-            Shape(d,outline,null,Alpha(a,(byte)(state==0?28:65)),8);
-            Shape(d,outline,null,Alpha(a,(byte)(state==0?100:150)),4);
+            if(stroke>0){Shape(d,outline,null,Alpha(a,(byte)(state==0?28:65)),Math.Min(8,stroke+6));
+            Shape(d,outline,null,Alpha(a,(byte)(state==0?100:150)),Math.Min(6,stroke+2));}
             var gradient=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(.4,1)};
             gradient.GradientStops.Add(new GradientStop(Mix(b,a,state==0?.18:.32),0));
             gradient.GradientStops.Add(new GradientStop(b,.48));
             gradient.GradientStops.Add(new GradientStop(Mix(b,Colors.Black,.32),1));
-            Shape(d,outline,gradient,Solid(a),1.8);
+            Shape(d,outline,gradient,stroke>0?Solid(a):null,stroke);
             Shape(d,"M 13,21 L 24,10 189,10 208,29 208,36 191,53 20,53 11,43 Z",null,Alpha(pale,115),.9);
             Shape(d,"M 9,17 L 19,7 67,7 M 155,7 L 191,7 211,27 M 212,39 L 194,57 153,57 M 16,56 L 7,46",null,Solid(pale),2);
             Shape(d,"M 16,15 L 24,11 49,11 44,15 Z M 160,52 L 167,48 187,48 181,52 Z",Alpha(pale,180));
@@ -34,6 +34,37 @@ internal static class StageArtwork
             if(state==2)Shape(d,"M 12,24 L 18,28 12,32 Z M 200,29 L 205,32 200,35 Z",Solid(pale));
         }
         drawing.Freeze();var img=new DrawingImage(drawing);img.Freeze();return img;
+    }
+    // Shared chrome brushes are separate from the original solid palette brushes,
+    // so existing code which expects a SolidColorBrush keeps working.
+    public static void ApplyChrome(ResourceDictionary resources,VCVH.Core.Services.PersonalTheme? theme)
+    {
+        var colors=theme?.Colors??VCVH.Core.Services.PersonalTheme.DefaultColors();
+        bool stage=theme?.StageChrome==true&&theme.DecorativeChrome;
+        Color panel=ColorOf(colors["PanelBrush"]),bg=ColorOf(colors["BgBrush"]),a=ColorOf(colors["AccentBrush"]),b=ColorOf(colors["ControlBorderBrush"]);
+        Brush Frozen(Brush brush){brush.Freeze();return brush;}
+        Brush Grad(Color first,Color second,double angle)=>Frozen(new LinearGradientBrush(first,second,angle));
+        resources["StageChromeVisibility"]=stage?Visibility.Visible:Visibility.Collapsed;
+        resources["ThemeSurfaceBrush"]=stage?Grad(Mix(panel,a,.06),panel,90):Frozen(Solid(panel));
+        resources["ThemeRailBrush"]=stage?Grad(Mix(bg,panel,.5),bg,90):Brushes.Transparent;
+        resources["ThemePanelOutlineBrush"]=stage?Grad(Mix(a,Colors.White,.16),b,28):Frozen(Solid(b));
+        resources["ThemeRailStroke"]=new Thickness(stage?1:0);
+        resources["StageHeaderArtwork"]=stage?Header(a,b):null;
+    }
+    private static DrawingImage Header(Color a,Color b)
+    {
+        var dgroup=new DrawingGroup();
+        using(var d=dgroup.Open())
+        {
+            d.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,300,60));
+            Shape(d,"M 0,56 L 44,12 65,12 24,56 Z M 20,56 L 76,0 93,0 39,56 Z M 234,60 L 285,9 298,9 247,60 Z",Alpha(a,35));
+            Shape(d,"M 0,58 H 120 L 135,43 H 204 L 218,29 H 297 M 58,3 H 143 L 154,14 H 205",null,Alpha(b,180),1.5);
+            double[] heights=[9,21,14,31,42,24,36,17,28,12,20,32,46,24,12];
+            for(int i=0;i<heights.Length;i++){var h=heights[i];var brush=Alpha(Mix(a,b,i/14d),165);d.DrawRectangle(brush,null,new Rect(92+i*9,52-h,5,h));}
+            Shape(d,"M 42,10 L 45,19 54,22 45,25 42,34 39,25 30,22 39,19 Z M 266,0 L 269,9 278,12 269,15 266,24 263,15 254,12 263,9 Z M 235,17 L 237,22 242,24 237,26 235,31 233,26 228,24 233,22 Z",Solid(Mix(a,Colors.White,.55)));
+            Shape(d,"M 8,8 L 24,13 26,24 10,20 Z M 26,13 L 43,8 40,20 27,24 Z M 25,24 L 18,39 29,33 38,39 30,24 Z",Alpha(b,150),Solid(Mix(b,Colors.White,.3)),.8);
+        }
+        dgroup.Freeze();var image=new DrawingImage(dgroup);image.Freeze();return image;
     }
     public static DrawingImage Icon(string id,string accent)
     {

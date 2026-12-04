@@ -7,6 +7,11 @@
     <CornerRadius x:Key="ThemeControlRadius">3</CornerRadius>
     <CornerRadius x:Key="ThemePanelRadius">4</CornerRadius>
     <Thickness x:Key="ThemePanelStroke">0</Thickness>
+    <Visibility x:Key="StageChromeVisibility">Collapsed</Visibility>
+    <Thickness x:Key="ThemeRailStroke">0</Thickness>
+    <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#242B33"/>
+    <SolidColorBrush x:Key="ThemeRailBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="ThemePanelOutlineBrush" Color="#3A4652"/>
     <SolidColorBrush x:Key="BgBrush" Color="#1A1F24"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#242B33"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#2F9E6B"/>
@@ -48,6 +53,11 @@
                     SnapsToDevicePixels="True">
               <Grid>
                 <Border Visibility="{DynamicResource ThemeChromeVisibility}" IsHitTestVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,1" Opacity=".5" Margin="2"/>
+                <Grid Visibility="{DynamicResource StageChromeVisibility}" IsHitTestVisible="False" ClipToBounds="True">
+                  <Border Margin="1" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="1" CornerRadius="{DynamicResource ThemeControlRadius}" Opacity=".8"/>
+                  <Path Data="M0,7 L7,0 H22 M0,10 L10,0" Stretch="None" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                  <Path Data="M0,6 L6,0 H10 L4,6 Z M9,6 L15,0 H19 L13,6 Z" Fill="{DynamicResource ControlBorderBrush}" Width="19" Height="6" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Bottom" Opacity=".7"/>
+                </Grid>
                 <ContentPresenter HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
                                   RecognizesAccessKey="True"

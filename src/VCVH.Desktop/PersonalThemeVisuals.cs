@@ -90,11 +90,12 @@ public sealed class PersonalThemeVisuals
         var frame=b.FrameStyle=="Inherit"?(theme.DecorativeChrome?"Idol":"Clean"):b.FrameStyle;
         string baseColor=b.Background??theme.Colors["ButtonBgBrush"],border=b.Border??theme.Colors["AccentBrush"];
         var soft=ParseColor(border);
+        string stageAccent=theme.StageAccentFor(id);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
-            FrameStyle=frame,StageNormal=frame=="Stage"?StageArtwork.Frame(baseColor,b.Border??theme.Colors["AccentBrush"],0):null,
-            StageHover=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],b.Border??theme.Colors["AccentBrush"],1):null,
-            StageSelected=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],b.Border??theme.Colors["AccentBrush"],2):null,
-            VectorIcon=frame=="Stage"?StageArtwork.Icon(id,b.Border??theme.Colors["AccentBrush"]):null,
+            FrameStyle=frame,StageNormal=frame=="Stage"?StageArtwork.Frame(baseColor,stageAccent,0,b.BorderWidth):null,
+            StageHover=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],stageAccent,1,b.BorderWidth):null,
+            StageSelected=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],stageAccent,2,b.BorderWidth):null,
+            VectorIcon=frame=="Stage"?StageArtwork.Icon(id,stageAccent):null,
             VectorVisible=frame=="Stage"&&normal is null?Visibility.Visible:Visibility.Collapsed,
             Shine=Gradient(baseColor),SoftBorder=new SolidColorBrush(Color.FromArgb(90,soft.R,soft.G,soft.B)),
             PopOut=pop,FrameMargin=new(geometry.Left,geometry.Top,geometry.Right,geometry.Bottom),
@@ -102,7 +103,7 @@ public sealed class PersonalThemeVisuals
             PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
             FontSize=b.FontSize,Radius=new(b.Radius),BorderWidth=new(b.BorderWidth),Background=b.Background is null?C("ButtonBgBrush"):BrushOf(b.Background),
             Border=b.Border is null?C("ControlBorderBrush"):BrushOf(b.Border),Foreground=b.Foreground is null?C("TextBrush"):BrushOf(b.Foreground),
-            Accent=frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
+            Accent=frame=="Stage"?BrushOf(stageAccent):frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
             Normal=normal,Hover=hover??normal,Selected=selected??normal,Backdrop=Read(b.Backdrop),
             GlyphVisible=normal is null&&frame!="Stage"?Visibility.Visible:Visibility.Collapsed,
             Position=b.TextPosition,Label=string.IsNullOrWhiteSpace(b.Label)?defaultLabel:b.Label,
@@ -208,10 +209,10 @@ public sealed class PersonalThemeVisuals
     public static ControlTemplate NavigationTemplate=>_navigationTemplate??=(ControlTemplate)XamlReader.Parse("""
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TabControl">
  <DockPanel KeyboardNavigation.TabNavigation="Local">
-  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="300">
+  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" Background="{DynamicResource ThemeRailBrush}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="{DynamicResource ThemeRailStroke}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="300">
    <StackPanel x:Name="HeaderPanel" IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.DirectionalNavigation="Cycle"/>
   </ScrollViewer>
-  <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+  <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="1" CornerRadius="{DynamicResource ThemePanelRadius}" Padding="{TemplateBinding Padding}">
    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
   </Border>
  </DockPanel>

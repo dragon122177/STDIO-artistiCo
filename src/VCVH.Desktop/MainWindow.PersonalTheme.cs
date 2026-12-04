@@ -56,6 +56,7 @@ public partial class MainWindow
         HomeTitleText.FontWeight=decorated?FontWeights.Bold:FontWeights.SemiBold;
         foreach(var kv in theme?.Colors??PersonalTheme.DefaultColors())
             Application.Current.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
+        StageArtwork.ApplyChrome(Application.Current.Resources,theme);
         foreach(var tab in tabs)
         {
             if(prepared is null){tab.ClearValue(TabItem.TemplateProperty);tab.ClearValue(TagProperty);}
@@ -79,6 +80,7 @@ public partial class MainWindow
         ThemeHeaderChrome.Visibility=Visibility.Collapsed;ThemeHeaderImage.Source=null;ThemeHeaderImage.Visibility=Visibility.Collapsed;
         HomeTitleText.FontStyle=FontStyles.Normal;HomeTitleText.FontSize=22;HomeTitleText.FontWeight=FontWeights.SemiBold;
         foreach(var kv in PersonalTheme.DefaultColors())Application.Current.Resources[kv.Key]=PersonalThemeVisuals.BrushOf(kv.Value);
+        StageArtwork.ApplyChrome(Application.Current.Resources,null);
         Application.Current.Resources["ThemeChromeVisibility"]=Visibility.Collapsed;
         Application.Current.Resources["ThemeControlRadius"]=new CornerRadius(3);
         Application.Current.Resources["ThemePanelRadius"]=new CornerRadius(4);
@@ -119,6 +121,10 @@ public partial class MainWindow
                 }
             }
         }
+        // A different palette must recolor chrome as well as the buttons.
+        theme.HarmonySeed="#39C987";theme.AutoHarmony=true;ThemeHarmony.Regenerate(theme);
+        ApplyPersonalTheme(theme,readStoredImages:false);root.Measure(new Size(1100,620));root.Arrange(new Rect(0,0,1100,620));root.UpdateLayout();AssertThemeLayout();
+        if(Application.Current.Resources["StageHeaderArtwork"] is not ImageSource||Application.Current.Resources["ThemeSurfaceBrush"] is not LinearGradientBrush)throw new InvalidDataException("Stage chrome missing.");
         ApplyPersonalTheme(null,readStoredImages:false);
         root.Measure(new Size(1100,620));root.Arrange(new Rect(0,0,1100,620));root.UpdateLayout();
         if(MainTabs.ActualHeight<120||UpdateButton.ActualHeight<10||ThemeHeaderChrome.Visibility!=Visibility.Collapsed)
