@@ -6,8 +6,8 @@
         Height="800" Width="1400"
         MinHeight="620" MinWidth="1100"
         Icon="Assets/AppIcon.ico"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI">
   <Window.Resources>
     <ItemsPanelTemplate x:Key="CardListItemsPanel">
@@ -50,13 +50,13 @@
       <Button Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
       <Button Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
     </StackPanel>
-    <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,12">
       <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">
         <Expander.Header>
           <StackPanel Orientation="Vertical" Margin="4,0,0,0">
-            <TextBlock x:Name="HomeTitleText" Text="VCVH Studio Art" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock x:Name="HomeTitleText" Text="VCVH Studio Art" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
             <TextBlock x:Name="HomeSubtitleText" Text="Image composition and asset editing"
-                       Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+                       Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
           </StackPanel>
         </Expander.Header>
         <Grid Margin="0,10,0,0">
@@ -66,7 +66,7 @@
           </Grid.ColumnDefinitions>
           <StackPanel>
             <DockPanel>
-              <TextBlock x:Name="HomeLocalDataLabel" Text="LocalData path" Width="100" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+              <TextBlock x:Name="HomeLocalDataLabel" Text="LocalData path" Width="100" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
               <TextBox x:Name="GamePathBox" IsReadOnly="True"/>
             </DockPanel>
           </StackPanel>
@@ -83,11 +83,11 @@
         <Button x:Name="UpdateButton" Content="Check for updates" Click="Update_Click" Padding="10,4"/>
       </StatusBarItem>
       <StatusBarItem>
-        <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"/>
+        <TextBlock x:Name="StatusText" Text="Ready" Foreground="{DynamicResource MutedBrush}"/>
       </StatusBarItem>
     </StatusBar>
 
-    <TabControl x:Name="MainTabs" Background="{StaticResource BgBrush}" BorderBrush="#3A4652" SelectionChanged="MainTabs_SelectionChanged">
+    <TabControl x:Name="MainTabs" Background="{DynamicResource BgBrush}" BorderBrush="#3A4652" SelectionChanged="MainTabs_SelectionChanged">
       <TabItem x:Name="CardArtTab" Header="Card Art">
         <Grid Margin="0,8,0,0">
           <Grid.ColumnDefinitions>
@@ -96,18 +96,18 @@
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <DockPanel>
               <TextBlock x:Name="CardArtCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBox x:Name="SearchBox" Width="260" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
-                <Button x:Name="CardArtSearchButton" Content="Search" Click="Search_Click" Background="{StaticResource AccentBrush}"/>
-                <CheckBox x:Name="FavoritesOnlyBox" Content="Favorites" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" Margin="4,0,0,0"/>
-                <CheckBox x:Name="SearchDescBox" Content="Include description" VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+                <Button x:Name="CardArtSearchButton" Content="Search" Click="Search_Click" Background="{DynamicResource AccentBrush}"/>
+                <CheckBox x:Name="FavoritesOnlyBox" Content="Favorites" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" Margin="4,0,0,0"/>
+                <CheckBox x:Name="SearchDescBox" Content="Include description" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
               </StackPanel>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                 <Button Content="Sync all resources" Click="SyncAllResources_Click" Margin="0,0,8,0" ToolTip="Refresh the card catalog from the local installation; does not restore mods"/>
-                <TextBlock x:Name="CardArtViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <TextBlock x:Name="CardArtViewLabel" Text="View" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                 <RadioButton x:Name="CardArtViewListRadio" Content="List" GroupName="CardResultsView"
                              IsChecked="True" Checked="CardResultsViewMode_Changed"/>
                 <RadioButton x:Name="CardArtViewThumbRadio" Content="Thumbnails" GroupName="CardResultsView"
@@ -120,12 +120,12 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <DockPanel>
               <TextBlock x:Name="CardArtSelectedHeader" DockPanel.Dock="Top" Text="Selected card" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
                 <Button x:Name="SelectImageButton" Content="Select image…" Click="SelectImage_Click"/>
-                <Button x:Name="ReplaceArtButton" Content="Replace art" Click="Replace_Click" Background="{StaticResource AccentBrush}"
+                <Button x:Name="ReplaceArtButton" Content="Replace art" Click="Replace_Click" Background="{DynamicResource AccentBrush}"
                         ToolTip="Opens a before/after comparison. Confirm writes to the game (with backup); Cancel aborts."/>
                 <Button Content="Add to ZIP" Click="AddCardToZip_Click" ToolTip="Queue the current standard card artwork"/>
                 <Button x:Name="ExtractPngButton" Content="Extract PNG" Click="Extract_Click"/>
@@ -143,8 +143,8 @@
                 </Grid.RowDefinitions>
                 <StackPanel>
                   <TextBlock x:Name="CardTitleText" Text="(none selected)" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                  <TextBlock x:Name="CardMetaText" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                  <TextBlock x:Name="ImagePathText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="CardMetaText" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="ImagePathText" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Border Grid.Row="1" Background="#12161A" Margin="0,12,0,0" CornerRadius="4">
                   <Grid>
@@ -159,7 +159,7 @@
                            MouseLeftButtonUp="CardPreviewImage_MouseLeftButtonUp"/>
                   </Grid>
                 </Border>
-                <TextBlock Grid.Row="2" x:Name="DetailText" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                <TextBlock Grid.Row="2" x:Name="DetailText" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
               </Grid>
             </DockPanel>
           </Border>
@@ -174,27 +174,27 @@
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <DockPanel>
               <TextBlock x:Name="OfCardsHeader" DockPanel.Dock="Top" Text="Over-frame cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <TextBlock x:Name="OfGateStatusText" DockPanel.Dock="Top"
                          Text="Gate: not scanned yet"
-                         Foreground="{StaticResource MutedBrush}"
+                         Foreground="{DynamicResource MutedBrush}"
                          Margin="0,0,0,8" TextWrapping="Wrap"/>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBox x:Name="OfSearchBox" Width="220" KeyDown="OfSearchBox_KeyDown" TextChanged="OfSearchBox_TextChanged"/>
-                <Button x:Name="OfSearchButton" Content="Search" Click="OfSearch_Click" Background="{StaticResource AccentBrush}"/>
+                <Button x:Name="OfSearchButton" Content="Search" Click="OfSearch_Click" Background="{DynamicResource AccentBrush}"/>
                 <CheckBox x:Name="OfOverframeOnlyBox" Content="Over-frame only" VerticalAlignment="Center"
-                          Foreground="{StaticResource TextBrush}" Margin="4,0,0,0"
+                          Foreground="{DynamicResource TextBrush}" Margin="4,0,0,0"
                           Checked="OfFilter_Changed" Unchecked="OfFilter_Changed"/>
                 <CheckBox x:Name="OfFavoritesOnlyBox" Content="Favorites" VerticalAlignment="Center"
-                          Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+                          Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
                 <CheckBox x:Name="OfSearchDescBox" Content="Include description" VerticalAlignment="Center"
-                          Foreground="{StaticResource TextBrush}" Margin="8,0,0,0"/>
+                          Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
               </StackPanel>
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                 <Button Content="Sync all resources" Click="SyncAllResources_Click" Margin="0,0,8,0" ToolTip="Refresh the card catalog from the local installation; does not restore mods"/>
-                <TextBlock x:Name="OfViewLabel" Text="View" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <TextBlock x:Name="OfViewLabel" Text="View" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                 <RadioButton x:Name="OfViewListRadio" Content="List" GroupName="OfResultsView"
                              IsChecked="True" Checked="OfResultsViewMode_Changed"/>
                 <RadioButton x:Name="OfViewThumbRadio" Content="Thumbnails" GroupName="OfResultsView"
@@ -207,11 +207,11 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <DockPanel>
               <TextBlock x:Name="OfEditorHeader" DockPanel.Dock="Top" Text="Over-frame editor" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                <Button x:Name="OfAutoCreateButton" Content="Auto-create &amp; apply" Click="OfAutoCreateAndApply_Click" Background="{StaticResource AccentBrush}"/>
+                <Button x:Name="OfAutoCreateButton" Content="Auto-create &amp; apply" Click="OfAutoCreateAndApply_Click" Background="{DynamicResource AccentBrush}"/>
                 <Button x:Name="OfPreviewButton" Content="Preview" Click="OfPreview_Click"/>
                 <Button x:Name="OfRestoreButton" Content="Restore original" Click="OfRestore_Click"/>
                 <Button x:Name="OfOpenCardArtButton" Content="Open in Card Art" Click="OfOpenInCardArt_Click" Margin="12,0,0,0"
@@ -221,7 +221,7 @@
               </WrapPanel>
               <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <TextBlock x:Name="OfCutoutLabel" Text="Subject cutout" VerticalAlignment="Center"
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                 <ComboBox x:Name="OfCutoutModelBox" Width="260" VerticalAlignment="Center"
                           SelectionChanged="OfCutoutModel_SelectionChanged"
                           ToolTip="Which model finds the character or monster for Auto-create and Custom OF Auto detect.">
@@ -233,7 +233,7 @@
                         Header="Advanced (manual apply / gate)"
                         IsExpanded="False"
                         ExpandDirection="Down"
-                        Foreground="{StaticResource MutedBrush}"
+                        Foreground="{DynamicResource MutedBrush}"
                         Margin="0,8,0,0"
                         ToolTip="Collapse to hide custom overframe art and gate tools.">
                 <StackPanel Margin="0,8,0,0">
@@ -248,14 +248,14 @@
                   </WrapPanel>
                   <TextBlock x:Name="OfCustomOverframeWarningText"
                              TextWrapping="Wrap"
-                             Foreground="{StaticResource WarningBrush}"
+                             Foreground="{DynamicResource WarningBrush}"
                              Visibility="Collapsed"
                              Margin="0,8,0,0"
                              FontSize="12"/>
                 </StackPanel>
               </Expander>
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock x:Name="OfFrameLabel" Text="Frame" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                <TextBlock x:Name="OfFrameLabel" Text="Frame" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                 <ComboBox x:Name="OfFrameStyleBox" Width="220">
                   <ComboBoxItem Content="Effect" Tag="Effect"/>
                   <ComboBoxItem Content="Normal" Tag="Normal"/>
@@ -280,7 +280,7 @@
                            Margin="12,0,0,0"
                            FontSize="12"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource AccentBrush}"
+                           Foreground="{DynamicResource AccentBrush}"
                            TextWrapping="Wrap"
                            MaxWidth="360"/>
               </StackPanel>
@@ -298,9 +298,9 @@
                              TextWrapping="Wrap" VerticalAlignment="Top"/>
                   <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,2,0,0"
                               MaxWidth="300">
-                    <TextBlock x:Name="OfCardMetaText" Foreground="{StaticResource MutedBrush}"
+                    <TextBlock x:Name="OfCardMetaText" Foreground="{DynamicResource MutedBrush}"
                                FontSize="11" TextAlignment="Right" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="OfGateEntryText" Foreground="{StaticResource MutedBrush}"
+                    <TextBlock x:Name="OfGateEntryText" Foreground="{DynamicResource MutedBrush}"
                                FontSize="11" TextAlignment="Right" TextWrapping="Wrap" Margin="0,2,0,0"/>
                   </StackPanel>
                 </Grid>
@@ -335,14 +335,14 @@
             <ColumnDefinition Width="1.35*"/>
           </Grid.ColumnDefinitions>
 
-          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <DockPanel>
               <TextBlock x:Name="CutinInstalledHeader" DockPanel.Dock="Top" Text="Installed cut-ins" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-              <TextBlock x:Name="CutinInstalledHelpText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+              <TextBlock x:Name="CutinInstalledHelpText" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"
                          Text="Summon animations added to cards, by this app or by the cut-in scripts. Game updates reset them: Restore all puts them back."/>
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Button x:Name="CutinRefreshButton" Content="Refresh" Click="CutinRefresh_Click" Margin="0,0,6,6"/>
-                <Button x:Name="CutinRestoreAllButton" Content="Restore all" Click="CutinRestoreAll_Click" Background="{StaticResource AccentBrush}" Margin="0,0,6,6"
+                <Button x:Name="CutinRestoreAllButton" Content="Restore all" Click="CutinRestoreAll_Click" Background="{DynamicResource AccentBrush}" Margin="0,0,6,6"
                         ToolTip="Re-install every cut-in after a game update. Unchanged ones are kept, so this is quick."/>
                 <Button x:Name="CutinRemoveButton" Content="Remove selected" Click="CutinRemove_Click" Margin="0,0,6,6"
                         ToolTip="Uninstall the selected cut-ins and put back the game's original files."/>
@@ -351,12 +351,12 @@
                 <Button x:Name="CutinImportButton" Content="Import pack…" Click="CutinImport_Click" Margin="0,0,6,6"
                         ToolTip="Open a .cutins file and install its cut-ins on this PC."/>
               </WrapPanel>
-              <TextBlock x:Name="CutinListStatusText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
-              <ListView x:Name="CutinList" SelectionMode="Extended" Background="#12161A" Foreground="{StaticResource TextBrush}" BorderBrush="#3A4652">
+              <TextBlock x:Name="CutinListStatusText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0"/>
+              <ListView x:Name="CutinList" SelectionMode="Extended" Background="#12161A" Foreground="{DynamicResource TextBrush}" BorderBrush="#3A4652">
                 <ListView.Resources>
                   <Style TargetType="GridViewColumnHeader">
                     <Setter Property="Background" Value="#1E252C"/>
-                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                     <Setter Property="BorderBrush" Value="#3A4652"/>
                     <Setter Property="HorizontalContentAlignment" Value="Left"/>
                     <Setter Property="Padding" Value="6,3"/>
@@ -382,35 +382,35 @@
             </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+          <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel>
                 <TextBlock x:Name="CutinNewHeader" Text="New cut-in from a video" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBlock x:Name="CutinNewHelpText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+                <TextBlock x:Name="CutinNewHelpText" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"
                            Text="Pick a card and a video. The video fills the screen and always plays for 2.0 s: a longer clip is sped up, a shorter one slowed down. Check the preview before installing."/>
                 <DockPanel Margin="0,0,0,6">
-                  <TextBlock x:Name="CutinCardLabel" Text="Card" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="CutinCardLabel" Text="Card" Width="70" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <Button x:Name="CutinSearchButton" DockPanel.Dock="Right" Content="Search" Click="CutinSearch_Click"/>
                   <TextBox x:Name="CutinSearchBox" KeyDown="CutinSearchBox_KeyDown"/>
                 </DockPanel>
                 <ListBox x:Name="CutinCardList" Height="120" DisplayMemberPath="DisplayName" Margin="70,0,0,4"
                          SelectionChanged="CutinCardList_SelectionChanged"/>
-                <TextBlock x:Name="CutinCardInfoText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="70,0,0,8"/>
+                <TextBlock x:Name="CutinCardInfoText" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="70,0,0,8"/>
                 <DockPanel Margin="0,0,0,6">
-                  <TextBlock x:Name="CutinVideoLabel" Text="Video" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="CutinVideoLabel" Text="Video" Width="70" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <Button x:Name="CutinBrowseVideoButton" DockPanel.Dock="Right" Content="Browse…" Click="CutinBrowseVideo_Click"/>
                   <TextBox x:Name="CutinVideoPathBox" TextChanged="CutinVideoPath_Changed"/>
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="70,0,0,6">
-                  <TextBlock x:Name="CutinTrimLabel" Text="Use from" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+                  <TextBlock x:Name="CutinTrimLabel" Text="Use from" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,0,6,0"/>
                   <TextBox x:Name="CutinStartBox" Width="60" Text="0"/>
-                  <TextBlock x:Name="CutinTrimToLabel" Text="s to" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,6,0"/>
+                  <TextBlock x:Name="CutinTrimToLabel" Text="s to" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="6,0,6,0"/>
                   <TextBox x:Name="CutinEndBox" Width="60" ToolTip="Leave empty for the end of the video."/>
-                  <TextBlock x:Name="CutinTrimEndLabel" Text="s (empty = to the end)" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0"/>
+                  <TextBlock x:Name="CutinTrimEndLabel" Text="s (empty = to the end)" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="6,0,0,0"/>
                 </StackPanel>
-                <CheckBox x:Name="CutinReplaceOfficialBox" Content="Replace the card's official cut-in" IsEnabled="False" Margin="70,0,0,8" Foreground="{StaticResource TextBrush}"/>
+                <CheckBox x:Name="CutinReplaceOfficialBox" Content="Replace the card's official cut-in" IsEnabled="False" Margin="70,0,0,8" Foreground="{DynamicResource TextBrush}"/>
                 <StackPanel Orientation="Horizontal" Margin="70,0,0,8">
-                  <Button x:Name="CutinBuildPreviewButton" Content="Build preview" Click="CutinBuildPreview_Click" Background="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
+                  <Button x:Name="CutinBuildPreviewButton" Content="Build preview" Click="CutinBuildPreview_Click" Background="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
                   <Button x:Name="CutinInstallButton" Content="Install" Click="CutinInstall_Click" IsEnabled="False"
                           ToolTip="Install this preview in the game (close the game first). The original files stay backed up."/>
                 </StackPanel>
@@ -431,9 +431,9 @@
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                   <Button x:Name="CutinPlayButton" Content="Pause" Click="CutinPlay_Click" IsEnabled="False" Margin="0,0,8,0"/>
                   <CheckBox x:Name="CutinShowNameBarBox" Content="Show the name/ATK bar area" IsChecked="True" VerticalAlignment="Center"
-                            Foreground="{StaticResource TextBrush}" Checked="CutinShowNameBar_Changed" Unchecked="CutinShowNameBar_Changed"/>
+                            Foreground="{DynamicResource TextBrush}" Checked="CutinShowNameBar_Changed" Unchecked="CutinShowNameBar_Changed"/>
                 </StackPanel>
-                <TextBlock x:Name="CutinPreviewInfoText" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                <TextBlock x:Name="CutinPreviewInfoText" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"/>
               </StackPanel>
             </ScrollViewer>
           </Border>
@@ -465,7 +465,7 @@
                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*"/>
               </DataGrid.Columns>
             </DataGrid>
-            <Border Grid.Column="1" Margin="8,0,0,0" Background="{StaticResource PanelBrush}" Padding="12">
+            <Border Grid.Column="1" Margin="8,0,0,0" Background="{DynamicResource PanelBrush}" Padding="12">
               <DockPanel>
                 <TextBlock x:Name="AccessoryDetailText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Text="Select a detected resource."/>
                 <WrapPanel DockPanel.Dock="Bottom" x:Name="AccessoryEditButtons" Margin="0,8,0,0">
@@ -509,7 +509,7 @@
           </StackPanel>
           <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-            <Border Background="{StaticResource PanelBrush}" Padding="10" Margin="0,0,8,0">
+            <Border Background="{DynamicResource PanelBrush}" Padding="10" Margin="0,0,8,0">
               <Image x:Name="BackgroundPreview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Border>
             <TextBox Grid.Column="1" x:Name="BackgroundDiagnostics" Text="Saved inspection or manually refreshed resource." IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
@@ -539,7 +539,7 @@
           <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
             <TreeView x:Name="WallpaperList" SelectedItemChanged="WallpaperSelection_Changed"
-                      Background="{StaticResource ControlBgBrush}" Foreground="{StaticResource TextBrush}"
+                      Background="{DynamicResource ControlBgBrush}" Foreground="{DynamicResource TextBrush}"
                       VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
               <TreeView.Resources>
                 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#365544"/>
@@ -559,7 +559,7 @@
             </TreeView>
             <DockPanel Grid.Column="1" Margin="10,0,0,0">
               <TextBlock x:Name="WallpaperDetail" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"/>
-              <Border Background="{StaticResource PanelBrush}" Padding="8">
+              <Border Background="{DynamicResource PanelBrush}" Padding="8">
                 <Image x:Name="WallpaperPreview" Stretch="Uniform"/>
               </Border>
             </DockPanel>
@@ -585,7 +585,7 @@
                 <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="*"/>
               </DataGrid.Columns>
             </DataGrid>
-            <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="12" Margin="8,0,0,0">
+            <Border Grid.Column="1" Background="{DynamicResource PanelBrush}" Padding="12" Margin="8,0,0,0">
               <DockPanel>
                 <TextBlock x:Name="CardSymbolDetail" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Select a symbol."/>
                 <Button DockPanel.Dock="Bottom" Content="Export symbol PNG" Click="CardSymbolExport_Click"/>
@@ -604,25 +604,25 @@
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-          <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+          <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
             <StackPanel>
               <Button Content="Sync all resources" Click="SyncAllResources_Click" HorizontalAlignment="Left" Margin="0,0,0,6"/>
               <TextBlock x:Name="DbFiltersHeader" Text="Filters" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
               <WrapPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterIdLabel" Text="Card ID" Width="70" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterIdLabel" Text="Card ID" Width="70" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <TextBox x:Name="DbFilterIdBox" Width="100" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterNameLabel" Text="Name" Width="50" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterNameLabel" Text="Name" Width="50" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <TextBox x:Name="DbFilterNameBox" Width="180" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterDescLabel" Text="Description" Width="80" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterDescLabel" Text="Description" Width="80" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <TextBox x:Name="DbFilterDescBox" Width="180" KeyDown="DbFilter_KeyDown" TextChanged="DbFilterText_Changed"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterFavoriteLabel" Text="Favorite" Width="60" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterFavoriteLabel" Text="Favorite" Width="60" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <ComboBox x:Name="DbFilterFavoriteBox" Width="110" SelectedIndex="0"
                             SelectionChanged="DbFilterCombo_Changed">
                     <ComboBoxItem Content="Any"/>
@@ -631,7 +631,7 @@
                   </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterBackupLabel" Text="Backup" Width="55" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterBackupLabel" Text="Backup" Width="55" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <ComboBox x:Name="DbFilterBackupBox" Width="110" SelectedIndex="0"
                             SelectionChanged="DbFilterCombo_Changed">
                     <ComboBoxItem Content="Any"/>
@@ -640,7 +640,7 @@
                   </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterModdedNameLabel" Text="Modded name" Width="90" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterModdedNameLabel" Text="Modded name" Width="90" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <ComboBox x:Name="DbFilterModdedNameBox" Width="110" SelectedIndex="0"
                             SelectionChanged="DbFilterCombo_Changed">
                     <ComboBoxItem Content="Any"/>
@@ -649,7 +649,7 @@
                   </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
-                  <TextBlock x:Name="DbFilterModdedDescLabel" Text="Modded desc" Width="90" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                  <TextBlock x:Name="DbFilterModdedDescLabel" Text="Modded desc" Width="90" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <ComboBox x:Name="DbFilterModdedDescBox" Width="110" SelectedIndex="0"
                             SelectionChanged="DbFilterCombo_Changed">
                     <ComboBoxItem Content="Any"/>
@@ -659,11 +659,11 @@
                 </StackPanel>
               </WrapPanel>
               <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                <Button x:Name="DbApplyFiltersButton" Content="Apply filters" Click="DbApplyFilters_Click" Background="{StaticResource AccentBrush}"/>
+                <Button x:Name="DbApplyFiltersButton" Content="Apply filters" Click="DbApplyFilters_Click" Background="{DynamicResource AccentBrush}"/>
                 <Button x:Name="DbClearFiltersButton" Content="Clear filters" Click="DbClearFilters_Click"/>
                 <Button x:Name="DbPrevPageButton" Content="Previous page" Click="DbPrevPage_Click" IsEnabled="False"/>
                 <Button x:Name="DbNextPageButton" Content="Next page" Click="DbNextPage_Click" IsEnabled="False"/>
-                <TextBlock x:Name="DbPageInfoText" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0"/>
+                <TextBlock x:Name="DbPageInfoText" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="8,0,0,0"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -677,7 +677,7 @@
               <ColumnDefinition Width="0.95*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
               <DockPanel>
                 <TextBlock x:Name="DbCardsHeader" DockPanel.Dock="Top" Text="Cards" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <DataGrid x:Name="DbCardGrid"
@@ -705,7 +705,7 @@
               </DockPanel>
             </Border>
 
-            <Border Grid.Column="2" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
               <DockPanel>
                 <TextBlock x:Name="DbRecordHeader" DockPanel.Dock="Top" Text="Record details" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
@@ -732,51 +732,51 @@
                       <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="id" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="0" Text="id" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditIdBox" Grid.Row="0" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="1" Text="name" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="1" Text="name" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditNameBox" Grid.Row="1" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="2" Text="description" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
+                    <TextBlock Grid.Row="2" Text="description" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
                     <TextBox x:Name="DbEditDescBox" Grid.Row="2" Grid.Column="1" Height="90" TextWrapping="Wrap"
                              AcceptsReturn="True" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="3" Text="modded_name" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="3" Text="modded_name" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditModdedNameBox" Grid.Row="3" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="4" Text="modded_description" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
+                    <TextBlock Grid.Row="4" Text="modded_description" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Top" Margin="0,6,0,8"/>
                     <TextBox x:Name="DbEditModdedDescBox" Grid.Row="4" Grid.Column="1" Height="90" TextWrapping="Wrap"
                              AcceptsReturn="True" VerticalScrollBarVisibility="Auto" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock x:Name="DbEditCardTypeLabel" Grid.Row="5" Text="card_type" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="DbEditCardTypeLabel" Grid.Row="5" Text="card_type" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditCardTypeBox" Grid.Row="5" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock x:Name="DbEditCreatedAtLabel" Grid.Row="6" Text="created_at" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="DbEditCreatedAtLabel" Grid.Row="6" Text="created_at" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditCreatedAtBox" Grid.Row="6" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="7" Text="bundle" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="7" Text="bundle" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditBundleBox" Grid.Row="7" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="8" Text="data_index" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="8" Text="data_index" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <TextBox x:Name="DbEditDataIndexBox" Grid.Row="8" Grid.Column="1" IsReadOnly="True" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="9" Text="favorite" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="9" Text="favorite" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                     <CheckBox x:Name="DbEditFavoriteBox" Grid.Row="9" Grid.Column="1" Content="Favorite" IsEnabled="False" Margin="0,0,0,8"/>
 
-                    <TextBlock Grid.Row="10" Text="has_backup" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="10" Text="has_backup" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     <TextBox x:Name="DbEditHasBackupBox" Grid.Row="10" Grid.Column="1" IsReadOnly="True"/>
                   </Grid>
                 </ScrollViewer>
               </DockPanel>
             </Border>
 
-            <Border Grid.Column="4" Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Grid.Column="4" Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
               <DockPanel>
                 <TextBlock x:Name="DbArtHeader" DockPanel.Dock="Top" Text="Card art" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="DbArtMetaText" DockPanel.Dock="Top"
                            Text="Select a card to preview live art."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                 <Border Background="#12161A" CornerRadius="4">
                   <Image x:Name="DbArtPreviewImage" Stretch="Uniform" Margin="8"/>
                 </Border>
@@ -791,7 +791,7 @@
                       HorizontalScrollBarVisibility="Disabled"
                       Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Performance monitor" FontWeight="SemiBold" FontSize="16"/>
                 <TextBlock x:Name="PerformanceMetricsText" Text="Refresh to inspect current memory and cache." TextWrapping="Wrap" Margin="0,6,0,6"/>
@@ -799,15 +799,15 @@
                 <TextBlock x:Name="PerformanceSyncText" TextWrapping="Wrap" Margin="0,6,0,0"/>
               </StackPanel>
             </Border>
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsDbHeader" DockPanel.Dock="Top" Text="Card database" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsDbHelpText" DockPanel.Dock="Top"
                            Text="Rebuild the master card catalog (database.db) from the Home LocalData path plus install StreamingAssets/AssetBundle (names, descriptions, bundles, card types). LocalData downloads win when both exist. A full scan takes a few seconds. After a Master Duel update, use After game patch: it updates the DB, then restores your modded over-frames."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ToolsAfterPatchButton" Content="After game patch"
-                          Click="ToolsAfterGamePatch_Click" Background="{StaticResource AccentBrush}"
+                          Click="ToolsAfterGamePatch_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Update the card DB from the game, then restore modded over-frames (the same as Update DB followed by Restore overframes after patch)."/>
                   <Button x:Name="ToolsUpdateDbButton" Content="Update DB"
@@ -816,36 +816,36 @@
                           ToolTip="Rescan the game and replace the master card catalog. User favorites and mods in user.db are kept."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsUpdateDbStatusText"
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
               </DockPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOfGateHeader" DockPanel.Dock="Top" Text="of_card_asset gate" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOfGateHelpText" DockPanel.Dock="Top"
                            Text="Resolve of_card_asset from the cached bundle id or the known live default, then optionally sync is_overframe flags. A full LocalData/StreamingAssets search only runs after you confirm — it is never started automatically on tab open."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ToolsScanOfCardAssetButton" Content="Scan / locate of_card_asset…"
-                          Click="ToolsScanOfCardAsset_Click" Background="{StaticResource AccentBrush}"
+                          Click="ToolsScanOfCardAsset_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Try the cached/default gate id first; if missing, ask before scanning LocalData for of_card_asset, then sync Over-frame flags."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsScanOfCardAssetStatusText"
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
               </DockPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOfAfterPatchHeader" DockPanel.Dock="Top" Text="Over-frames after patch" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOfAfterPatchHelpText" DockPanel.Dock="Top"
                            Text="After a Master Duel update replaces of_card_asset, modded over-frames can drop out of the gate even when art backups remain. Restore uses user.db VCVH OF history (faster). The slower full fix scans live art AssetBundles for 704x1024 textures the app already renders as over-frame, writes missing user.db OF records, and adds missing of_card_asset entries without wiping official Konami over-frames."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ToolsRestoreOverframesButton" Content="Restore overframes after patch"
-                          Click="ToolsRestoreOverframesAfterPatch_Click" Background="{StaticResource AccentBrush}"
+                          Click="ToolsRestoreOverframesAfterPatch_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Scan user.db for previously applied over-frames, merge each art id into the current of_card_asset gate (additive — official OF entries are kept), and re-apply 704x1024 art from backups/cards/*-applied-overframe.png when live texture was reset. Skips cards that are already gated with OF-sized art. Does not restore the whole gate backup file."/>
                   <Button x:Name="ToolsOrphanOverframesButton" Content="Slower full fix with asset scans"
@@ -854,14 +854,14 @@
                           ToolTip="Slower full repair: open live card AssetBundles, find 704x1024 textures rendered as over-frame but missing/incomplete in user.db, save OF records the same way Apply does, and add missing of_card_asset gate entries (additive). Does not rewrite card art. Official Konami OF rows already in the gate are left alone unless VCVH evidence exists."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsRestoreOverframesStatusText"
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
               </DockPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Installed mod integrity" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="Cards, profile icons, sleeves and card cases. Checks compare installed bundle hashes; nothing is automatically restored. Legacy backups are unverified." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                <TextBlock Text="Cards, profile icons, sleeves and card cases. Checks compare installed bundle hashes; nothing is automatically restored. Legacy backups are unverified." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
                 <WrapPanel Margin="0,0,0,8">
                   <Button Content="Check installed mods" Click="ToolsCheckModIntegrity_Click" Padding="12,4" Margin="0,0,8,0"/>
                   <Button Content="Unlink stale record…" Click="ToolsUnlinkModIntegrity_Click" Padding="12,4" Margin="0,0,8,0"/>
@@ -869,57 +869,57 @@
                   <Button Content="Keep original backups only" Click="ToolsCompactIntegritySources_Click" ToolTip="Remove all tracked generated artwork copies; keep original game backups"/>
                 </WrapPanel>
                 <ListBox x:Name="ToolsModIntegrityList" Height="170" DisplayMemberPath="Display"/>
-                <TextBlock x:Name="ToolsModIntegrityStatus" Text="Select a game installation." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
+                <TextBlock x:Name="ToolsModIntegrityStatus" Text="Select a game installation." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0"/>
               </StackPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <StackPanel>
                 <TextBlock Text="Image reinterpretation" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="Apply the same gentle Haar detail filter as sleeves to an independent image. Original dimensions and decoded alpha are preserved; export a new lossless PNG. No game installation required." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                <TextBlock Text="Apply the same gentle Haar detail filter as sleeves to an independent image. Original dimensions and decoded alpha are preserved; export a new lossless PNG. No game installation required." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
                 <Button Content="Upload image…" Click="ToolsReinterpretImage_Click" HorizontalAlignment="Left" Padding="12,4" ToolTip="Compare original and filtered previews, then save a new PNG at the original dimensions."/>
               </StackPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4" Margin="0,0,0,8">
               <DockPanel>
                 <TextBlock x:Name="ToolsOnnxHeader" DockPanel.Dock="Top" Text="ONNX models" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOnnxHelpText" DockPanel.Dock="Top"
                            Text="First-use downloads for rembg (isnet-anime), Real-ESRGAN upscale, and SAM 2 live under %LOCALAPPDATA%\VCVH\models\. Open the folder to inspect or free disk space."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ToolsOpenModelsDirButton" Content="Open models directory"
-                          Click="ToolsOpenModelsDirectory_Click" Background="{StaticResource AccentBrush}"
+                          Click="ToolsOpenModelsDirectory_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Opens %LOCALAPPDATA%\VCVH\models\ in Explorer (creates it if missing)."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsModelsStatusText"
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
               </DockPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="12" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="12" CornerRadius="4">
               <DockPanel>
                 <TextBlock x:Name="ToolsBackupsHeader" DockPanel.Dock="Top" Text="Backups" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsBackupsHelpText" DockPanel.Dock="Top"
                            Text="Browse original files saved before card art and over-frame changes."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                   <TextBlock x:Name="ToolsBackupFolderLabel" Text="Backup folder" Width="100" VerticalAlignment="Center"
-                             Foreground="{StaticResource MutedBrush}"/>
+                             Foreground="{DynamicResource MutedBrush}"/>
                   <Button x:Name="ToolsOpenBackupRootButton" DockPanel.Dock="Right" Content="Open in Explorer" Click="ToolsOpenBackupRoot_Click"
                           Margin="8,0,0,0"/>
                   <TextBox x:Name="ToolsBackupPathBox" IsReadOnly="True"/>
                 </DockPanel>
 
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-                  <Button x:Name="ToolsRefreshBackupsButton" Content="Refresh" Click="ToolsRefreshBackups_Click" Background="{StaticResource AccentBrush}"/>
+                  <Button x:Name="ToolsRefreshBackupsButton" Content="Refresh" Click="ToolsRefreshBackups_Click" Background="{DynamicResource AccentBrush}"/>
                   <Button x:Name="ToolsOpenSelectedButton" Content="Open selected" Click="ToolsOpenSelected_Click"/>
                 </StackPanel>
 
                 <TextBlock x:Name="ToolsBackupStatusText" DockPanel.Dock="Bottom"
-                           Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
 
                 <TreeView x:Name="ToolsBackupTree"
                           MinHeight="220"
@@ -934,7 +934,7 @@
       <TabItem x:Name="ImportExportTab" Header="Mod pack/unpack">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
               <StackPanel>
                 <TextBlock Text="Standard mod ZIP" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock Text="Use Add to ZIP in Card Art, Accessories and Wallpapers. Mix normal cards, sleeves, profile icons, card case orientations and wallpaper layers. The archive includes the actual installed bundles and a mandatory resource list." TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -956,14 +956,14 @@
                 <TextBox x:Name="StandardZipNotes" AcceptsReturn="True" TextWrapping="Wrap" Height="65" VerticalScrollBarVisibility="Auto" Margin="0,4,0,8"/>
                 <WrapPanel>
                   <Button Content="Preview README" Click="StandardZipPreview_Click"/>
-                  <TextBlock Text="ZIP format" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="12,0,6,0"/>
+                  <TextBlock Text="ZIP format" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="12,0,6,0"/>
                   <ComboBox x:Name="StandardZipModeBox" SelectedIndex="0" Width="170" Margin="0,0,8,0"
                             ToolTip="Public ZIP, manifest ZIP, or both in one export. Both contain the same resources and README.">
                     <ComboBoxItem Content="Without manifest"/>
                     <ComboBoxItem Content="With manifest"/>
                     <ComboBoxItem Content="Both ZIPs"/>
                   </ComboBox>
-                  <Button Content="Export mod ZIP…" Click="StandardZipExport_Click" Background="{StaticResource AccentBrush}"/>
+                  <Button Content="Export mod ZIP…" Click="StandardZipExport_Click" Background="{DynamicResource AccentBrush}"/>
                 </WrapPanel>
                 <TextBlock x:Name="StandardZipStatus" Text="Queue is empty." TextWrapping="Wrap" Margin="0,8,0,0"/>
                 <Separator Margin="0,12,0,12"/>
@@ -973,16 +973,16 @@
                 <TextBlock x:Name="StandardZipImportStatus" TextWrapping="Wrap" Margin="0,8,0,0"/>
               </StackPanel>
             </Border>
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
               <DockPanel>
                 <TextBlock x:Name="ImportExportHeader" DockPanel.Dock="Top" Text="Mod pack/unpack"
                            FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ImportExportHelpText" DockPanel.Dock="Top"
                            Text="Share over-frame mods between PCs as a single .overframes file. Export scans the live of_card_asset gate (any mod), packs applied OF art when available, and includes Custom/Auto edit layers from user.db when present. Import applies selected cards to this LocalData and restores layers."
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ImportExportExportButton" Content="Export over-frames…"
-                          Click="ImportExportExport_Click" Background="{StaticResource AccentBrush}"
+                          Click="ImportExportExport_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Pick cards from the live of_card_asset gate, then save a .overframes bundle."/>
                   <Button x:Name="ImportExportImportButton" Content="Import over-frames…"
@@ -992,7 +992,7 @@
                 </StackPanel>
                 <TextBlock x:Name="ImportExportStatusText"
                            DockPanel.Dock="Top"
-                           Foreground="{StaticResource MutedBrush}"
+                           Foreground="{DynamicResource MutedBrush}"
                            TextWrapping="Wrap"
                            Margin="0,4,0,0"/>
               </DockPanel>
@@ -1004,12 +1004,15 @@
       <TabItem x:Name="OptionsTab" Header="Options">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4">
               <StackPanel>
                 <TextBlock x:Name="OptionsHeader" Text="Options" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="OptionsIntroText"
                            Text="Application preferences. More settings may appear here in future releases."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <TextBlock Text="Personal Theme Studio" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Text="Customize each navigation button, static character images, hover states, colors and saved themes. No game files are changed." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <WrapPanel Margin="0,0,0,16"><Button Content="Open Personal Theme Studio…" Click="PersonalThemeStudio_Click" Background="{DynamicResource AccentBrush}"/><Button Content="Restore classic appearance" Click="PersonalThemeClassic_Click"/></WrapPanel>
                 <TextBlock Text="Application appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock Text="Personalize Studio Art only. No game assets are changed. One saved background replaces the previous one." TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
@@ -1019,12 +1022,12 @@
                 <TextBlock x:Name="OptionsLanguageLabel" Text="Language" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock x:Name="OptionsLanguageHelpText"
                            Text="Choose the UI language. Missing translations fall back to English (en-US). Drop a new xx-XX.yaml file into the locales folder next to the app to add a language."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <ComboBox x:Name="OptionsLanguageCombo" Width="280" HorizontalAlignment="Left"
                           SelectionChanged="OptionsLanguageCombo_SelectionChanged" Margin="0,0,0,8"/>
                 <TextBlock x:Name="OptionsLanguageAutoNoteText"
                            Text="On first launch (no saved preference), the app picks a matching locale from your OS language when available."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16" FontSize="12"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16" FontSize="12"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="OptionsReloadLocalesButton" Content="Reload locale files"
                           Click="OptionsReloadLocales_Click" Margin="0,0,8,0"
@@ -1034,7 +1037,7 @@
                 </StackPanel>
                 <DockPanel Margin="0,8,0,0">
                   <TextBlock x:Name="OptionsLocalesPathLabel" Text="Locales folder" Width="110"
-                             VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                             VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
                   <TextBox x:Name="OptionsLocalesPathBox" IsReadOnly="True"/>
                 </DockPanel>
               </StackPanel>
@@ -1046,19 +1049,19 @@
       <TabItem x:Name="AboutTab" Header="About">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
           <StackPanel>
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
               <StackPanel>
                 <TextBlock x:Name="AboutTitleText" Text="VCVH Studio Art"
                            FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutVersionText" Text="Version 0.5.26.1"
-                           Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutTaglineText" Text="Personal image composition, editing and visual asset processing."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="AboutOpenGitHubButton" Content="Open on GitHub" Click="AboutOpenProjectGitHub_Click"
-                          Background="{StaticResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
+                          Background="{DynamicResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
                           ToolTip="https://github.com/dragon122177/STDIO-artistiCo"/>
-                  <TextBlock VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                  <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}">
                     <Hyperlink NavigateUri="https://github.com/dragon122177/STDIO-artistiCo"
                                RequestNavigate="AboutHyperlink_RequestNavigate">
                       github.com/dragon122177/STDIO-artistiCo
@@ -1068,7 +1071,7 @@
               </StackPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12"
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12"
                     BorderBrush="#5B8DEF" BorderThickness="1">
               <StackPanel>
                 <TextBlock x:Name="AboutCreditsTitleText" Text="Credits — Floowandereeze and Modding"
@@ -1080,9 +1083,9 @@
                 </TextBlock>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="AboutOpenVCVHButton" Content="Open Floowandereeze on GitHub" Click="AboutOpenFloowandereezeGitHub_Click"
-                          Background="{StaticResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
+                          Background="{DynamicResource AccentBrush}" Padding="12,4" Margin="0,0,8,0"
                           ToolTip="https://github.com/Nauder/floowandereeze-and-modding-qt"/>
-                  <TextBlock VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                  <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}">
                     <Hyperlink NavigateUri="https://github.com/Nauder/floowandereeze-and-modding-qt"
                                RequestNavigate="AboutHyperlink_RequestNavigate">
                       github.com/Nauder/floowandereeze-and-modding-qt
@@ -1092,11 +1095,11 @@
               </StackPanel>
             </Border>
 
-            <Border Background="{StaticResource PanelBrush}" Padding="16" CornerRadius="4">
+            <Border Background="{DynamicResource PanelBrush}" Padding="16" CornerRadius="4">
               <StackPanel>
                 <TextBlock x:Name="AboutThirdPartyHeader" Text="Third-party notices" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutThirdPartyHelpText" Text="Licenses and attributions for libraries and inspiration used by this app."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <Button x:Name="AboutOpenThirdPartyButton" Content="Open third-party notices"
                         Click="AboutOpenThirdPartyNotices_Click"
                         HorizontalAlignment="Left"
@@ -1115,7 +1118,7 @@
           Cursor="Wait"
           Panel.ZIndex="100"
           IsHitTestVisible="True">
-    <Border Background="{StaticResource PanelBrush}"
+    <Border Background="{DynamicResource PanelBrush}"
             Padding="24,20"
             CornerRadius="6"
             HorizontalAlignment="Center"
@@ -1129,12 +1132,12 @@
                    HorizontalAlignment="Center"
                    FontSize="16"
                    FontWeight="SemiBold"
-                   Foreground="{StaticResource TextBrush}"/>
+                   Foreground="{DynamicResource TextBrush}"/>
         <TextBlock x:Name="BusyStatusText"
                    Margin="0,12,0,0"
                    TextAlignment="Center"
                    TextWrapping="Wrap"
-                   Foreground="{StaticResource MutedBrush}"
+                   Foreground="{DynamicResource MutedBrush}"
                    Text="Please wait…"/>
         <Button x:Name="CancelResourceSyncButton" Content="Cancel scan" Click="CancelResourceSync_Click" Visibility="Collapsed" Margin="0,12,0,0"/>
         <ProgressBar x:Name="BusyProgressBar"

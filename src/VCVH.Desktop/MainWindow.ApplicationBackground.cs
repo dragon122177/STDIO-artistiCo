@@ -41,6 +41,7 @@ public partial class MainWindow
     private async void ChangeApplicationBackground_Click(object sender,RoutedEventArgs e)
     {
         if(_applicationBackgroundBusy||_uiBusyDepth>0)return;
+        if(_personalTheme is not null){PersonalThemeStudio_Click(sender,e);return;}
         var dialog=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.webp;*.bmp",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
         _applicationBackgroundBusy=true;
@@ -77,6 +78,7 @@ public partial class MainWindow
     private void ResetApplicationBackground_Click(object sender,RoutedEventArgs e)
     {
         if(_applicationBackgroundBusy||_uiBusyDepth>0)return;
+        if(_personalTheme is not null){PersonalThemeStudio_Click(sender,e);return;}
         try
         {
             if(File.Exists(ApplicationBackgroundPath))File.Delete(ApplicationBackgroundPath);

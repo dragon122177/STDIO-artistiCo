@@ -1,0 +1,187 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using VCVH.Core.Services;
+
+namespace VCVH.Desktop;
+
+internal sealed class PersonalThemeWindow : Window
+{
+    public PersonalThemeLibrary Library {get;}
+    public PersonalTheme? Result {get;private set;}
+    private PersonalTheme _draft;
+    private readonly IReadOnlyDictionary<string,string> _labels;
+    private PersonalThemeVisuals _visuals=new();
+    private readonly ComboBox _presets=new(){MinWidth=180};
+    private readonly TextBox _name=new(){MinWidth=180};
+    private readonly ListBox _buttons=new(){MinWidth=155};
+    private readonly StackPanel _fields=new();
+    private readonly TabControl _preview=new(){Height=225,MinWidth=330};
+    private readonly TextBlock _message=new(){TextWrapping=TextWrapping.Wrap};
+    private bool _building;
+    private string _id="CardArtTab";
+
+    public PersonalThemeWindow(Window owner,PersonalThemeLibrary library,IReadOnlyDictionary<string,string> labels)
+    {
+        Owner=owner;Title="Personal Theme Studio";Width=1080;Height=820;MinWidth=850;MinHeight=560;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        SetResourceReference(BackgroundProperty,"BgBrush");SetResourceReference(ForegroundProperty,"TextBrush");
+        Library=library;_labels=labels;_draft=library.Themes.FirstOrDefault(t=>t.Name==library.Active)?.Clone()??PersonalTheme.Create();
+        var root=new DockPanel{Margin=new Thickness(14)};
+        var top=new StackPanel();
+        top.Children.Add(new TextBlock{Text="Personal Theme Studio",FontSize=23,FontWeight=FontWeights.SemiBold});
+        top.Children.Add(new TextBlock{Text="Design your own static character buttons, hover expressions and color palette. Preview changes before applying.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
+        var row=new WrapPanel{Margin=new Thickness(0,0,0,8)};
+        row.Children.Add(_presets);row.Children.Add(Action("Load preset",LoadPreset));row.Children.Add(Action("New theme",()=>{_draft=PersonalTheme.Create();Rebuild();}));
+        row.Children.Add(Action("Delete preset",DeletePreset));row.Children.Add(Action("Save as / update",()=>{SavePreset();}));top.Children.Add(row);
+        var nr=new WrapPanel{Margin=new Thickness(0,0,0,8)};nr.Children.Add(new TextBlock{Text="Theme name",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});nr.Children.Add(_name);top.Children.Add(nr);
+        DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
+        var bottom=new StackPanel();
+        bottom.Children.Add(_message);
+        var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
+        actions.Children.Add(Action("Apply classic",()=>{Library.Active=null;Result=null;DialogResult=true;}));
+        actions.Children.Add(Action("Cancel",()=>DialogResult=false));
+        actions.Children.Add(Action("Save & apply",()=>{if(SavePreset()){Library.Active=_draft.Name;Result=_draft.Clone();DialogResult=true;}}));
+        bottom.Children.Add(actions);DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
+        var main=new Grid();main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(180)});main.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        foreach(var id in PersonalTheme.ButtonIds)_buttons.Items.Add(new ListBoxItem{Content=_labels.GetValueOrDefault(id,id),Tag=id});
+        _buttons.SelectionChanged+=(_,_)=>{if(_buttons.SelectedItem is ListBoxItem item){_id=(string)item.Tag;RebuildFields();}};
+        main.Children.Add(_buttons);_buttons.SelectedIndex=0;
+        var right=new DockPanel{Margin=new Thickness(12,0,0,0)};Grid.SetColumn(right,1);main.Children.Add(right);
+        var previewHeader=new TextBlock{Text="Live button preview — hover to change expression",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,4)};
+        DockPanel.SetDock(previewHeader,Dock.Top);right.Children.Add(previewHeader);DockPanel.SetDock(_preview,Dock.Top);right.Children.Add(_preview);
+        var scroll=new ScrollViewer{Content=_fields,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        right.Children.Add(scroll);root.Children.Add(main);Content=root;
+        RefreshPresets();Rebuild();
+    }
+    private static Button Action(string text,Action action)
+    {
+        var b=new Button{Content=text,Margin=new Thickness(0,0,6,4)};b.Click+=(_,_)=>action();return b;
+    }
+    private void RefreshPresets(){_presets.ItemsSource=Library.Themes.Select(t=>t.Name).ToArray();_presets.SelectedItem=_draft.Name;}
+    private void Rebuild(){_name.Text=_draft.Name;_visuals=new();RebuildFields();RefreshPresets();}
+    private void LoadPreset()
+    {
+        if(_presets.SelectedItem is string name){_draft=Library.Themes.Single(t=>t.Name==name).Clone();Rebuild();}
+    }
+    private void DeletePreset()
+    {
+        if(_presets.SelectedItem is not string name)return;
+        if(MessageBox.Show(this,"Delete saved preset '"+name+"'? Changes are committed only when you apply.","Theme presets",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        Library.Themes.RemoveAll(t=>t.Name==name);if(Library.Active==name)Library.Active=null;RefreshPresets();
+    }
+    private bool SavePreset()
+    {
+        try
+        {
+            _draft.Name=_name.Text.Trim();_draft.Validate();
+            var old=Library.Themes.FirstOrDefault(t=>t.Name.Equals(_draft.Name,StringComparison.OrdinalIgnoreCase));
+            if(old is null&&Library.Themes.Count>=32)throw new InvalidDataException("Up to 32 saved themes.");
+            if(old is not null){Library.Themes.Remove(old);if(Library.Active==old.Name)Library.Active=_draft.Name;}
+            Library.Themes.Add(_draft.Clone());RefreshPresets();_message.Text="Preset prepared. Save & apply to persist the library.";return true;
+        }
+        catch(Exception ex){_message.Text=ex.Message;return false;}
+    }
+    private void RebuildFields()
+    {
+        _building=true;_fields.Children.Clear();var b=_draft.Buttons[_id];
+        Section("Navigation button — "+_labels.GetValueOrDefault(_id,_id));
+        ImageField("Normal image",()=>b.Normal,v=>b.Normal=v,false);
+        ImageField("Hover image",()=>b.Hover,v=>b.Hover=v,false);
+        ImageField("Selected image",()=>b.Selected,v=>b.Selected=v,false);
+        ImageField("Button background image",()=>b.Backdrop,v=>b.Backdrop=v,false);
+        Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
+        Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
+        Number("Image horizontal position",b.OffsetX,-150,150,v=>b.OffsetX=v);Number("Image vertical position",b.OffsetY,-100,100,v=>b.OffsetY=v);
+        Choice("Image fit",["Fit","Fill","Stretch"],b.Fit,v=>b.Fit=v);
+        Choice("Text position",["Right","Below","Overlay","Hidden"],b.TextPosition,v=>b.TextPosition=v);
+        var label=new TextBox{Text=b.Label??"",MaxLength=64};label.TextChanged+=(_,_)=>{b.Label=label.Text;Preview();};Field("Custom label (blank = original)",label);
+        Number("Font size",b.FontSize,10,36,v=>b.FontSize=v);Number("Corner radius",b.Radius,0,40,v=>b.Radius=v);Number("Border thickness",b.BorderWidth,0,8,v=>b.BorderWidth=v);
+        ColorField("Button color",b.Background,v=>b.Background=v,true);
+        ColorField("Button border",b.Border,v=>b.Border=v,true);
+        ColorField("Button text",b.Foreground,v=>b.Foreground=v,true);
+        _fields.Children.Add(Action("Copy dimensions and frame to all buttons",()=>{foreach(var other in _draft.Buttons.Values){other.Width=b.Width;other.Height=b.Height;other.IconWidth=b.IconWidth;other.IconHeight=b.IconHeight;other.Radius=b.Radius;other.BorderWidth=b.BorderWidth;}Preview();}));
+        _fields.Children.Add(Action("Reset this button",()=>{_draft.Buttons[_id]=new ThemeButton();RebuildFields();}));
+        Section("Whole application");
+        Choice("Navigation",["Sidebar","Top tabs"],_draft.Sidebar?"Sidebar":"Top tabs",v=>_draft.Sidebar=v=="Sidebar");
+        foreach(var key in PersonalTheme.DefaultColors().Keys)ColorField(key.Replace("Brush",""),_draft.Colors[key],v=>{if(v is not null)_draft.Colors[key]=v;},false);
+        ImageField("Theme background image",()=>_draft.BackgroundImage,v=>{_draft.BackgroundImage=v;_draft.UseLegacyBackground=false;},true);
+        var legacy=new CheckBox{Content="Use existing classic background",IsChecked=_draft.UseLegacyBackground,Margin=new Thickness(0,4,0,8)};
+        legacy.Checked+=(_,_)=>_draft.UseLegacyBackground=true;legacy.Unchecked+=(_,_)=>_draft.UseLegacyBackground=false;_fields.Children.Add(legacy);
+        Number("Background dim (%)",_draft.Dim*100,0,100,v=>_draft.Dim=v/100);
+        _building=false;Preview();
+    }
+    private void Section(string title)=>_fields.Children.Add(new TextBlock{Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6)});
+    private void Field(string name,FrameworkElement control)
+    {
+        var row=new DockPanel{Margin=new Thickness(0,2,0,4)};
+        var label=new TextBlock{Text=name,Width=210,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
+        DockPanel.SetDock(label,Dock.Left);row.Children.Add(label);row.Children.Add(control);_fields.Children.Add(row);
+    }
+    private void Number(string name,double value,double min,double max,Action<double> setter)
+    {
+        var row=new DockPanel();
+        var read=new TextBlock{Text=value.ToString("0",CultureInfo.InvariantCulture),Width=42,VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(read,Dock.Right);row.Children.Add(read);
+        var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=1,IsSnapToTickEnabled=true};
+        slider.ValueChanged+=(_,_)=>{setter(slider.Value);read.Text=slider.Value.ToString("0",CultureInfo.InvariantCulture);Preview();};
+        row.Children.Add(slider);Field(name,row);
+    }
+    private void Choice(string name,string[] values,string value,Action<string> setter)
+    {
+        var combo=new ComboBox{ItemsSource=values,SelectedItem=value};combo.SelectionChanged+=(_,_)=>{if(combo.SelectedItem is string v){setter(v);Preview();}};Field(name,combo);
+    }
+    private void ImageField(string name,Func<string?> getter,Action<string?> setter,bool background)
+    {
+        var row=new DockPanel();var label=new TextBlock{Text=getter() is null?"Not set":"Custom PNG",VerticalAlignment=VerticalAlignment.Center};
+        var choose=Action("Choose…",async ()=>{
+            var dlg=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
+            if(dlg.ShowDialog(this)!=true)return;
+            try{IsEnabled=false;var asset=await Task.Run(()=>PersonalThemeVisuals.ImportImage(dlg.FileName,background));setter(asset);RebuildFields();}
+            catch(Exception ex){_message.Text=ex.Message;}finally{IsEnabled=true;}
+        });
+        var clear=Action("Clear",()=>{setter(null);RebuildFields();});
+        DockPanel.SetDock(choose,Dock.Right);DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);row.Children.Add(choose);row.Children.Add(label);Field(name,row);
+    }
+    private void ColorField(string name,string? value,Action<string?> setter,bool optional)
+    {
+        var row=new DockPanel();var box=new TextBox{Text=value??"",MaxLength=7,MinWidth=90};
+        var swatch=new Border{Width=30,Height=24,Margin=new Thickness(4),Background=PersonalTheme.ValidColor(value)?PersonalThemeVisuals.BrushOf(value!):Brushes.Transparent};
+        var pick=Action("Pick…",()=>{
+            var initial=PersonalTheme.ValidColor(box.Text)?(Color)ColorConverter.ConvertFromString(box.Text):Colors.White;
+            var dialog=new Window{Owner=this,Title="Choose color",Width=360,Height=270,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
+            var panel=new StackPanel{Margin=new Thickness(12)};var sample=new Border{Height=45,Background=new SolidColorBrush(initial)};panel.Children.Add(sample);
+            var channels=new[]{new Slider{Minimum=0,Maximum=255,Value=initial.R},new Slider{Minimum=0,Maximum=255,Value=initial.G},new Slider{Minimum=0,Maximum=255,Value=initial.B}};
+            Color Current()=>Color.FromRgb((byte)channels[0].Value,(byte)channels[1].Value,(byte)channels[2].Value);
+            for(int i=0;i<3;i++){panel.Children.Add(new TextBlock{Text=new[]{"Red","Green","Blue"}[i]});panel.Children.Add(channels[i]);channels[i].ValueChanged+=(_,_)=>sample.Background=new SolidColorBrush(Current());}
+            panel.Children.Add(Action("Use color",()=>{var v=Current();box.Text=$"#{v.R:X2}{v.G:X2}{v.B:X2}";dialog.DialogResult=true;}));dialog.Content=panel;dialog.ShowDialog();
+        });
+        DockPanel.SetDock(pick,Dock.Right);DockPanel.SetDock(swatch,Dock.Right);row.Children.Add(pick);row.Children.Add(swatch);row.Children.Add(box);
+        box.TextChanged+=(_,_)=>{if(PersonalTheme.ValidColor(box.Text)){setter(box.Text);swatch.Background=PersonalThemeVisuals.BrushOf(box.Text);Preview();}else if(optional&&box.Text.Length==0){setter(null);swatch.Background=Brushes.Transparent;Preview();}};
+        Field(name,row);
+    }
+    private void Preview()
+    {
+        if(_building)return;
+        try
+        {
+            var visual=_visuals.For(_draft,_id,_labels.GetValueOrDefault(_id,_id));
+            // Reuse the real tab template; selected state and hover are genuine WPF triggers.
+            if(_preview.Items.Count==0)
+            {
+                _preview.Template=PersonalThemeVisuals.NavigationTemplate;
+                _preview.Items.Add(new TabItem{Header="Preview",Template=PersonalThemeVisuals.ButtonTemplate,Content=new TextBlock{Text="Select the sample or hover over it.",Margin=new Thickness(8),TextWrapping=Wrap()}});
+                _preview.Items.Add(new TabItem{Header="Other",Content=new TextBlock{Text="Normal state of the sample is visible here.",Margin=new Thickness(8)}});
+                _preview.SelectedIndex=1;
+            }
+            ((TabItem)_preview.Items[0]).Tag=visual;
+            _preview.Background=PersonalThemeVisuals.BrushOf(_draft.Colors["BgBrush"]);
+            _preview.BorderBrush=PersonalThemeVisuals.BrushOf(_draft.Colors["ControlBorderBrush"]);
+            _preview.Foreground=PersonalThemeVisuals.BrushOf(_draft.Colors["TextBrush"]);
+        }
+        catch(Exception ex){_message.Text=ex.Message;}
+    }
+    private static TextWrapping Wrap()=>TextWrapping.Wrap;
+}

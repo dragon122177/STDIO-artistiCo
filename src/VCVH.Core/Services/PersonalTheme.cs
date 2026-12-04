@@ -1,0 +1,111 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace VCVH.Core.Services;
+
+public sealed record ThemeButton
+{
+    public string? Normal {get;set;}
+    public string? Hover {get;set;}
+    public string? Selected {get;set;}
+    public string? Backdrop {get;set;}
+    public double Width {get;set;}=168;
+    public double Height {get;set;}=70;
+    public double IconWidth {get;set;}=56;
+    public double IconHeight {get;set;}=56;
+    public double OffsetX {get;set;}
+    public double OffsetY {get;set;}
+    public double FontSize {get;set;}=15;
+    public double Radius {get;set;}=12;
+    public double BorderWidth {get;set;}=2;
+    public string TextPosition {get;set;}="Right";
+    public string Fit {get;set;}="Fit";
+    public string? Label {get;set;}
+    public string? Background {get;set;}
+    public string? Border {get;set;}
+    public string? Foreground {get;set;}
+}
+
+public sealed class PersonalTheme
+{
+    public string Name {get;set;}="My theme";
+    public bool Sidebar {get;set;}=true;
+    public bool UseLegacyBackground {get;set;}=true;
+    public string? BackgroundImage {get;set;}
+    public double Dim {get;set;}=.42;
+    public Dictionary<string,string> Colors {get;set;}=DefaultColors();
+    public Dictionary<string,ThemeButton> Buttons {get;set;}=new();
+    public static string[] ButtonIds=>["CardArtTab","OverFrameTab","CutinTab","AccessoriesTab","BackgroundTab","WallpapersTab","CardSymbolsTab","DatabaseTab","ToolsTab","ImportExportTab","OptionsTab","AboutTab"];
+    public static Dictionary<string,string> DefaultColors()=>new()
+    {
+        ["BgBrush"]="#1A1F24",
+        ["PanelBrush"]="#242B33",
+        ["AccentBrush"]="#2F9E6B",
+        ["TextBrush"]="#E8EEF2",
+        ["MutedBrush"]="#B7C2CC",
+        ["WarningBrush"]="#E8A85C",
+        ["ControlBgBrush"]="#1A222A",
+        ["ControlBorderBrush"]="#3A4652",
+        ["ButtonBgBrush"]="#2C3540",
+        ["SelectedBrush"]="#2F4A3A",
+        ["TabSelectedBrush"]="#2C3540",
+        ["HoverBrush"]="#2A333C",
+        ["AlternateBrush"]="#1F272F",
+        ["StatusBrush"]="#15191E",
+        ["TabIdleBrush"]="#1F252B",
+        ["SelectionHoverBrush"]="#365544"
+    };
+    public static PersonalTheme Create()=>new(){Buttons=ButtonIds.ToDictionary(id=>id,_=>new ThemeButton())};
+    public PersonalTheme Clone()=>JsonSerializer.Deserialize<PersonalTheme>(JsonSerializer.Serialize(this))!;
+    public static bool ValidColor(string? s)=>s is not null&&Regex.IsMatch(s,@"\A#[0-9a-fA-F]{6}\z");
+    public static bool ValidAsset(string? s)=>s is null||Regex.IsMatch(s,@"\A[0-9a-f]{64}\.png\z");
+    public static bool ValidName(string? s)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=64&&!s.Any(char.IsControl);
+    public void Validate()
+    {
+        static bool Range(double n,double a,double b)=>double.IsFinite(n)&&n>=a&&n<=b;
+        if(!ValidName(Name)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||Colors is null||Buttons is null||
+            Colors.Count!=DefaultColors().Count||Colors.Any(x=>!DefaultColors().ContainsKey(x.Key)||!ValidColor(x.Value))||
+            Buttons.Count!=ButtonIds.Length||Buttons.Keys.Any(k=>!ButtonIds.Contains(k)))
+            throw new InvalidDataException("Invalid theme settings.");
+        foreach(var b in Buttons.Values)
+        {
+            if(b is null||!ValidAsset(b.Normal)||!ValidAsset(b.Hover)||!ValidAsset(b.Selected)||!ValidAsset(b.Backdrop)||
+                !Range(b.Width,72,320)||!Range(b.Height,32,200)||!Range(b.IconWidth,12,240)||!Range(b.IconHeight,12,180)||
+                !Range(b.OffsetX,-150,150)||!Range(b.OffsetY,-100,100)||!Range(b.FontSize,10,36)||
+                !Range(b.Radius,0,40)||!Range(b.BorderWidth,0,8)||
+                b.TextPosition is not ("Right" or "Below" or "Overlay" or "Hidden")||b.Fit is not ("Fit" or "Fill" or "Stretch")||
+                (b.Label is not null&&(b.Label.Length>64||b.Label.Any(char.IsControl)))||
+                (b.Background is not null&&!ValidColor(b.Background))||(b.Border is not null&&!ValidColor(b.Border))||
+                (b.Foreground is not null&&!ValidColor(b.Foreground)))throw new InvalidDataException("Invalid navigation button settings.");
+        }
+        // Settings must remain reachable even with hidden text and missing assets.
+        var options=Buttons["OptionsTab"];
+        if(options.TextPosition=="Hidden"&&options.Normal is null)throw new InvalidDataException("Options must have a visible label or image.");
+    }
+}
+public sealed class PersonalThemeLibrary
+{
+    public string? Active {get;set;}
+    public List<PersonalTheme> Themes {get;set;}=new();
+    public void Validate()
+    {
+        if(Themes is null||Themes.Count>32||Themes.Any(t=>t is null)||
+            Themes.Select(t=>t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Themes.Count||
+            (Active is not null&&!Themes.Any(t=>t.Name==Active)))throw new InvalidDataException("Invalid theme library.");
+        foreach(var t in Themes)t.Validate();
+    }
+    public static PersonalThemeLibrary Load(string path)
+    {
+        if(!File.Exists(path))return new();
+        if(new FileInfo(path).Length>1024*1024)throw new InvalidDataException("Theme library too large.");
+        var result=JsonSerializer.Deserialize<PersonalThemeLibrary>(File.ReadAllText(path))??throw new InvalidDataException("Invalid theme library.");
+        result.Validate();return result;
+    }
+    public void Save(string path)
+    {
+        Validate();Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{File.WriteAllText(temp,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));File.Move(temp,path,true);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+}

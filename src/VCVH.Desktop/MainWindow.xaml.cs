@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         };
         _ofActionStatusClearTimer.Tick += (_, _) => ClearOfActionStatus();
         Loaded += OnLoaded;
-        Loaded += async (_, _) => await LoadApplicationBackgroundAsync();
+        Loaded += async (_, _) => { await LoadApplicationBackgroundAsync(); LoadPersonalTheme(); };
         Closing += (_, e) => { if (_resourceSyncRunning) e.Cancel = true; };
         Closed += (_, _) => Cleanup();
         InitializeUpdates();
