@@ -48,3 +48,6 @@ Tools → Image reinterpretation → Upload image opens a local original/filtere
 
 ## 0.5.27.3 — Optional card case reinterpretation
 The single-orientation card case framing dialog and the seven-texture import confirmation now offer the same disabled-by-default Reinterpret pixels (gentle detail) checkbox as sleeves. Each native texture is filtered once after existing framing, with unchanged alpha and dimensions, bounded RGB adjustment, verified PNG staging and existing rollback/backup behavior. Full-set thumbnails display original inputs. Original files are untouched; no filtering occurs when restoring or when the option is off. Native game validation is still required.
+
+## 0.5.27.4 — Completed update storage maintenance
+On normal startup, after the editor opens and while holding its exclusive session lock, reclaim known successful update staging folders in .vcvh-updates. Both candidate and installed PASS markers and the installer acknowledgement are required. Interrupted, failed, unrecognized or linked folders are left alone; a pending update journal blocks cleanup. Original game backups, saved artwork and layers, databases, model libraries and installed-mod history are not touched. No periodic artwork backups or preview snapshots are introduced. Previous successful updater runtime copies are no longer kept indefinitely.

@@ -109,6 +109,94 @@ public static class UpdateFiles
         File.Delete(marker);
     }
 
+    // Called only after the installed application has successfully opened, with
+    // the session lock held. Never touch an unfinished transaction or user data.
+    // Older releases already write these health-check markers, so completed
+    // staging folders from those releases can be reclaimed too.
+    public static int CleanupCompletedUpdates(string root)
+    {
+        if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp"))
+            return 0;
+        var updates = Path.Combine(Path.GetFullPath(root), ".vcvh-updates");
+        if (!Directory.Exists(updates)) return 0;
+        for (string? ancestor = updates; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
+            if ((File.GetAttributes(ancestor) & FileAttributes.ReparsePoint) != 0)
+                return 0;
+        int count = 0;
+        foreach (var folder in Directory.EnumerateDirectories(updates))
+        {
+            try
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out _) || !IsPlainDirectory(folder))
+                    continue;
+                if (!CompletedUpdateFolder(folder)) continue;
+                // Recheck the journal before removal. The caller owns the lock.
+                if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp")) break;
+                Directory.Delete(folder, true);
+                count++;
+            }
+            catch (IOException) { } // retry on a later normal startup; never block the editor
+            catch (UnauthorizedAccessException) { }
+        }
+        return count;
+    }
+
+    private static bool IsPlainDirectory(string path) =>
+        Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    private static bool IsPlainFile(string path) =>
+        File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    private static bool Passed(string path) =>
+        IsPlainFile(path) && new FileInfo(path).Length <= 4096 &&
+        File.ReadAllText(path).StartsWith("PASS:", StringComparison.Ordinal);
+
+    private static bool CompletedUpdateFolder(string folder)
+    {
+        if (!Passed(Path.Combine(folder, "candidate.txt")) ||
+            !Passed(Path.Combine(folder, "installed.txt"))) return false;
+        string ready = Path.Combine(folder, "ready");
+        if (!IsPlainFile(ready) || new FileInfo(ready).Length > 16 ||
+            File.ReadAllText(ready) != "ready") return false;
+        string package = Path.Combine(folder, "package");
+        if (!IsPlainDirectory(package) || !IsPlainFile(Path.Combine(package, Exe))) return false;
+        foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name = Path.GetFileName(path);
+            if (name is "candidate.txt" or "installed.txt" or "ready")
+            {
+                if (!IsPlainFile(path)) return false;
+            }
+            else if (name is "package" or "previous")
+            {
+                if (!IsPlainDirectory(path) || !KnownUpdateContents(path)) return false;
+            }
+            else return false; // unknown files may be user/recovery data: leave entire folder
+        }
+        return true;
+    }
+
+    private static bool KnownUpdateContents(string directory)
+    {
+        // Package paths are limited to one subdirectory and a strict allowlist.
+        foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+        {
+            if (IsPlainFile(entry))
+            {
+                if (!Allowed(Path.GetFileName(entry))) return false;
+            }
+            else if (IsPlainDirectory(entry))
+            {
+                string name = Path.GetFileName(entry);
+                if (name is not ("frames" or "locales" or "licenses")) return false;
+                foreach (var file in Directory.EnumerateFileSystemEntries(entry))
+                    if (!IsPlainFile(file) || !Allowed(name + "/" + Path.GetFileName(file))) return false;
+            }
+            else return false;
+        }
+        return true;
+    }
+
     // Requires an exclusive installation lock; leaves user resources and unknown files alone.
     public static void Apply(string root, string work, Action validate)
     {

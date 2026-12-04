@@ -34,4 +34,44 @@ public sealed class UpdateFilesTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Fact]
+    public void CleanupOnlyRemovesCompletedKnownUpdateStaging()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string updates = Path.Combine(root,".vcvh-updates");
+            string Make(bool passed,bool unknown=false)
+            {
+                string folder=Path.Combine(updates,Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(Path.Combine(folder,"package"));
+                Directory.CreateDirectory(Path.Combine(folder,"previous"));
+                File.WriteAllText(Path.Combine(folder,"package",UpdateFiles.Exe),"candidate");
+                File.WriteAllText(Path.Combine(folder,"previous",UpdateFiles.Exe),"previous");
+                File.WriteAllText(Path.Combine(folder,"ready"),"ready");
+                File.WriteAllText(Path.Combine(folder,"candidate.txt"),"PASS: candidate");
+                if(passed)File.WriteAllText(Path.Combine(folder,"installed.txt"),"PASS: installed");
+                if(unknown)File.WriteAllText(Path.Combine(folder,"previous","user.db"),"preserve");
+                return folder;
+            }
+            string good=Make(true),unfinished=Make(false),unknown=Make(true,true);
+            Directory.CreateDirectory(Path.Combine(root,"backups"));
+            File.WriteAllText(Path.Combine(root,"backups","original.png"),"original");
+            File.WriteAllText(Path.Combine(root,"user.db"),"user");
+            File.WriteAllText(Path.Combine(root,".vcvh-update-journal.json"),"pending");
+            Assert.Equal(0,UpdateFiles.CleanupCompletedUpdates(root));
+            Assert.True(Directory.Exists(good));
+            File.Delete(Path.Combine(root,".vcvh-update-journal.json"));
+            Assert.Equal(1,UpdateFiles.CleanupCompletedUpdates(root));
+            Assert.False(Directory.Exists(good));
+            Assert.True(Directory.Exists(unfinished));
+            Assert.True(Directory.Exists(unknown));
+            Assert.Equal("original",File.ReadAllText(Path.Combine(root,"backups","original.png")));
+            Assert.Equal("user",File.ReadAllText(Path.Combine(root,"user.db")));
+            Assert.Equal(0,UpdateFiles.CleanupCompletedUpdates(root));
+        }
+        finally { Directory.Delete(root,true); }
+    }
 }
