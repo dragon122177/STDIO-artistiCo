@@ -11,6 +11,8 @@ namespace VCVH.Core.Data;
 public sealed record WallpaperTexture(string Id,string Region,string Name,string Bundle,string Path,int Width,int Height,bool Editable)
 {
     public string Size => $"{Width} × {Height}";
+    public string Role => WallpaperGrouping.RoleOf(Name);
+    public string TreeLabel => $"{Role} · {Name} · {Size} · {Bundle}"+(Editable?"":" (read only)");
 }
 public sealed record WallpaperScanResult(WallpaperTexture[] Rows,int Scanned,int Skipped,int Cached=0);
 public sealed record WallpaperCacheEntry(long Length,long Modified,WallpaperTexture[] Rows);

@@ -11,10 +11,10 @@
     <AssemblyName>VCVH-Studio-Art</AssemblyName>
     <Product>VCVH Studio Art</Product>
     <Company>VCVH</Company>
-    <Version>0.5.28.5</Version>
-    <AssemblyVersion>0.5.28.5</AssemblyVersion>
-    <FileVersion>0.5.28.5</FileVersion>
-    <InformationalVersion>0.5.28.5</InformationalVersion>
+    <Version>0.5.28.6</Version>
+    <AssemblyVersion>0.5.28.6</AssemblyVersion>
+    <FileVersion>0.5.28.6</FileVersion>
+    <InformationalVersion>0.5.28.6</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
