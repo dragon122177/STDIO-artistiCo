@@ -67,3 +67,6 @@ Accessories and Wallpapers now load saved local JSON metadata on first tab openi
 
 ## 0.5.28.1 — Visible version and wallpaper customization
 The title bar, header and About page show the full installed four-part version, including the revision. The native wallpaper layer editor defaults to Fit with transparent margins, offers Cover/zoom/position and Stretch, and provides the same opt-in Haar pixel reinterpretation as sleeves, applied once at native size. ZIP export still operates on isolated verified texture copies, retaining game placement and existing animation; complex/shared bundles are inspection-only. Full animated layer composition remains unverified.
+
+## 0.5.28.2 — Manual background refresh
+The Background tab reads a single replace-in-place saved PNG/diagnostics cache per shared game file, not data.unity3d. An empty cache requires one explicit Refresh installed background. Later tab openings reuse the saved preview. Apply/Restore recheck the shared file stamp, texture identity and unrelated resources, and reuse the already verified candidate image instead of performing another full inspection after installation. Cached preview exports are labeled as saved. No changes to original background backups or other user files.

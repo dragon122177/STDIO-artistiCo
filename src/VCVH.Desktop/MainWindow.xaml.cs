@@ -1578,7 +1578,7 @@ public partial class MainWindow : Window
             return;
 
         if (ReferenceEquals(e.Source, MainTabs) && BackgroundTab is not null && ReferenceEquals(MainTabs.SelectedItem, BackgroundTab))
-            _ = ReadBackgroundAsync();
+            _ = LoadSavedBackgroundAsync();
         if (ReferenceEquals(e.Source, MainTabs) && WallpapersTab is not null && ReferenceEquals(MainTabs.SelectedItem, WallpapersTab))
         {
             _ = EnsureWallpaperCatalogAsync();
