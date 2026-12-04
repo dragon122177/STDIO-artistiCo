@@ -27,10 +27,10 @@ public sealed class CardCatalogUpdater
         CardDatabase database,
         string playerDataPath,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,string? cachePath=null)
     {
         ArgumentNullException.ThrowIfNull(database);
-        var extract = _extractor.Extract(playerDataPath, progress, cancellationToken);
+        var extract = _extractor.Extract(playerDataPath, progress, cancellationToken,cachePath);
         if (!extract.Success)
             return CardCatalogUpdateResult.Fail(extract.Message);
 
@@ -41,7 +41,7 @@ public sealed class CardCatalogUpdater
             written,
             extract.CryptoKey,
             extract.IllustCount,
-            extract.BundlesScanned);
+            extract.BundlesScanned,extract.BundlesCached);
     }
 }
 
@@ -53,12 +53,13 @@ public sealed class CardCatalogUpdateResult
     public int? CryptoKey { get; init; }
     public int IllustCount { get; init; }
     public int BundlesScanned { get; init; }
+    public int BundlesCached { get; init; }
 
     public static CardCatalogUpdateResult Ok(
         int cardsWritten,
         int? cryptoKey,
         int illustCount,
-        int bundlesScanned) =>
+        int bundlesScanned,int bundlesCached=0) =>
         new()
         {
             Success = true,
@@ -66,7 +67,8 @@ public sealed class CardCatalogUpdateResult
             CardsWritten = cardsWritten,
             CryptoKey = cryptoKey,
             IllustCount = illustCount,
-            BundlesScanned = bundlesScanned
+            BundlesScanned = bundlesScanned,
+            BundlesCached = bundlesCached
         };
 
     public static CardCatalogUpdateResult Fail(string message) =>

@@ -93,13 +93,13 @@ public sealed partial class CardCatalogExtractor
     public CardCatalogExtractResult Extract(
         string playerDataPath,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,string? cachePath=null)
     {
         if (!GamePathLocator.IsValidGamePath(playerDataPath, out var pathError))
             return CardCatalogExtractResult.Fail(pathError ?? "Invalid game path.");
 
         progress?.Report("Enumerating AssetBundles (LocalData + StreamingAssets)…");
-        var bundleFiles = EnumerateBundleFiles(playerDataPath);
+        var bundleFiles = EnumerateBundleFiles(playerDataPath).Where(p=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"\A[0-9a-fA-F]{8}\z")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (bundleFiles.Count == 0)
             return CardCatalogExtractResult.Fail("No AssetBundle files found under LocalData/0000 or StreamingAssets/AssetBundle.");
 
@@ -107,18 +107,31 @@ public sealed partial class CardCatalogExtractor
         var artBundlePaths = new ConcurrentDictionary<int, string>();
         var cardData = new CardDataPayloads();
 
-        // Bind known CARD_* ids first, then one pass for the rest + illustrations.
-        progress?.Report($"Scanning {bundleFiles.Count} bundles for card data and illustrations…");
-        TryBindKnownCardDataBundles(playerDataPath, cardData, progress);
-        ScanBundles(
-            bundleFiles,
-            cardData,
-            artToBundle,
-            artBundlePaths,
-            collectCardData: true,
-            collectIllusts: true,
-            progress,
-            cancellationToken);
+        int scanned=bundleFiles.Count,cached=0;
+        Dictionary<string,CardBundleIndexEntry>? index=null;
+        if(cachePath is null)
+        {
+            TryBindKnownCardDataBundles(playerDataPath,cardData,progress);
+            ScanBundles(bundleFiles,cardData,artToBundle,artBundlePaths,true,true,progress,cancellationToken);
+        }
+        else
+        {
+            var scan=ScanCardIndex(bundleFiles,cachePath,progress,cancellationToken);
+            index=scan.Entries;scanned=scan.Scanned;cached=scan.Cached;
+            // Known card-data IDs first, local files before shipped files, deterministic order.
+            var ordered=index.OrderBy(p=>Array.IndexOf(DefaultCardDataBundleIds,Path.GetFileName(p.Key))<0?1:0)
+                .ThenBy(p=>IsLocalDataPath(p.Key)?0:1).ThenBy(p=>p.Key,StringComparer.OrdinalIgnoreCase);
+            foreach(var pair in ordered)
+            {
+                var entry=pair.Value;
+                if(entry.Indx is not null)cardData.TrySet(CardDataKind.Indx,entry.Indx);
+                if(entry.Name is not null)cardData.TrySet(CardDataKind.Name,entry.Name);
+                if(entry.Desc is not null)cardData.TrySet(CardDataKind.Desc,entry.Desc);
+                if(entry.Prop is not null)cardData.TrySet(CardDataKind.Prop,entry.Prop);
+                foreach(int id in entry.ArtIds)
+                    if(artToBundle.TryAdd(id,Path.GetFileName(pair.Key)))artBundlePaths[id]=pair.Key;
+            }
+        }
 
         if (cardData.Indx is null || cardData.Name is null || cardData.Desc is null || cardData.Prop is null)
         {
@@ -214,7 +227,9 @@ public sealed partial class CardCatalogExtractor
             return CardCatalogExtractResult.Fail("No card rows could be joined from illustrations + CARD_* data.");
 
         progress?.Report($"Extracted {rows.Count} cards (crypto key 0x{cryptoKey:X}).");
-        return CardCatalogExtractResult.Ok(rows, cryptoKey, artToBundle.Count, bundleFiles.Count);
+        if(index is not null&&cachePath is not null)
+            CardBundleIndex.Save(cachePath,index);
+        return CardCatalogExtractResult.Ok(rows, cryptoKey, artToBundle.Count, scanned,cached);
     }
 
     /// <summary>
@@ -780,12 +795,13 @@ public sealed class CardCatalogExtractResult
     public int? CryptoKey { get; init; }
     public int IllustCount { get; init; }
     public int BundlesScanned { get; init; }
+    public int BundlesCached { get; init; }
 
     public static CardCatalogExtractResult Ok(
         IReadOnlyList<CatalogCardRow> rows,
         int cryptoKey,
         int illustCount,
-        int bundlesScanned) =>
+        int bundlesScanned,int bundlesCached=0) =>
         new()
         {
             Success = true,
@@ -793,7 +809,8 @@ public sealed class CardCatalogExtractResult
             Rows = rows,
             CryptoKey = cryptoKey,
             IllustCount = illustCount,
-            BundlesScanned = bundlesScanned
+            BundlesScanned = bundlesScanned,
+            BundlesCached = bundlesCached
         };
 
     public static CardCatalogExtractResult Fail(string message) =>

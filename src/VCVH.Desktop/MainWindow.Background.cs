@@ -52,6 +52,7 @@ public partial class MainWindow
         string player=GamePathBox.Text;
         if(string.Equals(_backgroundLoadedPath,player,StringComparison.OrdinalIgnoreCase))return;
         int generation=++_backgroundGeneration;
+        bool initialize=false;
         _backgroundLoading=true;
         try
         {
@@ -59,11 +60,12 @@ public partial class MainWindow
             var saved=await Task.Run(()=>BackgroundPreviewCache.Load(BackgroundCachePath(player)));
             if(generation!=_backgroundGeneration||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             _backgroundLoadedPath=player;
-            if(saved is null){BackgroundStatus.Text="No saved background yet. Click Sync all resources once.";return;}
-            DisplayBackground(saved,player,false);
+            if(saved is null){initialize=true;BackgroundStatus.Text="Initializing background preview once…";}
+            else DisplayBackground(saved,player,false);
         }
-        catch(Exception ex){if(generation==_backgroundGeneration)BackgroundStatus.Text="Saved preview unavailable. Refresh manually: "+ex.Message;}
+        catch(Exception ex){if(generation==_backgroundGeneration){initialize=true;BackgroundStatus.Text="Saved preview unavailable; reading background once: "+ex.Message;}}
         finally{_backgroundLoading=false;}
+        if(initialize&&generation==_backgroundGeneration)await ReadBackgroundAsync(true);
     }
     private async Task ReadBackgroundAsync(bool force=false,bool sync=false)
     {
@@ -77,21 +79,33 @@ public partial class MainWindow
             if(BackgroundLibraryBox.ItemsSource is null)RefreshBackgroundLibrary();
             BackgroundApplyButton.IsEnabled=BackgroundRestoreButton.IsEnabled=false;
             BackgroundStatus.Text="Refreshing installed background…";
+            var memory=_background is not null&&_backgroundStamp is not null?new SavedBackgroundPreview(_backgroundStamp,_background):null;
             var result=await Task.Run(()=>
             {
                 string file=GamePathLocator.ResolveUnity3dPath(player);
                 var stamp=BackgroundFileStamp.Read(file);
+                if(sync)
+                {
+                    var cached=memory;
+                    if(cached is null)
+                    {
+                        try{cached=BackgroundPreviewCache.Load(BackgroundCachePath(player));}
+                        catch(IOException){}catch(System.Text.Json.JsonException){}catch(UnauthorizedAccessException){}
+                    }
+                    if(cached is not null&&cached.Stamp==stamp)return (Saved:cached,Warning:(string?)null,Reused:true);
+                }
                 var inspection=SharedBackgroundReader.Inspect(player);
                 if(stamp!=BackgroundFileStamp.Read(file))throw new IOException("Resource changed during inspection.");
                 var saved=new SavedBackgroundPreview(stamp,inspection);
                 string? warning=null;
                 try{BackgroundPreviewCache.Save(BackgroundCachePath(player),saved);}
                 catch(Exception ex){warning=ex.Message;}
-                return (Saved:saved,Warning:warning);
+                return (Saved:saved,Warning:warning,Reused:false);
             });
             if(generation!=_backgroundGeneration||!string.Equals(player,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             BackgroundLibraryBox.SelectedIndex=0;
             DisplayBackground(result.Saved,player,true);
+            if(result.Reused)BackgroundStatus.Text+=" Unchanged; reused saved preview without opening data.unity3d.";
             if(result.Warning is not null)BackgroundStatus.Text+=" Preview cache could not be saved: "+result.Warning;
         }
         catch(Exception ex)

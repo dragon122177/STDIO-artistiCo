@@ -487,7 +487,8 @@
             <TextBlock Text="Shared background" FontSize="18" FontWeight="SemiBold"/>
             <TextBlock Text="Loads the last saved preview without scanning the game. Refresh manually after game updates. Monster wallpapers remain independent." TextWrapping="Wrap" Margin="0,4,0,8"/>
             <WrapPanel Margin="0,0,0,8">
-              <Button Content="Sync all resources" Click="SyncAllResources_Click" ToolTip="Refresh all game catalogs, including background"/>
+              <Button Content="Sync all resources" Click="SyncAllResources_Click" ToolTip="Refresh new or changed game resources"/>
+              <Button Content="Refresh background only" Click="BackgroundRead_Click" ToolTip="Read only the shared background; no card or accessory scan"/>
               <Button x:Name="BackgroundExportButton" Content="Extract native PNG…" Click="BackgroundExport_Click" IsEnabled="False"/>
               <Button x:Name="BackgroundReportButton" Content="Export diagnostics…" Click="BackgroundReport_Click" IsEnabled="False"/>
               <Button Content="Open library" Click="BackgroundFolder_Click"/>

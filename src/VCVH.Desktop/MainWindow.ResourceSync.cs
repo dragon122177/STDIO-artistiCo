@@ -34,7 +34,7 @@ public partial class MainWindow
         {
             await Run("Cards",async ()=>
             {
-                var result=await RunCatalogUpdateAsync(database,gamePath);
+                var result=await RunCatalogUpdateAsync(database,gamePath,incremental:true);
                 if(result is not {Success:true})throw new InvalidOperationException(result?.Message??ToolsUpdateDbStatusText.Text);
                 return ToolsUpdateDbStatusText.Text;
             });
