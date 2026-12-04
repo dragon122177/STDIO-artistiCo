@@ -18,6 +18,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-v1-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/NuGet.Config', '**/packages.lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-v1-
       - name: Verify source resources
         shell: pwsh
         run: ./scripts/verify-source.ps1
@@ -41,6 +48,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or !(Test-Path $log)) { throw "Package health check failed" }
           if (Test-Path artifacts/VCVH-Native-Windows/user.db) { throw "Health check modified user state" }
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         with:
           name: VCVH-Native-Windows
           path: artifacts/VCVH-Native-Windows/
@@ -58,6 +66,6 @@ jobs:
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "Existing release retained."; exit 0 }
           $zip = Join-Path $env:RUNNER_TEMP "VCVH-Studio-Art-win-x64.zip"
-          Compress-Archive -Path artifacts/VCVH-Native-Windows/* -DestinationPath $zip
+          Compress-Archive -Path artifacts/VCVH-Native-Windows/* -DestinationPath $zip -CompressionLevel Fastest
           gh release create $tag $zip --target $env:GITHUB_SHA --title "VCVH Studio Art $version" --notes "Native Windows validation package with update support. Extract all resources together." --latest=false
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

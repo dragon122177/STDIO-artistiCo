@@ -121,3 +121,6 @@ Dedicated palette dialog with automatic harmony checkbox, base color, complement
 
 ## 0.5.30.4 — Theme layout safety hotfix (includes Color Harmony)
 Fix the 0.5.30.2 full-height decorative header regression: bounded noninteractive header geometry, explicit auto/auto/star/auto main grid, always-accessible theme/classic controls and status updater. Starter is opt-in; existing saved themes and palettes retained. Failed theme layout falls back to classic and clears active selection without deleting presets. Packaged STA check measures the actual main window content at 1400×800 and 1100×620 in sidebar and top-tab configurations, selects Card Art and Options, checks header/navigation/content/update bounds, and verifies classic recovery without running startup game scans. Local display/DPI acceptance still required. Supersedes the unpublished 0.5.30.3 branch.
+
+## 0.5.30.5 — Theme JSON recovery
+Recover legacy boolean values encoded as strings or 0/1, salvage valid themes/palettes independently, preserve exact original settings in a content-hashed recovery copy before atomic repair, and start in classic mode. Invalid presets remain in the recovery copy. No game assets or theme image files are changed. Tests cover Sidebar conversion, malformed JSON, and partial recovery.
