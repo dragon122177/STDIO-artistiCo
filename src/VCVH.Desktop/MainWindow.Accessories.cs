@@ -194,7 +194,7 @@ public partial class MainWindow
             using var source=SafeImage.Load<Rgba32>(dialog.FileName);
             bool sleeve=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
             var crop=new AccessoryCropWindow(this,source,sleeve,temp,cardCase:CardCaseVariants.IsCardCase(group.Category),
-                nativeSleeveWidth:sleeve?targets[0].Width:0,nativeSleeveHeight:sleeve?targets[0].Height:0);
+                nativeSleeveWidth:sleeve?targets[0].Width:0,nativeSleeveHeight:sleeve?targets[0].Height:0,caseOrientation:group.Category);
             if(crop.ShowDialog()!=true)return;
             string warning=CardCaseVariants.IsCardCase(group.Category)
                 ? "\nOnly this orientation is replaced. Original sprite geometry is retained; artwork beyond the original silhouette can be clipped in the game." : "";
