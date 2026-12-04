@@ -21,6 +21,13 @@ public sealed record StandardModItem(string Category,string Id,string Name,IRead
         return new("Card",card.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),card.Name,
             new[]{new StandardModFile(card.Bundle,card.ArtId?.ToString(System.Globalization.CultureInfo.InvariantCulture),0,0)});
     }
+    public static StandardModItem Wallpaper(WallpaperTexture texture,string? label=null)
+    {
+        WallpaperPack.ValidateEditable(texture);
+        return new("Wallpaper",$"{texture.Id}/{texture.Region}/{texture.Bundle.ToLowerInvariant()}",
+            $"{(string.IsNullOrWhiteSpace(label)?"Wallpaper "+texture.Id:label)} · {texture.Region} · {texture.Name}",
+            new[]{new StandardModFile(texture.Bundle.ToLowerInvariant(),texture.Name,texture.Width,texture.Height)});
+    }
     public static StandardModItem Accessory(AccessoryGroup group)
     {
         var textures=AccessoryEditService.ValidateGroup(group);
@@ -85,7 +92,18 @@ public static class StandardModZip
             if(CardCaseVariants.IsCardCase(item.Category)&&!CardCaseVariants.Complete(item.Category,item.Id,
                 item.Files.Select(f=>(f.TextureName??"",f.Width,f.Height))))
                 throw new InvalidDataException("Incomplete card case orientation.");
-            if(item.Category!="Card"&&item.Category!="Profile icon"&&!item.Category.StartsWith("Sleeve ",StringComparison.Ordinal)&&!CardCaseVariants.IsCardCase(item.Category))
+            if(item.Category=="Wallpaper")
+            {
+                var parts=item.Id.Split('/');
+                if(parts.Length!=3||item.Files.Count!=1||
+                    !Regex.IsMatch(parts[0],@"\A[0-9]{4,8}\z")||
+                    parts[1] is not ("TCG" or "OCG" or "COMMON")||
+                    !string.Equals(parts[2],item.Files[0].Bundle,StringComparison.OrdinalIgnoreCase)||
+                    string.IsNullOrWhiteSpace(item.Files[0].TextureName)||
+                    item.Files[0].Width is <=0 or >8192||item.Files[0].Height is <=0 or >8192)
+                    throw new InvalidDataException("Invalid wallpaper layer metadata.");
+            }
+            if(item.Category!="Card"&&item.Category!="Profile icon"&&item.Category!="Wallpaper"&&!item.Category.StartsWith("Sleeve ",StringComparison.Ordinal)&&!CardCaseVariants.IsCardCase(item.Category))
                 throw new InvalidDataException("Unsupported resource category.");
             foreach(var f in item.Files)
                 if(!Regex.IsMatch(f.Bundle,@"^[0-9a-fA-F]{8}$")||!bundles.Add(f.Bundle))
@@ -119,6 +137,15 @@ public static class StandardModZip
                     progress?.Report("Packing "+item.Name+" / "+f.Bundle);
                     string path=BundlePathResolver.ResolveExistingBundlePath(playerPath,f.Bundle);
                     var stamp=new FileInfo(path);long length=stamp.Length,modified=stamp.LastWriteTimeUtc.Ticks;
+                    if(item.Category=="Wallpaper")
+                    {
+                        var parts=item.Id.Split('/');
+                        var live=CardCatalogExtractor.InspectWallpaperBundle(path);
+                        if(live.Length!=1||!live[0].Editable||live[0].Id!=parts[0]||live[0].Region!=parts[1]||
+                            !string.Equals(live[0].Bundle,f.Bundle,StringComparison.OrdinalIgnoreCase)||
+                            live[0].Name!=f.TextureName||live[0].Width!=f.Width||live[0].Height!=f.Height)
+                            throw new InvalidDataException("Wallpaper resource changed or is no longer isolated: "+item.Name);
+                    }
                     var info=reader.ReadTextureInfo(path,item.Category=="Card"?null:f.TextureName);
                     if(item.Category=="Card")
                     {
