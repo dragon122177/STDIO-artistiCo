@@ -56,8 +56,10 @@ public sealed class ArtUpscaleService : IDisposable
     private readonly string _modelPath;
     private readonly object _sessionLock = new();
     private InferenceSession? _session;
+    private readonly bool _preferGpu;
+    public string ExecutionDevice { get; private set; } = "CPU";
 
-    public ArtUpscaleService(string? modelDirectory = null, HttpClient? httpClient = null)
+    public ArtUpscaleService(string? modelDirectory = null, HttpClient? httpClient = null, bool preferGpu = false)
     {
         modelDirectory ??= Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -65,6 +67,7 @@ public sealed class ArtUpscaleService : IDisposable
             "models",
             "realesrgan");
         _modelPath = Path.Combine(modelDirectory, ModelName);
+        _preferGpu = preferGpu;
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
     }
 
@@ -111,9 +114,9 @@ public sealed class ArtUpscaleService : IDisposable
 
     public async Task EnsureModelAsync(
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool explicitRequest = false)
     {
-        if (!IsFeatureEnabled)
+        if (!IsFeatureEnabled && !explicitRequest)
             return;
 
         // Hashing / existence must not run on the WPF UI thread.
@@ -472,7 +475,23 @@ public sealed class ArtUpscaleService : IDisposable
                 throw new FileNotFoundException(
                     "Real-ESRGAN model was not found. Call EnsureModelAsync first.",
                     _modelPath);
+            if (_preferGpu && OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    using var options = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
+                    options.AppendExecutionProvider_DML(0);
+                    _session = new InferenceSession(_modelPath, options);
+                    ExecutionDevice = "GPU (DirectML)";
+                    return;
+                }
+                catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or DllNotFoundException or PlatformNotSupportedException)
+                {
+                    // Explicitly report CPU when GPU initialization is unavailable.
+                }
+            }
             _session = new InferenceSession(_modelPath);
+            ExecutionDevice = "CPU";
         }
     }
 
