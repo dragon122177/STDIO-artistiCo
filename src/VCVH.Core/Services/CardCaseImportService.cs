@@ -54,7 +54,7 @@ public static class CardCaseImportService
         using var source=ImageReinterpretation.Load(input);
         using var native=source.Width==width&&source.Height==height?source.Clone():
             AccessoryFraming.Render(source,width,height,AccessoryFit.Stretch);
-        SleeveDetailFilter.Apply(native);
+        UnifiedImageRestoration.ApplyFast(native);
         ImageReinterpretation.SaveNewPng(native,output);
     }
 

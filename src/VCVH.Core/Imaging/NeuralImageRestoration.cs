@@ -21,17 +21,18 @@ public static class NeuralImageRestoration
         }));
     }
 
-    public static Image<Rgba32> Render(Image<Rgba32> prepared, ArtUpscaleService engine, double strength)
-        => Render(prepared, engine.UpscaleRgbToTarget, strength);
+    public static Image<Rgba32> Render(Image<Rgba32> prepared, ArtUpscaleService engine, double strength, CancellationToken cancellationToken = default)
+        => Render(prepared, engine.UpscaleRgbToTarget, strength, cancellationToken);
 
     // Injectable inference allows deterministic alpha, canvas and tile regression tests without model downloads.
-    public static Image<Rgba32> Render(Image<Rgba32> prepared, Func<Image<Rgba32>,int,int,Image<Rgba32>> infer, double strength)
+    public static Image<Rgba32> Render(Image<Rgba32> prepared, Func<Image<Rgba32>,int,int,Image<Rgba32>> infer, double strength, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         ArgumentNullException.ThrowIfNull(infer);
         if (prepared.Frames.Count != 1 || (long)prepared.Width * prepared.Height > ImageReinterpretation.MaxPixels ||
             !double.IsFinite(strength) || strength < 0 || strength > 1)
             throw new ArgumentException("Invalid restoration parameters.");
+        cancellationToken.ThrowIfCancellationRequested();
         var output = prepared.Clone();
         if (strength == 0) return output;
         const int tile = 256, halo = 16;
@@ -40,6 +41,7 @@ public static class NeuralImageRestoration
             for (int top = 0; top < prepared.Height; top += tile)
             for (int left = 0; left < prepared.Width; left += tile)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int right = Math.Min(left + tile, prepared.Width), bottom = Math.Min(top + tile, prepared.Height);
                 int x0 = Math.Max(0, left - halo), y0 = Math.Max(0, top - halo);
                 int w = Math.Min(prepared.Width, right + halo) - x0, h = Math.Min(prepared.Height, bottom + halo) - y0;
@@ -57,6 +59,7 @@ public static class NeuralImageRestoration
                     input[x,y] = p.A == 255 ? p : new Rgba32(0,0,0,255);
                 }
                 using var candidate = infer(input,w,h);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (candidate.Width != w || candidate.Height != h || candidate.Frames.Count != 1)
                     throw new InvalidDataException("Unexpected neural output dimensions.");
                 for (int y = top; y < bottom; y++)

@@ -78,7 +78,7 @@ public sealed class PersonalThemeVisuals
     // or crops. Verify the encoded PNG before publishing a content-addressed file.
     private static string StoreReinterpreted(SixLabors.ImageSharp.Image<Rgba32> image)
     {
-        SleeveDetailFilter.Apply(image);
+        UnifiedImageRestoration.ApplyFast(image);
         Directory.CreateDirectory(Assets);
         string temp=Path.Combine(Assets,Guid.NewGuid().ToString("N")+".png");
         try
