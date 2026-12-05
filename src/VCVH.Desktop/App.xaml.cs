@@ -41,6 +41,7 @@ public partial class App : Application
                 Localization.Loc.SetCulture(originalCulture);
                 var layoutWindow=new MainWindow();
                 layoutWindow.VerifyPersonalThemeLayout();
+                DeckCaseStudioWindow.VerifyRendering(layoutWindow);
                 File.WriteAllText(e.Args[1], $"PASS: {result.Cards} cards, {result.Frames} frames, read-only catalog and class database; full theme layout, navigation, selected editor, updater and classic recovery verified.");
                 Shutdown(0);
             }
