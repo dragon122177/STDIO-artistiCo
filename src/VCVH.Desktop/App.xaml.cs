@@ -34,6 +34,11 @@ public partial class App : Application
                 if(tab.Template.FindName("Frame",tab) is null||tab.Template.FindName("Ornaments",tab) is null||tab.Template.FindName("AnimatedIcon",tab) is not System.Windows.Controls.Image||tab.Template.FindName("AnimatedPopIcon",tab) is not System.Windows.Controls.Image)throw new InvalidDataException("Theme template failed to instantiate.");
                 _=PersonalThemeVisuals.NavigationTemplate;
                 Localization.Loc.Initialize(Localization.Loc.CreateDefault());
+                if(!Localization.Loc.AvailableCultures.Contains("es-MX"))throw new InvalidDataException("Spanish locale missing.");
+                var originalCulture=Localization.Loc.Culture;
+                Localization.Loc.SetCulture("es-MX");
+                if(Localization.Loc.T("options.language")!="Idioma"||!Localization.Loc.T("guide.anim_body").Contains("256"))throw new InvalidDataException("Spanish help locale invalid.");
+                Localization.Loc.SetCulture(originalCulture);
                 var layoutWindow=new MainWindow();
                 layoutWindow.VerifyPersonalThemeLayout();
                 File.WriteAllText(e.Args[1], $"PASS: {result.Cards} cards, {result.Frames} frames, read-only catalog and class database; full theme layout, navigation, selected editor, updater and classic recovery verified.");

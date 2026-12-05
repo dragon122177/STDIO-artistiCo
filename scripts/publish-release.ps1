@@ -11,7 +11,7 @@ if (Test-Path $dest) { throw "Output already exists. Use a fresh artifacts subdi
 dotnet publish src/VCVH.Desktop/VCVH.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $dest
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Copy-Item LICENSE,THIRD_PARTY_NOTICES.txt,DEPENDENCY_NOTICES.txt $dest -Force
-foreach ($item in @("VCVH-Studio-Art.exe","database.db","classdata.tpk","LICENSE","THIRD_PARTY_NOTICES.txt","DEPENDENCY_NOTICES.txt","DirectML.dll","frames","locales","licenses/SAM_LICENSE.txt","locales/en-US.yaml")) {
+foreach ($item in @("VCVH-Studio-Art.exe","database.db","classdata.tpk","LICENSE","THIRD_PARTY_NOTICES.txt","DEPENDENCY_NOTICES.txt","DirectML.dll","frames","locales","licenses/SAM_LICENSE.txt","locales/en-US.yaml","locales/es-MX.yaml")) {
     if (!(Test-Path (Join-Path $dest $item))) { throw "Missing distribution item: $item" }
 }
 $frames = @(Get-ChildItem (Join-Path $dest "frames") -File -Filter *.png)
