@@ -32,15 +32,18 @@ public sealed class PersonalThemeVisuals
         using(var stream=File.OpenRead(path)){bmp.StreamSource=stream;bmp.EndInit();}
         bmp.Freeze();_images.Add(asset,bmp);return bmp;
     }
-    public static string ImportImage(string source,bool background)
+    public static string ImportImage(string source,bool background,bool trim=false)
     {
         var info=SafeImage.Identify(source);
         if(info.Width<=0||info.Height<=0||(long)info.Width*info.Height>32_000_000)throw new InvalidDataException("Choose an image up to 32 megapixels.");
         using var image=SafeImage.Load<Rgba32>(source);
         if(image.Frames.Count!=1)throw new InvalidDataException("Use a static image.");
         int w=background?2560:512,h=background?1440:512;
-        if(image.Width>w||image.Height>h)image.Mutate(x=>x.Resize(new SixLabors.ImageSharp.Processing.ResizeOptions
-        {Size=new SixLabors.ImageSharp.Size(w,h),Mode=SixLabors.ImageSharp.Processing.ResizeMode.Max}));
+        ThemeIconPreparation.Normalize(image,w,h,trim&&!background);
+        return StorePng(image);
+    }
+    private static string StorePng(SixLabors.ImageSharp.Image<Rgba32> image)
+    {
         Directory.CreateDirectory(Assets);
         string temp=Path.Combine(Assets,Guid.NewGuid().ToString("N")+".tmp");
         try
@@ -51,6 +54,25 @@ public sealed class PersonalThemeVisuals
             return name;
         }
         finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public static List<string> ImportSequence(string[] files)
+    {
+        if(files.Length is <2 or >24)throw new InvalidDataException("Select 2–24 PNG frames.");
+        var result=new List<string>();int width=0,height=0;
+        // Zero-padded names give explicit, deterministic playback order.
+        foreach(string file in files.OrderBy(x=>Path.GetFileName(x),StringComparer.OrdinalIgnoreCase))
+        {
+            if(!Path.GetExtension(file).Equals(".png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Use static PNG frames.");
+            var info=SafeImage.Identify(file);
+            if(info.Width<=0||info.Height<=0||(long)info.Width*info.Height>16_000_000)throw new InvalidDataException("Frames must be up to 16 megapixels.");
+            if(width==0){width=info.Width;height=info.Height;}
+            if(info.Width!=width||info.Height!=height)throw new InvalidDataException("All frames must share the same canvas dimensions.");
+            using var image=SafeImage.Load<Rgba32>(file);
+            if(image.Frames.Count!=1)throw new InvalidDataException("Use separate static PNG frames, not APNG.");
+            ThemeIconPreparation.Normalize(image,256,256,false);
+            result.Add(StorePng(image));
+        }
+        return result;
     }
     public sealed class Visual
     {
@@ -63,6 +85,10 @@ public sealed class PersonalThemeVisuals
         public Stretch Stretch {get;init;} public string Position {get;init;}="Right"; public string Label {get;init;}=""; public string Glyph {get;init;}="✦";
         public Visibility GlyphVisible {get;init;}
         public bool PopOut {get;init;}
+        public string[] IdleFrames {get;init;}=[]; public string[] HoverFrames {get;init;}=[];
+        public int IdleFps {get;init;}=8; public int HoverFps {get;init;}=12;
+        public bool HoverLoop {get;init;} public bool ClickFeedback {get;init;}
+        public bool HasSelectedArt {get;init;}
         public string FrameStyle {get;init;}="Clean";
         public ImageSource? StageNormal {get;init;} public ImageSource? StageHover {get;init;} public ImageSource? StageSelected {get;init;}
         public ImageSource? VectorIcon {get;init;} public Visibility VectorVisible {get;init;}
@@ -83,8 +109,9 @@ public sealed class PersonalThemeVisuals
     }
     public Visual For(PersonalTheme theme,string id,string defaultLabel)
     {
-        var b=theme.Buttons[id];Brush C(string key)=>BrushOf(theme.Colors[key]);
-        var normal=Read(b.Normal);var hover=Read(b.Hover);var selected=Read(b.Selected);
+        var b=theme.Buttons[id] with {};Brush C(string key)=>BrushOf(theme.Colors[key]);
+        double scale=Math.Min(b.IconZoom/100,Math.Min(240/b.IconWidth,180/b.IconHeight));b.IconWidth*=scale;b.IconHeight*=scale;
+        var normal=Read(b.Normal??b.IdleFrames.FirstOrDefault()??b.HoverFrames.FirstOrDefault());var hover=Read(b.Hover??b.HoverFrames.FirstOrDefault());var selected=Read(b.Selected);
         bool pop=b.PopOut&&normal is not null;
         var geometry=ThemePopOutLayout.Calculate(b,pop);
         var frame=b.FrameStyle=="Inherit"?(theme.DecorativeChrome?"Idol":"Clean"):b.FrameStyle;
@@ -93,6 +120,7 @@ public sealed class PersonalThemeVisuals
         string stageAccent=theme.StageAccentFor(id);
         bool stage=PersonalTheme.IsStageFrame(frame);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
+            IdleFrames=theme.AnimateIcons?b.IdleFrames.ToArray():[],HoverFrames=theme.AnimateIcons?b.HoverFrames.ToArray():[],IdleFps=b.IdleFps,HoverFps=b.HoverFps,HoverLoop=b.HoverLoop,ClickFeedback=b.ClickFeedback,HasSelectedArt=selected is not null,
             FrameStyle=stage?"Stage":frame,StageNormal=stage?StageArtwork.Frame(baseColor,stageAccent,0,b.BorderWidth,frame):null,
             StageHover=stage?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],stageAccent,1,b.BorderWidth,frame):null,
             StageSelected=stage?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],stageAccent,2,b.BorderWidth,frame):null,
@@ -134,6 +162,7 @@ public sealed class PersonalThemeVisuals
      <TextBlock x:Name="Glyph" Text="{Binding Tag.Glyph,RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Tag.GlyphVisible,RelativeSource={RelativeSource TemplatedParent}}" Foreground="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
      <Image Source="{Binding Tag.VectorIcon,RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Tag.VectorVisible,RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" Margin="3"/>
      <Image x:Name="Icon" Source="{Binding Tag.Normal,RelativeSource={RelativeSource TemplatedParent}}" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
+     <Image x:Name="AnimatedIcon" Visibility="Collapsed" IsHitTestVisible="False" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
     </Grid>
     <TextBlock x:Name="Label" Grid.Column="1" Text="{Binding Tag.Label,RelativeSource={RelativeSource TemplatedParent}}" Foreground="{Binding Tag.Foreground,RelativeSource={RelativeSource TemplatedParent}}" FontSize="{Binding Tag.FontSize,RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="3" TextTrimming="CharacterEllipsis"/>
    </Grid>
@@ -142,6 +171,7 @@ public sealed class PersonalThemeVisuals
  </Border>
  <Canvas x:Name="PopLayer" Visibility="Collapsed" IsHitTestVisible="False">
   <Image x:Name="PopIcon" Canvas.Left="{Binding Tag.PopX,RelativeSource={RelativeSource TemplatedParent}}" Canvas.Top="{Binding Tag.PopY,RelativeSource={RelativeSource TemplatedParent}}" Width="{Binding Tag.IconWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.IconHeight,RelativeSource={RelativeSource TemplatedParent}}" Source="{Binding Tag.Normal,RelativeSource={RelativeSource TemplatedParent}}" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
+  <Image x:Name="AnimatedPopIcon" Visibility="Collapsed" IsHitTestVisible="False" Canvas.Left="{Binding (Canvas.Left),ElementName=PopIcon}" Canvas.Top="{Binding (Canvas.Top),ElementName=PopIcon}" Width="{Binding Width,ElementName=PopIcon}" Height="{Binding Height,ElementName=PopIcon}" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
  </Canvas>
  </Grid>
  <ControlTemplate.Triggers>

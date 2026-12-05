@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private PersonalTheme? _personalTheme;
     private PersonalThemeVisuals? _personalThemeVisuals;
+    private LivingIconPlayer? _livingIcons;
     private IEnumerable<TabItem> ThemeTabs()=>MainTabs.Items.OfType<TabItem>();
     private void LoadPersonalTheme()
     {
@@ -36,6 +37,7 @@ public partial class MainWindow
     private void ApplyPersonalTheme(PersonalTheme? theme,bool readStoredImages=true)
     {
         theme?.Validate();
+        _livingIcons?.Dispose();_livingIcons=null;
         var visuals=new PersonalThemeVisuals();
         var tabs=ThemeTabs().ToArray();
         var prepared=theme is null?null:tabs.ToDictionary(t=>t.Name,t=>visuals.For(theme,t.Name,t.Header?.ToString()??t.Name));
@@ -74,9 +76,11 @@ public partial class MainWindow
             MainContent.UpdateLayout();
             AssertThemeLayout();
         }
+        if(theme is not null&&readStoredImages)_livingIcons=new LivingIconPlayer(this,tabs);
     }
     private void ResetThemeChrome()
     {
+        _livingIcons?.Dispose();_livingIcons=null;
         // Last-resort recovery must not depend on decoding a user image or JSON.
         ThemeHeaderChrome.Visibility=Visibility.Collapsed;ThemeHeaderImage.Source=null;ThemeHeaderImage.Visibility=Visibility.Collapsed;
         HomeTitleText.FontStyle=FontStyles.Normal;HomeTitleText.FontSize=22;HomeTitleText.FontWeight=FontWeights.SemiBold;

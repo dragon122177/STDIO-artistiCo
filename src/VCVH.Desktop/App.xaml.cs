@@ -31,7 +31,7 @@ public partial class App : Application
                 var visuals=new PersonalThemeVisuals();
                 var tab=new System.Windows.Controls.TabItem{Header="Preview",Tag=visuals.For(theme,"CardArtTab","Card Art"),Template=PersonalThemeVisuals.ButtonTemplate};
                 tab.ApplyTemplate();tab.Measure(new Size(400,300));tab.Arrange(new Rect(0,0,400,300));
-                if(tab.Template.FindName("Frame",tab) is null||tab.Template.FindName("Ornaments",tab) is null)throw new InvalidDataException("Theme template failed to instantiate.");
+                if(tab.Template.FindName("Frame",tab) is null||tab.Template.FindName("Ornaments",tab) is null||tab.Template.FindName("AnimatedIcon",tab) is not System.Windows.Controls.Image||tab.Template.FindName("AnimatedPopIcon",tab) is not System.Windows.Controls.Image)throw new InvalidDataException("Theme template failed to instantiate.");
                 _=PersonalThemeVisuals.NavigationTemplate;
                 Localization.Loc.Initialize(Localization.Loc.CreateDefault());
                 var layoutWindow=new MainWindow();

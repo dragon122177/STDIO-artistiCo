@@ -11,6 +11,14 @@ public sealed record ThemeButton
     public string? Hover {get;set;}
     public string? Selected {get;set;}
     public string? Backdrop {get;set;}
+    public List<string> IdleFrames {get;set;}=new();
+    public List<string> HoverFrames {get;set;}=new();
+    public int IdleFps {get;set;}=8;
+    public int HoverFps {get;set;}=12;
+    public bool HoverLoop {get;set;}
+    public bool ClickFeedback {get;set;}=true;
+    public bool TrimIconOnImport {get;set;}=true;
+    public double IconZoom {get;set;}=100;
     public bool PopOut {get;set;}
     public string FrameStyle {get;set;}="Inherit";
     public double Width {get;set;}=168;
@@ -54,6 +62,7 @@ public sealed class PersonalTheme
     public bool Sidebar {get;set;}=true;
     public bool DecorativeChrome {get;set;}
     public bool StageChrome {get;set;}
+    public bool AnimateIcons {get;set;}=true;
     public bool AutoHarmony {get;set;}
     public string HarmonySeed {get;set;}="#F18BDA";
     public string HarmonyMode {get;set;}="Split complementary";
@@ -131,6 +140,7 @@ public sealed class PersonalTheme
         =>Buttons[id].Border??Colors[id is "WallpapersTab" or "BackgroundTab" or "OptionsTab" or "OverFrameTab" or "ImportExportTab" ? "ControlBorderBrush":"AccentBrush"];
     public PersonalTheme Clone()=>JsonSerializer.Deserialize<PersonalTheme>(JsonSerializer.Serialize(this))!;
     public static bool ValidColor(string? s)=>s is not null&&Regex.IsMatch(s,@"\A#[0-9a-fA-F]{6}\z");
+    public static bool ValidSequence(List<string>? frames)=>frames is not null&&frames.Count<=24&&(frames.Count==0||frames.Count>=2)&&frames.All(s=>s is not null&&ValidAsset(s));
     public static bool ValidAsset(string? s)=>s is null||Regex.IsMatch(s,@"\A[0-9a-f]{64}\.png\z");
     public static bool ValidName(string? s)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=64&&!s.Any(char.IsControl);
     public void Validate()
@@ -143,6 +153,7 @@ public sealed class PersonalTheme
         foreach(var b in Buttons.Values)
         {
             if(b is null||!ValidAsset(b.Normal)||!ValidAsset(b.Hover)||!ValidAsset(b.Selected)||!ValidAsset(b.Backdrop)||
+                !ValidSequence(b.IdleFrames)||!ValidSequence(b.HoverFrames)||b.IdleFps is <4 or >10||b.HoverFps is <4 or >15||!Range(b.IconZoom,40,150)||
                 !Range(b.Width,72,320)||!Range(b.Height,32,200)||!Range(b.IconWidth,12,240)||!Range(b.IconHeight,12,180)||
                 !Range(b.OffsetX,-150,150)||!Range(b.OffsetY,-100,100)||!Range(b.FontSize,10,36)||
                 !Range(b.Radius,0,40)||!Range(b.BorderWidth,0,8)||
@@ -194,9 +205,9 @@ public sealed class PersonalThemeLibrary
     public static PersonalThemeLibrary Load(string path)
     {
         if(!File.Exists(path))return new();
-        if(new FileInfo(path).Length>1024*1024)throw new InvalidDataException("Theme library too large.");
+        if(new FileInfo(path).Length>4*1024*1024)throw new InvalidDataException("Theme library too large.");
         byte[] original=File.ReadAllBytes(path);
-        if(original.Length>1024*1024)throw new InvalidDataException("Theme library too large.");
+        if(original.Length>4*1024*1024)throw new InvalidDataException("Theme library too large.");
         try
         {
             var result=JsonSerializer.Deserialize<PersonalThemeLibrary>(original)??throw new InvalidDataException("Invalid theme library.");

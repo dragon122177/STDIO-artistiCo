@@ -24,6 +24,9 @@ internal sealed class PersonalThemeWindow : Window
     private readonly WrapPanel _paletteSwatches=new();
     private readonly Border _previewShell=new(){CornerRadius=new CornerRadius(9),BorderThickness=new Thickness(1),Padding=new Thickness(6),Margin=new Thickness(0,4,0,4)};
     private string? _lastChrome;
+    private LivingIconPlayer? _livingPreview;
+    private Point? _dragStart;
+    private double _dragX,_dragY;
     private readonly TextBlock _message=new(){TextWrapping=TextWrapping.Wrap};
     private bool _building;
     private string _id="CardArtTab";
@@ -109,9 +112,18 @@ internal sealed class PersonalThemeWindow : Window
         if(_section.SelectedIndex==0)
         {
         Section("Navigation button — "+_labels.GetValueOrDefault(_id,_id));
-        ImageField("Normal image",()=>b.Normal,v=>b.Normal=v,false);
-        ImageField("Hover image",()=>b.Hover,v=>b.Hover=v,false);
-        ImageField("Selected image",()=>b.Selected,v=>b.Selected=v,false);
+        var trim=new CheckBox{Content="Center visible PNG on import (trim transparent margins)",IsChecked=b.TrimIconOnImport,Margin=new Thickness(0,4,0,4)};
+        trim.Checked+=(_,_)=>b.TrimIconOnImport=true;trim.Unchecked+=(_,_)=>b.TrimIconOnImport=false;_fields.Children.Add(trim);
+        ImageField("Normal image",()=>b.Normal,v=>b.Normal=v,false,()=>b.TrimIconOnImport);
+        ImageField("Hover image",()=>b.Hover,v=>b.Hover=v,false,()=>b.TrimIconOnImport);
+        ImageField("Selected image",()=>b.Selected,v=>b.Selected=v,false,()=>b.TrimIconOnImport);
+        Section("Living icons");
+        SequenceField("Normal animation",()=>b.IdleFrames,v=>b.IdleFrames=v);
+        SequenceField("Hover animation",()=>b.HoverFrames,v=>b.HoverFrames=v);
+        Number("Normal FPS",b.IdleFps,4,10,v=>b.IdleFps=(int)v);Number("Hover FPS",b.HoverFps,4,15,v=>b.HoverFps=(int)v);
+        var loop=new CheckBox{Content="Loop hover animation",IsChecked=b.HoverLoop};loop.Checked+=(_,_)=>{b.HoverLoop=true;Preview();};loop.Unchecked+=(_,_)=>{b.HoverLoop=false;Preview();};_fields.Children.Add(loop);
+        var feedback=new CheckBox{Content="Light click feedback",IsChecked=b.ClickFeedback};feedback.Checked+=(_,_)=>{b.ClickFeedback=true;Preview();};feedback.Unchecked+=(_,_)=>{b.ClickFeedback=false;Preview();};_fields.Children.Add(feedback);
+        _fields.Children.Add(new TextBlock{Text="2–24 zero-padded PNG frames, same canvas per state; use the same canvas for both sequences. Automatically reduced to 256 px.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6)});
         var pop=new CheckBox{Content="3D Pop-Out Card Effect (automatic)",IsChecked=b.PopOut,Margin=new Thickness(0,6,0,6),ToolTip="Use a transparent PNG. Automatically lifts the character beyond the frame, reserves space, and enlarges it on hover."};
         pop.Checked+=(_,_)=>{b.PopOut=true;Preview();};pop.Unchecked+=(_,_)=>{b.PopOut=false;Preview();};
         _fields.Children.Add(pop);
@@ -126,6 +138,9 @@ internal sealed class PersonalThemeWindow : Window
         _fields.Children.Add(Action("Apply this frame to all buttons (keep images and sizes)",()=>{_draft.ApplyFrameStyle(b.FrameStyle);RebuildFields();}));
         Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
         Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
+        Number("Image zoom (%)",b.IconZoom,40,150,v=>b.IconZoom=v);
+        _fields.Children.Add(Action("Center image / reset zoom",()=>{b.OffsetX=b.OffsetY=0;b.IconZoom=100;RebuildFields();}));
+        _fields.Children.Add(new TextBlock{Text="Drag the character button in the live preview to adjust its position.",TextWrapping=TextWrapping.Wrap});
         Number("Image horizontal position",b.OffsetX,-150,150,v=>b.OffsetX=v);Number("Image vertical position",b.OffsetY,-100,100,v=>b.OffsetY=v);
         Choice("Image fit",["Fit","Fill","Stretch"],b.Fit,v=>b.Fit=v);
         Choice("Text position",["Right","Below","Overlay","Hidden"],b.TextPosition,v=>b.TextPosition=v);
@@ -142,6 +157,7 @@ internal sealed class PersonalThemeWindow : Window
         else
         {
         Section("Whole application");
+        var animation=new CheckBox{Content="Enable living icon animations",IsChecked=_draft.AnimateIcons,Margin=new Thickness(0,4,0,6)};animation.Checked+=(_,_)=>{_draft.AnimateIcons=true;Preview();};animation.Unchecked+=(_,_)=>{_draft.AnimateIcons=false;Preview();};_fields.Children.Add(animation);
         _fields.Children.Add(Action("Color Harmony & palette presets…",()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
         _fields.Children.Add(new TextBlock{Text="Palette presets change only shared colors. Full themes also save characters, button geometry and artwork. Clear a button color to inherit the palette.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)});
         var stage=new CheckBox{Content="Stage Pop decorations across the app",IsChecked=_draft.StageChrome,Margin=new Thickness(0,4,0,8)};
@@ -160,7 +176,7 @@ internal sealed class PersonalThemeWindow : Window
         }
         _building=false;Preview();
     }
-    private PersonalTheme FrameSample(string style){var t=_draft.Clone();var b=t.Buttons[_id];b.Normal=b.Hover=b.Selected=b.Backdrop=null;b.PopOut=false;b.FrameStyle=style;b.Width=120;b.Height=42;b.IconWidth=24;b.IconHeight=24;b.Label=" ";b.TextPosition="Hidden";return t;}
+    private PersonalTheme FrameSample(string style){var t=_draft.Clone();var b=t.Buttons[_id];b.Normal=b.Hover=b.Selected=b.Backdrop=null;b.IdleFrames.Clear();b.HoverFrames.Clear();b.PopOut=false;b.IconZoom=100;b.FrameStyle=style;b.Width=120;b.Height=42;b.IconWidth=24;b.IconHeight=24;b.Label=" ";b.TextPosition="Hidden";return t;}
     private void Section(string title)=>_fields.Children.Add(new TextBlock{Text=title,FontSize=17,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,12,0,6)});
     private void Field(string name,FrameworkElement control)
     {
@@ -180,17 +196,26 @@ internal sealed class PersonalThemeWindow : Window
     {
         var combo=new ComboBox{ItemsSource=values,SelectedItem=value};combo.SelectionChanged+=(_,_)=>{if(combo.SelectedItem is string v){setter(v);Preview();}};Field(name,combo);
     }
-    private void ImageField(string name,Func<string?> getter,Action<string?> setter,bool background)
+    private void ImageField(string name,Func<string?> getter,Action<string?> setter,bool background,Func<bool>? trim=null)
     {
         var row=new DockPanel();var label=new TextBlock{Text=getter() is null?"Not set":"Custom PNG",VerticalAlignment=VerticalAlignment.Center};
         var choose=Action("Choose…",async ()=>{
             var dlg=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
             if(dlg.ShowDialog(this)!=true)return;
-            try{IsEnabled=false;var asset=await Task.Run(()=>PersonalThemeVisuals.ImportImage(dlg.FileName,background));setter(asset);RebuildFields();}
+            try{IsEnabled=false;bool center=trim?.Invoke()==true;var asset=await Task.Run(()=>PersonalThemeVisuals.ImportImage(dlg.FileName,background,center));setter(asset);RebuildFields();}
             catch(Exception ex){_message.Text=ex.Message;}finally{IsEnabled=true;}
         });
         var clear=Action("Clear",()=>{setter(null);RebuildFields();});
         DockPanel.SetDock(choose,Dock.Right);DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);row.Children.Add(choose);row.Children.Add(label);Field(name,row);
+    }
+    private void SequenceField(string name,Func<List<string>> get,Action<List<string>> set)
+    {
+        var row=new WrapPanel();row.Children.Add(new TextBlock{Text=$"{get().Count} frames",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
+        row.Children.Add(Action("Choose PNGs…",async ()=>{
+            var dlg=new OpenFileDialog{Filter="PNG frames|*.png",Multiselect=true,CheckFileExists=true};if(dlg.ShowDialog(this)!=true)return;
+            try{IsEnabled=false;var result=await Task.Run(()=>PersonalThemeVisuals.ImportSequence(dlg.FileNames));set(result);RebuildFields();}
+            catch(Exception ex){_message.Text=ex.Message;}finally{IsEnabled=true;}
+        }));row.Children.Add(Action("Clear",()=>{set(new());RebuildFields();}));Field(name,row);
     }
     private void ColorField(string name,string? value,Action<string?> setter,bool optional)
     {
@@ -232,8 +257,14 @@ internal sealed class PersonalThemeWindow : Window
                 _preview.Items.Add(new TabItem{Header="Preview",Template=PersonalThemeVisuals.ButtonTemplate,Content=new TextBlock{Text="Select the sample or hover over it.",Margin=new Thickness(8),TextWrapping=Wrap()}});
                 _preview.Items.Add(new TabItem{Header="Other",Content=new TextBlock{Text="Hover to preview. Select the sample for active state.",Margin=new Thickness(8),TextWrapping=Wrap()}});
                 _preview.SelectedIndex=1;
+                var sample=(TabItem)_preview.Items[0];
+                sample.PreviewMouseLeftButtonDown+=(_,e)=>{_dragStart=e.GetPosition(_preview);var b=_draft.Buttons[_id];_dragX=b.OffsetX;_dragY=b.OffsetY;sample.CaptureMouse();e.Handled=true;};
+                sample.PreviewMouseMove+=(_,e)=>{if(_dragStart is Point start&&e.LeftButton==System.Windows.Input.MouseButtonState.Pressed){var delta=e.GetPosition(_preview)-start;var b=_draft.Buttons[_id];b.OffsetX=Math.Clamp(_dragX+delta.X,-150,150);b.OffsetY=Math.Clamp(_dragY+delta.Y,-100,100);Preview();}};
+                sample.PreviewMouseLeftButtonUp+=(_,e)=>{if(_dragStart is null)return;_dragStart=null;sample.ReleaseMouseCapture();_preview.SelectedIndex=0;RebuildFields();e.Handled=true;};
+                sample.LostMouseCapture+=(_,_)=>{_dragStart=null;};
+                _livingPreview=new LivingIconPlayer(this,new[]{sample});
             }
-            ((TabItem)_preview.Items[0]).Tag=visual;
+            ((TabItem)_preview.Items[0]).Tag=visual;_livingPreview?.Refresh();
             _preview.Background=PersonalThemeVisuals.BrushOf(_draft.Colors["BgBrush"]);
             _preview.BorderBrush=PersonalThemeVisuals.BrushOf(_draft.Colors["ControlBorderBrush"]);
             _preview.Foreground=PersonalThemeVisuals.BrushOf(_draft.Colors["TextBrush"]);
