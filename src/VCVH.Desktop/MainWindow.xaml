@@ -66,7 +66,7 @@
           <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2" VerticalAlignment="Bottom" Opacity=".75"/>
           <Path Data="M0,8 L6,6 8,0 10,6 16,8 10,10 8,16 6,10 Z M21,12 L24,10 26,5 28,10 31,12 28,14 26,19 24,14 Z" Fill="{DynamicResource AccentBrush}" Width="36" Height="20" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,0,12,0"/>
         </Grid>
-        <Image Source="{DynamicResource StageHeaderArtwork}" Visibility="{DynamicResource StageChromeVisibility}" Grid.ColumnSpan="2" Width="270" Height="54" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top" Opacity=".9" IsHitTestVisible="False"/>
+        <Image Source="{DynamicResource StageHeaderArtwork}" Visibility="{DynamicResource StageChromeVisibility}" Grid.Column="0" Width="250" Height="48" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top" Opacity=".9" IsHitTestVisible="False"/>
         <Border Grid.ColumnSpan="2" Visibility="{DynamicResource StageChromeVisibility}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="0,0,0,2" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
         <Image x:Name="ThemeHeaderImage" Grid.Column="1" Width="280" Height="60" Stretch="Uniform" HorizontalAlignment="Right" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Expander x:Name="HomePathsExpander" IsExpanded="True" ExpandDirection="Down">

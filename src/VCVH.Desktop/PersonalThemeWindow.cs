@@ -40,12 +40,16 @@ internal sealed class PersonalThemeWindow : Window
         Library=library;_labels=labels;_draft=library.Themes.FirstOrDefault(t=>t.Name==library.Active)?.Clone()??PersonalTheme.Create();
         var root=new DockPanel{Margin=new Thickness(14)};
         var top=new StackPanel();
-        top.Children.Add(new TextBlock{Text="Personal Theme Studio",FontSize=23,FontWeight=FontWeights.SemiBold});
-        top.Children.Add(new TextBlock{Text="Design your own static character buttons, hover expressions and color palette. Preview changes before applying.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)});
+        var mast=new Grid();mast.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});mast.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        var titleBlock=new StackPanel();var title=new TextBlock{Text="✦ Personal Theme Studio",FontSize=24,FontWeight=FontWeights.Bold,FontStyle=FontStyles.Italic};title.SetResourceReference(TextBlock.ForegroundProperty,"AccentBrush");titleBlock.Children.Add(title);
+        titleBlock.Children.Add(new TextBlock{Text="Design your characters, frames and palette. Preview before applying.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});mast.Children.Add(titleBlock);
+        var ornament=new Image{Width=150,Height=34,Stretch=Stretch.Uniform,Margin=new Thickness(8,0,0,0),IsHitTestVisible=false};ornament.SetResourceReference(Image.SourceProperty,"StageHeaderArtwork");ornament.SetResourceReference(VisibilityProperty,"StageChromeVisibility");Grid.SetColumn(ornament,1);mast.Children.Add(ornament);
+        var mastFrame=new Border{Child=mast,Padding=new Thickness(10),CornerRadius=new CornerRadius(9),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,10)};mastFrame.SetResourceReference(Border.BackgroundProperty,"ThemeSurfaceBrush");mastFrame.SetResourceReference(Border.BorderBrushProperty,"ThemePanelOutlineBrush");top.Children.Add(mastFrame);
         var row=new WrapPanel{Margin=new Thickness(0,0,0,8)};
         row.Children.Add(_presets);row.Children.Add(Action("Load preset",LoadPreset));row.Children.Add(Action("Technical base",()=>{_draft=PersonalTheme.Create();_draft.Name="Technical";Rebuild();}));
         row.Children.Add(Action("Neon Idol base",()=>{_draft=PersonalTheme.NeonIdol();Rebuild();}));
         row.Children.Add(Action("Stage Pop base",()=>{_draft=PersonalTheme.StagePop();Rebuild();}));
+        row.Children.Add(Action("Colors…",()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
         row.Children.Add(Action("Delete preset",DeletePreset));row.Children.Add(Action("Save as / update",()=>{SavePreset();}));top.Children.Add(row);
         var nr=new WrapPanel{Margin=new Thickness(0,0,0,8)};nr.Children.Add(new TextBlock{Text="Theme name",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});nr.Children.Add(_name);top.Children.Add(nr);
         DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
@@ -113,12 +117,13 @@ internal sealed class PersonalThemeWindow : Window
         _fields.Children.Add(pop);
         _fields.Children.Add(new TextBlock{Text="Pop-out needs a normal image. Transparent PNGs look best; existing size and position sliders still apply.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)});
         ImageField("Button background image",()=>b.Backdrop,v=>b.Backdrop=v,false);
-        Choice("Decorative frame",["Inherit","Clean","Idol","Circuit","Star","Stage"],b.FrameStyle,v=>b.FrameStyle=v);
-        var frames=new WrapPanel();foreach(string style in new[]{"Clean","Idol","Circuit","Star","Stage"}){
+        Choice("Decorative frame",PersonalTheme.FrameStyles,b.FrameStyle,v=>{b.FrameStyle=v;});
+        var frames=new WrapPanel();foreach(string style in PersonalTheme.FrameStyles.Where(x=>x!="Inherit")){
             var choice=Action(style,()=>{b.FrameStyle=style;RebuildFields();});
             var tile=new StackPanel();var sample=new TabItem{Tag=_visuals.For(FrameSample(style),_id,""),Template=PersonalThemeVisuals.ButtonTemplate,IsHitTestVisible=false,Focusable=false};
             var view=new Viewbox{Width=72,Height=30,Stretch=Stretch.Uniform,Child=sample};tile.Children.Add(view);tile.Children.Add(new TextBlock{Text=style,FontSize=11,HorizontalAlignment=HorizontalAlignment.Center});choice.Content=tile;frames.Children.Add(choice);
         } _fields.Children.Add(frames);
+        _fields.Children.Add(Action("Apply this frame to all buttons (keep images and sizes)",()=>{_draft.ApplyFrameStyle(b.FrameStyle);RebuildFields();}));
         Number("Button width",b.Width,72,320,v=>b.Width=v);Number("Button height",b.Height,32,200,v=>b.Height=v);
         Number("Image width",b.IconWidth,12,240,v=>b.IconWidth=v);Number("Image height",b.IconHeight,12,180,v=>b.IconHeight=v);
         Number("Image horizontal position",b.OffsetX,-150,150,v=>b.OffsetX=v);Number("Image vertical position",b.OffsetY,-100,100,v=>b.OffsetY=v);
@@ -144,6 +149,8 @@ internal sealed class PersonalThemeWindow : Window
         var chrome=new CheckBox{Content="Decorative Neon chrome",IsChecked=_draft.DecorativeChrome,Margin=new Thickness(0,4,0,8)};
         chrome.Checked+=(_,_)=>{_draft.DecorativeChrome=true;Preview();};chrome.Unchecked+=(_,_)=>{_draft.DecorativeChrome=false;Preview();};_fields.Children.Add(chrome);
         ImageField("Header character / banner image",()=>_draft.HeaderImage,v=>_draft.HeaderImage=v,true);
+        Number("Header image width",_draft.HeaderArtWidth,80,400,v=>_draft.HeaderArtWidth=v);
+        Number("Header image height",_draft.HeaderArtHeight,32,100,v=>_draft.HeaderArtHeight=v);
         Choice("Navigation",["Sidebar","Top tabs"],_draft.Sidebar?"Sidebar":"Top tabs",v=>_draft.Sidebar=v=="Sidebar");
         // Global colors are edited in the dedicated palette dialog.
         ImageField("Theme background image",()=>_draft.BackgroundImage,v=>{_draft.BackgroundImage=v;_draft.UseLegacyBackground=false;},true);

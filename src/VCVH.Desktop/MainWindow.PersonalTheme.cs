@@ -50,6 +50,7 @@ public partial class MainWindow
         Application.Current.Resources["ThemePanelRadius"]=new CornerRadius(decorated?10:4);
         Application.Current.Resources["ThemePanelStroke"]=new Thickness(decorated?1:0);
         ThemeHeaderImage.Source=header;ThemeHeaderImage.Visibility=header is null?Visibility.Collapsed:Visibility.Visible;
+        ThemeHeaderImage.Width=theme?.HeaderArtWidth??280;ThemeHeaderImage.Height=theme?.HeaderArtHeight??60;
         ThemeHeaderChrome.Visibility=decorated?Visibility.Visible:Visibility.Collapsed;
         HomeTitleText.FontStyle=decorated?FontStyles.Italic:FontStyles.Normal;
         HomeTitleText.FontSize=decorated?26:22;
@@ -105,6 +106,7 @@ public partial class MainWindow
         HomePathsExpander.IsExpanded=false;
         if(Content is not FrameworkElement root)throw new InvalidDataException("Main layout missing.");
         var theme=PersonalTheme.StagePop();
+        theme.Buttons["CardArtTab"].FrameStyle="Stage Ribbon";theme.Buttons["OptionsTab"].FrameStyle="Stage Crown";theme.Buttons["OverFrameTab"].FrameStyle="Stage Circuit";
         foreach(bool side in new[]{true,false})
         {
             theme.Sidebar=side;ApplyPersonalTheme(theme,readStoredImages:false);
