@@ -25,6 +25,9 @@ internal sealed class ImageReinterpretationWindow : Window
     private readonly TextBlock _metrics=new(){TextWrapping=TextWrapping.Wrap};
     private ImageRestorationMode SelectedMode=>(ImageRestorationMode)Math.Clamp(_mode.SelectedIndex,0,2);
     private readonly WpfImage _preview = new() { Stretch = Stretch.Uniform };
+    private readonly WpfImage _before = new(){Stretch=Stretch.Uniform},_after=new(){Stretch=Stretch.Uniform};
+    private readonly Grid _comparison=new(){Visibility=Visibility.Collapsed};
+    private readonly CheckBox _sideBySide=new(){Content=Loc.T("restoration.side_by_side"),IsEnabled=false,Margin=new Thickness(0,4,0,8)};
     private readonly CheckBox _enabled = new() { Content = Loc.T("restoration.compare"), IsChecked = true, IsEnabled = false, Margin = new Thickness(0,4,0,8) };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,8) };
     private readonly Button _save = new() { Content = Loc.T("restoration.save"), IsEnabled = false, Padding = new Thickness(12,5,12,5), Margin = new Thickness(0,0,8,0) };
@@ -34,7 +37,7 @@ internal sealed class ImageReinterpretationWindow : Window
     {
         Owner = owner; _input = input;
         Title = Loc.T("restoration.title");
-        Width = 920; Height = 790; MinWidth = 480; MinHeight = 380;
+        Width=Math.Min(1120,SystemParameters.WorkArea.Width*.94);Height=Math.Min(790,SystemParameters.WorkArea.Height*.92);MinWidth=Math.Min(480,Width);MinHeight=Math.Min(380,Height);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = owner.Background; Foreground = owner.Foreground;
         var root = new DockPanel { Margin = new Thickness(16) };
@@ -43,17 +46,21 @@ internal sealed class ImageReinterpretationWindow : Window
         top.Children.Add(new TextBlock { Text = Loc.T("restoration.help"), TextWrapping = TextWrapping.Wrap });
         _mode.ItemsSource=new[]{Loc.T("restoration.detail"),Loc.T("restoration.denoise"),Loc.T("restoration.fidelity")};_mode.SelectedIndex=2;
         _reference.Content=Loc.T("restoration.reference");var modes=new WrapPanel();modes.Children.Add(_mode);modes.Children.Add(_reference);top.Children.Add(modes);
-        top.Children.Add(_enabled);
+        var viewOptions=new WrapPanel();viewOptions.Children.Add(_enabled);viewOptions.Children.Add(_sideBySide);top.Children.Add(viewOptions);
         DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
         var bottom = new StackPanel();
         bottom.Children.Add(_status);bottom.Children.Add(_metrics);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(_save); actions.Children.Add(_close); bottom.Children.Add(actions);
         DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
-        root.Children.Add(new Border { Background = Brushes.DimGray, Padding = new Thickness(8), Child = _preview });
+        var host=new Grid();host.Children.Add(_preview);
+        _comparison.ColumnDefinitions.Add(new ColumnDefinition());_comparison.ColumnDefinitions.Add(new ColumnDefinition());
+        var left=ComparisonPane(Loc.T("restoration.before"),_before);var right=ComparisonPane(Loc.T("restoration.after"),_after);Grid.SetColumn(right,1);_comparison.Children.Add(left);_comparison.Children.Add(right);host.Children.Add(_comparison);
+        root.Children.Add(new Border { Background = Brushes.DimGray, Padding = new Thickness(8), Child = host });
         Content = root;
         _enabled.Checked += (_,_) => ShowPreview();
         _enabled.Unchecked += (_,_) => ShowPreview();
+        _sideBySide.Checked+=(_,_)=>ShowPreview();_sideBySide.Unchecked+=(_,_)=>ShowPreview();
         _save.Click += async (_,_) => await SaveAsync();
         _mode.SelectionChanged+=async (_,_)=>{if(_source is not null&&!_busy)await RefreshAsync();};
         _reference.Click+=async (_,_)=>await CompareAsync();
@@ -62,11 +69,17 @@ internal sealed class ImageReinterpretationWindow : Window
         Loaded += async (_,_) => await LoadAsync();
     }
 
+    private static FrameworkElement ComparisonPane(string title,WpfImage image)
+    {
+        var pane=new DockPanel{Margin=new Thickness(4)};var label=new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,6)};DockPanel.SetDock(label,Dock.Top);pane.Children.Add(label);pane.Children.Add(image);return pane;
+    }
+    private bool CanSave=>_filtered is not null&&(_enabled.IsChecked==true||_sideBySide.IsChecked==true);
     private void Busy(bool value)
     {
         _busy = value;
-        _enabled.IsEnabled = !value && _filtered is not null;
-        _save.IsEnabled = !value && _filtered is not null && _enabled.IsChecked == true;
+        _enabled.IsEnabled=!value&&_filtered is not null&&_sideBySide.IsChecked!=true;
+        _sideBySide.IsEnabled=!value&&_filtered is not null;
+        _save.IsEnabled=!value&&CanSave;
         _close.IsEnabled = !value;_mode.IsEnabled=!value&&_source is not null;_reference.IsEnabled=!value&&_filtered is not null;
     }
     private static BitmapSource MakePreview(SharpImage image)
@@ -110,9 +123,11 @@ internal sealed class ImageReinterpretationWindow : Window
     private void ShowPreview()
     {
         if (_source is null || _filtered is null) return;
-        bool enabled = _enabled.IsChecked == true;
-        _preview.Source = enabled ? _filteredPreview : _originalPreview;
-        _save.IsEnabled = !_busy && enabled;
+        bool compare=_sideBySide.IsChecked==true;
+        _comparison.Visibility=compare?Visibility.Visible:Visibility.Collapsed;_preview.Visibility=compare?Visibility.Collapsed:Visibility.Visible;
+        _before.Source=compare?_originalPreview:null;_after.Source=compare?_filteredPreview:null;
+        _preview.Source=_enabled.IsChecked==true?_filteredPreview:_originalPreview;
+        _enabled.IsEnabled=!_busy&&!compare;_save.IsEnabled=!_busy&&CanSave;
         _status.Text=Loc.T("restoration.preview",_source.Width,_source.Height);
     }
     private async Task RefreshAsync()
@@ -121,7 +136,7 @@ internal sealed class ImageReinterpretationWindow : Window
         var source=_source;var mode=SelectedMode;Busy(true);_metrics.Text="";_status.Text=Loc.T("restoration.working");
         try
         {
-            _filtered?.Dispose();_filtered=null;_filteredPreview=null;_preview.Source=_originalPreview;
+            _filtered?.Dispose();_filtered=null;_filteredPreview=null;_after.Source=null;_comparison.Visibility=Visibility.Collapsed;_preview.Visibility=Visibility.Visible;_preview.Source=_originalPreview;
             var prepared=await Task.Run(()=>{
                 var image=ImageRestoration.Render(source,mode);
                 try{return (Image:image,Preview:MakePreview(image));}catch{image.Dispose();throw;}
@@ -150,7 +165,7 @@ internal sealed class ImageReinterpretationWindow : Window
     }
     private async Task SaveAsync()
     {
-        if (_busy || _filtered is null || _enabled.IsChecked != true) return;
+        if (_busy || _filtered is null || !CanSave) return;
         var dialog = new SaveFileDialog
         {
             Filter = "PNG image (*.png)|*.png", DefaultExt = ".png", AddExtension = true,
