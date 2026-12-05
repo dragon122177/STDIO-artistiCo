@@ -145,3 +145,6 @@ Adds es-MX to the existing locale discovery and Spanish translations for every k
 
 ## 0.5.31.2 — Theme image reinterpretation
 Optional per-import reinterpretation for all Theme Studio image slots and both PNG sequences, using the existing SleeveDetailFilter (bounded Y/RGB Haar detail, transparent blocks unchanged). A saved global default and explicit whole-theme reinterpret-and-save action process each unique stored raster once, including active classic background copied into the theme rather than overwritten. Existing dimensions and alpha are preserved during the filter; normal import normalization remains a separate step. Original files are retained, PNG output verified, and theme references committed only after success through the existing apply/save transaction. Vector chrome and palette are unchanged. Repeated runs apply the filter again; enter a new theme name to keep the old preset. Guide and English/Spanish labels included.
+
+## 0.5.31.3 — Local restoration evaluation
+Standalone image tool adds ordinary edge-aware noise reduction and conservative contour protection alongside legacy Detail, before/after preview and clean-reference PSNR/SSIM/alpha comparison. No AI model, no resampling, no changes to other editors. Evaluate on owned clean reference art before extending to imports. English/Spanish controls. PNG output verified by existing writer.
