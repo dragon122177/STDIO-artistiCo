@@ -64,6 +64,8 @@ public sealed class PersonalThemeVisuals
         public Visibility GlyphVisible {get;init;}
         public bool PopOut {get;init;}
         public string FrameStyle {get;init;}="Clean";
+        public ImageSource? StageNormal {get;init;} public ImageSource? StageHover {get;init;} public ImageSource? StageSelected {get;init;}
+        public ImageSource? VectorIcon {get;init;} public Visibility VectorVisible {get;init;}
         public Brush? Shine {get;init;}
         public Brush? SoftBorder {get;init;}
         public Thickness FrameMargin {get;init;}
@@ -88,16 +90,22 @@ public sealed class PersonalThemeVisuals
         var frame=b.FrameStyle=="Inherit"?(theme.DecorativeChrome?"Idol":"Clean"):b.FrameStyle;
         string baseColor=b.Background??theme.Colors["ButtonBgBrush"],border=b.Border??theme.Colors["AccentBrush"];
         var soft=ParseColor(border);
+        string stageAccent=theme.StageAccentFor(id);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
-            FrameStyle=frame,Shine=Gradient(baseColor),SoftBorder=new SolidColorBrush(Color.FromArgb(90,soft.R,soft.G,soft.B)),
+            FrameStyle=frame,StageNormal=frame=="Stage"?StageArtwork.Frame(baseColor,stageAccent,0,b.BorderWidth):null,
+            StageHover=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],stageAccent,1,b.BorderWidth):null,
+            StageSelected=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],stageAccent,2,b.BorderWidth):null,
+            VectorIcon=frame=="Stage"?StageArtwork.Icon(id,stageAccent):null,
+            VectorVisible=frame=="Stage"&&normal is null?Visibility.Visible:Visibility.Collapsed,
+            Shine=Gradient(baseColor),SoftBorder=new SolidColorBrush(Color.FromArgb(90,soft.R,soft.G,soft.B)),
             PopOut=pop,FrameMargin=new(geometry.Left,geometry.Top,geometry.Right,geometry.Bottom),
             OuterWidth=b.Width+geometry.Left+geometry.Right,OuterHeight=b.Height+geometry.Top+geometry.Bottom,
             PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
             FontSize=b.FontSize,Radius=new(b.Radius),BorderWidth=new(b.BorderWidth),Background=b.Background is null?C("ButtonBgBrush"):BrushOf(b.Background),
             Border=b.Border is null?C("ControlBorderBrush"):BrushOf(b.Border),Foreground=b.Foreground is null?C("TextBrush"):BrushOf(b.Foreground),
-            Accent=frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
+            Accent=frame=="Stage"?BrushOf(stageAccent):frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
             Normal=normal,Hover=hover??normal,Selected=selected??normal,Backdrop=Read(b.Backdrop),
-            GlyphVisible=normal is null?Visibility.Visible:Visibility.Collapsed,
+            GlyphVisible=normal is null&&frame!="Stage"?Visibility.Visible:Visibility.Collapsed,
             Position=b.TextPosition,Label=string.IsNullOrWhiteSpace(b.Label)?defaultLabel:b.Label,
             Stretch=b.Fit=="Stretch"?Stretch.Fill:b.Fit=="Fill"?Stretch.UniformToFill:Stretch.Uniform,
             Glyph=id switch{"CardArtTab"=>"▣","OverFrameTab"=>"✦","CutinTab"=>"▶","AccessoriesTab"=>"◇","BackgroundTab"=>"▧","WallpapersTab"=>"▨","CardSymbolsTab"=>"★","DatabaseTab"=>"▤","ToolsTab"=>"⚒","ImportExportTab"=>"⇄","OptionsTab"=>"⚙",_=>"ⓘ"}};
@@ -108,7 +116,8 @@ public sealed class PersonalThemeVisuals
  <Grid Background="Transparent" Width="{Binding Tag.OuterWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.OuterHeight,RelativeSource={RelativeSource TemplatedParent}}" Margin="3" ClipToBounds="True">
  <Border x:Name="Frame" Width="{Binding Tag.Width,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.Height,RelativeSource={RelativeSource TemplatedParent}}" Background="{Binding Tag.Background,RelativeSource={RelativeSource TemplatedParent}}" BorderBrush="{Binding Tag.Border,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="{Binding Tag.BorderWidth,RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Tag.FrameMargin,RelativeSource={RelativeSource TemplatedParent}}" ClipToBounds="True" SnapsToDevicePixels="True">
   <Grid ClipToBounds="True">
-   <Image Source="{Binding Tag.Backdrop,RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill" IsHitTestVisible="False"/>
+   <Image x:Name="StageArt" Visibility="Collapsed" Source="{Binding Tag.StageNormal,RelativeSource={RelativeSource TemplatedParent}}" Stretch="Fill" IsHitTestVisible="False"/>
+   <Image x:Name="BackdropArt" Source="{Binding Tag.Backdrop,RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill" IsHitTestVisible="False"/>
    <Grid x:Name="Ornaments" Visibility="Collapsed" IsHitTestVisible="False" ClipToBounds="True">
     <Border Margin="2" CornerRadius="{Binding Tag.Radius,RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="2" BorderBrush="{Binding Tag.SoftBorder,RelativeSource={RelativeSource TemplatedParent}}"/>
     <Path x:Name="IdolCorners" Visibility="Collapsed" Data="M0,13 L13,0 34,0 M0,18 L8,18 18,8 M100,37 L87,50 66,50 M100,32 L92,32 82,42" Stretch="Fill" Stroke="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" StrokeThickness="1.3" Margin="3"/>
@@ -122,6 +131,7 @@ public sealed class PersonalThemeVisuals
     <Grid x:Name="Art" Width="{Binding Tag.IconWidth,RelativeSource={RelativeSource TemplatedParent}}" Height="{Binding Tag.IconHeight,RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
      <Grid.RenderTransform><TranslateTransform X="{Binding Tag.OffsetX,RelativeSource={RelativeSource TemplatedParent}}" Y="{Binding Tag.OffsetY,RelativeSource={RelativeSource TemplatedParent}}"/></Grid.RenderTransform>
      <TextBlock x:Name="Glyph" Text="{Binding Tag.Glyph,RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Tag.GlyphVisible,RelativeSource={RelativeSource TemplatedParent}}" Foreground="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <Image Source="{Binding Tag.VectorIcon,RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Tag.VectorVisible,RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" Margin="3"/>
      <Image x:Name="Icon" Source="{Binding Tag.Normal,RelativeSource={RelativeSource TemplatedParent}}" Stretch="{Binding Tag.Stretch,RelativeSource={RelativeSource TemplatedParent}}"/>
     </Grid>
     <TextBlock x:Name="Label" Grid.Column="1" Text="{Binding Tag.Label,RelativeSource={RelativeSource TemplatedParent}}" Foreground="{Binding Tag.Foreground,RelativeSource={RelativeSource TemplatedParent}}" FontSize="{Binding Tag.FontSize,RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="3" TextTrimming="CharacterEllipsis"/>
@@ -168,6 +178,30 @@ public sealed class PersonalThemeVisuals
   </DataTrigger>
   <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.SelectedBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="SelectedLine" Property="Visibility" Value="Visible"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Selected,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ShineStripe" Property="Opacity" Value="1"/><Setter TargetName="Frame" Property="Background" Value="{Binding Tag.HoverBackground,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Frame" Property="BorderBrush" Value="{Binding Tag.Accent,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Icon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Source" Value="{Binding Tag.Hover,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Width" Value="{Binding Tag.PopHoverWidth,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Height" Value="{Binding Tag.PopHoverHeight,RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="PopIcon" Property="Canvas.Top" Value="{Binding Tag.PopHoverY,RelativeSource={RelativeSource TemplatedParent}}"/></Trigger>
+  <DataTrigger Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Stage">
+   <Setter TargetName="StageArt" Property="Visibility" Value="Visible"/>
+   <Setter TargetName="Frame" Property="Background" Value="Transparent"/>
+   <Setter TargetName="Frame" Property="BorderThickness" Value="0"/>
+   <Setter TargetName="BackdropArt" Property="Margin" Value="12,8,18,8"/>
+   <Setter TargetName="Layout" Property="Margin" Value="12,7,15,7"/>
+   <Setter TargetName="Label" Property="FontStyle" Value="Italic"/>
+   <Setter TargetName="Label" Property="FontWeight" Value="Bold"/>
+   <Setter TargetName="SelectedLine" Property="Visibility" Value="Collapsed"/>
+  </DataTrigger>
+  <MultiDataTrigger>
+   <MultiDataTrigger.Conditions>
+    <Condition Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Stage"/>
+    <Condition Binding="{Binding IsSelected,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+   </MultiDataTrigger.Conditions>
+   <Setter TargetName="StageArt" Property="Source" Value="{Binding Tag.StageSelected,RelativeSource={RelativeSource TemplatedParent}}"/>
+  </MultiDataTrigger>
+  <MultiDataTrigger>
+   <MultiDataTrigger.Conditions>
+    <Condition Binding="{Binding Tag.FrameStyle,RelativeSource={RelativeSource TemplatedParent}}" Value="Stage"/>
+    <Condition Binding="{Binding IsMouseOver,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+   </MultiDataTrigger.Conditions>
+   <Setter TargetName="StageArt" Property="Source" Value="{Binding Tag.StageHover,RelativeSource={RelativeSource TemplatedParent}}"/>
+  </MultiDataTrigger>
   <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/><Setter TargetName="PopLayer" Property="Opacity" Value=".5"/></Trigger>
  </ControlTemplate.Triggers>
 </ControlTemplate>
@@ -175,10 +209,10 @@ public sealed class PersonalThemeVisuals
     public static ControlTemplate NavigationTemplate=>_navigationTemplate??=(ControlTemplate)XamlReader.Parse("""
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TabControl">
  <DockPanel KeyboardNavigation.TabNavigation="Local">
-  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="300">
+  <ScrollViewer x:Name="NavigationScroll" DockPanel.Dock="{TemplateBinding TabStripPlacement}" Background="{DynamicResource ThemeRailBrush}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="{DynamicResource ThemeRailStroke}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False" MaxHeight="300">
    <StackPanel x:Name="HeaderPanel" IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.DirectionalNavigation="Cycle"/>
   </ScrollViewer>
-  <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+  <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="1" CornerRadius="{DynamicResource ThemePanelRadius}" Padding="{TemplateBinding Padding}">
    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
   </Border>
  </DockPanel>
