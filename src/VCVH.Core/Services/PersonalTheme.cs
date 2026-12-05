@@ -63,6 +63,7 @@ public sealed class PersonalTheme
     public bool DecorativeChrome {get;set;}
     public bool StageChrome {get;set;}
     public bool AnimateIcons {get;set;}=true;
+    public bool ReinterpretNewImages {get;set;}
     public bool AutoHarmony {get;set;}
     public string HarmonySeed {get;set;}="#F18BDA";
     public string HarmonyMode {get;set;}="Split complementary";

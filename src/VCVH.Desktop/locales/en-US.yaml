@@ -551,7 +551,7 @@ guide.anim_body: "Prepare 2–24 separate static PNG files per sequence, named 0
 guide.perf_title: "3. Performance"
 guide.perf_body: "Only one icon sequence plays at a time per active window. Hover has priority. Offscreen, inactive and minimized windows do not play animations. Two decoded sequences are cached (up to 12 MiB of pixel data; other memory is additional). Frames load on demand. Use fewer frames and lower FPS if the editor feels slow. Disable living icon animations in Whole application & colors to use static art. Actual CPU, GPU and RAM use depends on your computer and assets."
 guide.theme_title: "4. Frames, colors and saving"
-guide.theme_body: "Choose Technical, Neon Idol or Stage Pop. You can apply a frame style to all buttons without replacing images or dimensions. Use Colors to edit the palette or generate harmony from a base color. Turn automatic harmony off to edit individual colors. Clear manual button colors to inherit the palette. Save & apply saves and activates the theme; classic appearance restores the technical interface without deleting presets. Themes affect Studio Art, not the game."
+guide.theme_body: "Choose Technical, Neon Idol or Stage Pop. You can apply a frame style to all buttons without replacing images or dimensions. Use Colors to edit the palette or generate harmony from a base color. Turn automatic harmony off to edit individual colors. Clear manual button colors to inherit the palette. Save & apply saves and activates the theme; classic appearance restores the technical interface without deleting presets. Themes affect Studio Art, not the game. Use Image reinterpretation for any image import. Reinterpret whole theme & save processes all stored PNGs and animation frames without changing their existing dimensions or alpha, and saves the result. The existing subtle Y/RGB filter leaves transparent blocks untouched. Vector art and palette are not processed."
 guide.example_title: "Example file structure"
 guide.example_body: "Character / Normal: 001.png … 012.png\nCharacter / Hover: 001.png … 018.png\nRecommended: matching transparent 256 × 256 canvases, 8 FPS idle / 12 FPS hover."
 theme_ui.label_0: "Personal Theme Studio"
@@ -648,3 +648,14 @@ theme_ui.label_90: "Palette presets change only shared colors. Full themes also 
 theme_ui.label_91: "Preset prepared. Save & apply to persist the library."
 theme_ui.label_92: "Select the sample or hover over it."
 theme_ui.label_93: "Hover to preview. Select the sample for active state."
+
+# Theme image reinterpretation
+theme_reinterpret.default: "Reinterpret all new images"
+theme_reinterpret.option: "Image reinterpretation"
+theme_reinterpret.help: "Optional existing Y/RGB detail filter. It does not change alpha or canvas; the separate import resize/centering still applies. Protected transparent blocks stay exact."
+theme_reinterpret.all_save: "Reinterpret whole theme & save…"
+theme_reinterpret.none: "This theme has no custom raster images. Built-in vector frames and icons are not raster images."
+theme_reinterpret.confirm: "Reinterpret {1} unique image(s) in theme '{0}', then save and activate it? Includes animation frames and the active classic background if present. Existing source files are kept; colors, geometry and timing are unchanged. Enter a different theme name first to keep both presets. Repeating the operation applies the filter again."
+theme_reinterpret.progress: "Reinterpreting images: {0}/{1}"
+theme_reinterpret.failed: "Theme reinterpretation failed; saved theme unchanged: {0}"
+theme_reinterpret.frames: "{0} frames"

@@ -398,7 +398,7 @@ guide.anim_body: "Prepara entre 2 y 24 archivos PNG estáticos separados por sec
 guide.perf_title: "3. Rendimiento"
 guide.perf_body: "Solo se reproduce una secuencia a la vez por ventana activa. Hover tiene prioridad. Los iconos fuera de pantalla y las ventanas inactivas o minimizadas no reproducen animaciones. Se conservan hasta dos secuencias decodificadas (12 MiB de píxeles como máximo; existe memoria adicional). Los fotogramas se cargan bajo demanda. Usa menos fotogramas y menos FPS si notas lentitud. Desactiva las animaciones en Aplicación y colores para usar imágenes estáticas. El consumo real de CPU, GPU y RAM depende de tu equipo y recursos."
 guide.theme_title: "4. Marcos, colores y guardado"
-guide.theme_body: "Elige Technical, Neon Idol o Stage Pop. Puedes aplicar un marco a todos los botones sin reemplazar imágenes ni dimensiones. Usa Colores para editar la paleta o generar armonía desde un color base. Desactiva la armonía automática para editar cada color. Limpia los colores manuales de botones para heredar la paleta. Guardar y aplicar activa y guarda el tema; la apariencia clásica recupera la interfaz técnica sin borrar presets. Los temas afectan Studio Art, no el juego."
+guide.theme_body: "Elige Technical, Neon Idol o Stage Pop. Puedes aplicar un marco a todos los botones sin reemplazar imágenes ni dimensiones. Usa Colores para editar la paleta o generar armonía desde un color base. Desactiva la armonía automática para editar cada color. Limpia los colores manuales de botones para heredar la paleta. Guardar y aplicar activa y guarda el tema; la apariencia clásica recupera la interfaz técnica sin borrar presets. Los temas afectan Studio Art, no el juego. Usa Reinterpretación de imagen en cualquier importación. Reinterpretar todo el tema y guardar procesa los PNG y fotogramas guardados sin cambiar sus dimensiones ni alfa, y guarda el resultado. El filtro Y/RGB suave existente protege los bloques transparentes. No modifica los vectores ni la paleta."
 guide.example_title: "Ejemplo de organización de archivos"
 guide.example_body: "Personaje / Normal: 001.png … 012.png\nPersonaje / Hover: 001.png … 018.png\nRecomendación: lienzos transparentes iguales de 256 × 256, 8 FPS en reposo / 12 FPS al pasar el cursor."
 theme_ui.label_0: "Estudio de temas personales"
@@ -611,3 +611,14 @@ cutins.import_unknown_cards: "Estos ids no están en el catálogo y se omiten: {
 cutins.import_official_confirm: "{0} de estas cartas ya tienen animación oficial:\n{1}\n\n¿Reemplazarlas? Sí las sustituye; No omite esas cartas."
 cutins.import_building: "Creando la animación de {0} desde el video del paquete…"
 cutins.imported_message: "Se importaron {0} animaciones. Hay {1} activas."
+
+# Theme image reinterpretation
+theme_reinterpret.default: "Reinterpretar nuevas imágenes"
+theme_reinterpret.option: "Reinterpretación de imagen"
+theme_reinterpret.help: "Filtro Y/RGB existente opcional. No cambia alfa ni lienzo; el escalado y centrado de importación son independientes. Los bloques transparentes protegidos permanecen intactos."
+theme_reinterpret.all_save: "Reinterpretar todo el tema y guardar…"
+theme_reinterpret.none: "Este tema no contiene imágenes personalizadas. Los marcos e iconos vectoriales integrados no son imágenes de mapa de bits."
+theme_reinterpret.confirm: "¿Reinterpretar {1} imágenes únicas del tema '{0}', guardarlo y activarlo? Incluye fotogramas y el fondo clásico activo si existe. Se conservan los archivos de origen; colores, geometría y tiempos no cambian. Escribe otro nombre antes si quieres conservar ambos presets. Repetir la operación vuelve a aplicar el filtro."
+theme_reinterpret.progress: "Reinterpretando imágenes: {0}/{1}"
+theme_reinterpret.failed: "Falló la reinterpretación; el tema guardado no cambió: {0}"
+theme_reinterpret.frames: "{0} fotogramas"
