@@ -70,7 +70,8 @@ internal sealed class DeckCaseStudioWindow : Window
 
     public DeckCaseStudioWindow(Window owner, CardCaseExtractionPlan? plan)
     {
-        Owner = owner; _plan = plan; Title = "Deck Case Studio 3D / Estudio de estuches";
+        if (owner.IsVisible) Owner = owner;
+        _plan = plan; Title = "Deck Case Studio 3D / Estudio de estuches";
         Width = 1100; Height = 760; MinWidth = 760; MinHeight = 490;
         MaxWidth = SystemParameters.WorkArea.Width; MaxHeight = SystemParameters.WorkArea.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -506,6 +507,7 @@ internal sealed class DeckCaseStudioWindow : Window
             staged[n]=new Face{Color=item.Color,Text=item.Text,Fit=item.Fit,Zoom=Bounded(item.Zoom,_zoom),
                 X=Bounded(item.X,_x),Y=Bounded(item.Y,_y),TextSize=Bounded(item.TextSize,_textSize),
                 TextY=Bounded(item.TextY,_textY),Image=item.HasImage?ReadImage(Path.Combine(parent,n.Replace(' ','_')+".png")):null};
+            CheckImageBudget(staged.Values.Select(f=>f.Image));
         }
         CheckImageBudget(staged.Values.Select(f=>f.Image));
         var pairs=new (Slider Slider,double Value)[]{(_width,s.Width),(_height,s.Height),(_depth,s.Depth),
