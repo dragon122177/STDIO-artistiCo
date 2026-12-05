@@ -18,6 +18,8 @@ internal sealed class PersonalThemeWindow : Window
     private PersonalThemeVisuals _visuals=new();
     private readonly ComboBox _presets=new(){MinWidth=180};
     private readonly TextBox _name=new(){MinWidth=180};
+    private readonly CheckBox _reinterpretImports=new(){VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)};
+    private bool _syncImportDefault;
     private readonly ListBox _buttons=new(){MinWidth=155};
     private readonly StackPanel _fields=new();
     private readonly TabControl _preview=new(){Height=180};
@@ -56,11 +58,14 @@ internal sealed class PersonalThemeWindow : Window
         row.Children.Add(Action(Loc.T("theme_ui.label_7"),()=>{var dialog=new ThemePaletteWindow(this,_draft,Library);if(dialog.ShowDialog()==true)RebuildFields();}));
         row.Children.Add(Action(Loc.T("guide.open"),()=>new LivingIconGuideWindow(this).ShowDialog()));
         row.Children.Add(Action(Loc.T("theme_ui.label_8"),DeletePreset));row.Children.Add(Action(Loc.T("theme_ui.label_9"),()=>{SavePreset();}));top.Children.Add(row);
-        var nr=new WrapPanel{Margin=new Thickness(0,0,0,8)};nr.Children.Add(new TextBlock{Text=Loc.T("theme_ui.label_10"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});nr.Children.Add(_name);top.Children.Add(nr);
+        var nr=new WrapPanel{Margin=new Thickness(0,0,0,8)};nr.Children.Add(new TextBlock{Text=Loc.T("theme_ui.label_10"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});nr.Children.Add(_name);
+        _reinterpretImports.Content=Loc.T("theme_reinterpret.default");_reinterpretImports.ToolTip=Loc.T("theme_reinterpret.help");
+        _reinterpretImports.Checked+=(_,_)=>ChangeImportDefault(true);_reinterpretImports.Unchecked+=(_,_)=>ChangeImportDefault(false);nr.Children.Add(_reinterpretImports);top.Children.Add(nr);
         DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         var bottom=new StackPanel();
         bottom.Children.Add(_message);
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
+        actions.Children.Add(Action(Loc.T("theme_reinterpret.all_save"),()=>ReinterpretAllAndSave()));
         actions.Children.Add(Action(Loc.T("theme_ui.label_11"),()=>{Library.Active=null;Result=null;DialogResult=true;}));
         actions.Children.Add(Action(Loc.T("theme_ui.label_12"),()=>DialogResult=false));
         actions.Children.Add(Action(Loc.T("theme_ui.label_13"),()=>{if(SavePreset()){Library.Active=_draft.Name;Result=_draft.Clone();DialogResult=true;}}));
@@ -85,7 +90,29 @@ internal sealed class PersonalThemeWindow : Window
         var b=new Button{Content=text,Margin=new Thickness(0,0,6,4)};b.Click+=(_,_)=>action();return b;
     }
     private void RefreshPresets(){_presets.ItemsSource=Library.Themes.Select(t=>t.Name).ToArray();_presets.SelectedItem=_draft.Name;}
-    private void Rebuild(){_name.Text=_draft.Name;_visuals=new();RebuildFields();RefreshPresets();}
+    private void Rebuild(){_name.Text=_draft.Name;_syncImportDefault=true;_reinterpretImports.IsChecked=_draft.ReinterpretNewImages;_syncImportDefault=false;_visuals=new();RebuildFields();RefreshPresets();}
+    private void ChangeImportDefault(bool value){if(_syncImportDefault)return;_draft.ReinterpretNewImages=value;RebuildFields();}
+    private CheckBox ReinterpretOption()=>new(){Content=Loc.T("theme_reinterpret.option"),IsChecked=_draft.ReinterpretNewImages,ToolTip=Loc.T("theme_reinterpret.help"),Margin=new Thickness(0,3,0,4)};
+    private async void ReinterpretAllAndSave()
+    {
+        try
+        {
+            var candidate=_draft.Clone();candidate.Name=_name.Text.Trim();candidate.Validate();
+            var existing=Library.Themes.FirstOrDefault(t=>t.Name.Equals(candidate.Name,StringComparison.OrdinalIgnoreCase));
+            if(existing is null&&Library.Themes.Count>=32)throw new InvalidDataException("Up to 32 saved themes.");
+            int count=ThemeImageReinterpretation.Assets(candidate).Count+(candidate.UseLegacyBackground&&PersonalThemeVisuals.HasClassicBackground?1:0);
+            if(count==0){_message.Text=Loc.T("theme_reinterpret.none");return;}
+            if(MessageBox.Show(this,Loc.T("theme_reinterpret.confirm",candidate.Name,count),Loc.T("theme_reinterpret.all_save"),MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            IsEnabled=false;_message.Text=Loc.T("theme_reinterpret.progress",0,count);
+            var progress=new Progress<int>(n=>_message.Text=Loc.T("theme_reinterpret.progress",n,count));
+            var result=await Task.Run(()=>PersonalThemeVisuals.ReinterpretTheme(candidate,progress));
+            // Only change the draft after all images were processed successfully.
+            _draft=result.Theme;_visuals=new();
+            if(SavePreset()){Library.Active=_draft.Name;Result=_draft.Clone();DialogResult=true;}
+        }
+        catch(Exception ex){_message.Text=Loc.T("theme_reinterpret.failed",ex.Message);}
+        finally{IsEnabled=true;}
+    }
     private void LoadPreset()
     {
         if(_presets.SelectedItem is string name){_draft=Library.Themes.Single(t=>t.Name==name).Clone();Rebuild();}
@@ -200,24 +227,26 @@ internal sealed class PersonalThemeWindow : Window
     }
     private void ImageField(string name,Func<string?> getter,Action<string?> setter,bool background,Func<bool>? trim=null)
     {
+        var option=ReinterpretOption();
         var row=new DockPanel();var label=new TextBlock{Text=getter() is null?Loc.T("theme_ui.label_69"):Loc.T("theme_ui.label_70"),VerticalAlignment=VerticalAlignment.Center};
         var choose=Action(Loc.T("theme_ui.label_71"),async ()=>{
             var dlg=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
             if(dlg.ShowDialog(this)!=true)return;
-            try{IsEnabled=false;bool center=trim?.Invoke()==true;var asset=await Task.Run(()=>PersonalThemeVisuals.ImportImage(dlg.FileName,background,center));setter(asset);RebuildFields();}
+            try{IsEnabled=false;bool center=trim?.Invoke()==true,reinterpret=option.IsChecked==true;var asset=await Task.Run(()=>PersonalThemeVisuals.ImportImage(dlg.FileName,background,center,reinterpret));setter(asset);RebuildFields();}
             catch(Exception ex){_message.Text=ex.Message;}finally{IsEnabled=true;}
         });
         var clear=Action(Loc.T("theme_ui.label_73"),()=>{setter(null);RebuildFields();});
-        DockPanel.SetDock(choose,Dock.Right);DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);row.Children.Add(choose);row.Children.Add(label);Field(name,row);
+        DockPanel.SetDock(choose,Dock.Right);DockPanel.SetDock(clear,Dock.Right);row.Children.Add(clear);row.Children.Add(choose);row.Children.Add(label);var stack=new StackPanel();stack.Children.Add(row);stack.Children.Add(option);Field(name,stack);
     }
     private void SequenceField(string name,Func<List<string>> get,Action<List<string>> set)
     {
-        var row=new WrapPanel();row.Children.Add(new TextBlock{Text=$"{get().Count} frames",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
+        var option=ReinterpretOption();
+        var row=new WrapPanel();row.Children.Add(new TextBlock{Text=Loc.T("theme_reinterpret.frames",get().Count),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
         row.Children.Add(Action(Loc.T("theme_ui.label_72"),async ()=>{
             var dlg=new OpenFileDialog{Filter="PNG frames|*.png",Multiselect=true,CheckFileExists=true};if(dlg.ShowDialog(this)!=true)return;
-            try{IsEnabled=false;var result=await Task.Run(()=>PersonalThemeVisuals.ImportSequence(dlg.FileNames));set(result);RebuildFields();}
+            try{IsEnabled=false;bool reinterpret=option.IsChecked==true;var result=await Task.Run(()=>PersonalThemeVisuals.ImportSequence(dlg.FileNames,reinterpret));set(result);RebuildFields();}
             catch(Exception ex){_message.Text=ex.Message;}finally{IsEnabled=true;}
-        }));row.Children.Add(Action(Loc.T("theme_ui.label_73"),()=>{set(new());RebuildFields();}));Field(name,row);
+        }));row.Children.Add(Action(Loc.T("theme_ui.label_73"),()=>{set(new());RebuildFields();}));var stack=new StackPanel();stack.Children.Add(row);stack.Children.Add(option);Field(name,stack);
     }
     private void ColorField(string name,string? value,Action<string?> setter,bool optional)
     {

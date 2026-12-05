@@ -32,15 +32,15 @@ public sealed class PersonalThemeVisuals
         using(var stream=File.OpenRead(path)){bmp.StreamSource=stream;bmp.EndInit();}
         bmp.Freeze();_images.Add(asset,bmp);return bmp;
     }
-    public static string ImportImage(string source,bool background,bool trim=false)
+    public static string ImportImage(string source,bool background,bool trim=false,bool reinterpret=false)
     {
         var info=SafeImage.Identify(source);
         if(info.Width<=0||info.Height<=0||(long)info.Width*info.Height>32_000_000)throw new InvalidDataException("Choose an image up to 32 megapixels.");
-        using var image=SafeImage.Load<Rgba32>(source);
+        using var image=reinterpret?ImageReinterpretation.Load(source):SafeImage.Load<Rgba32>(source);
         if(image.Frames.Count!=1)throw new InvalidDataException("Use a static image.");
         int w=background?2560:512,h=background?1440:512;
         ThemeIconPreparation.Normalize(image,w,h,trim&&!background);
-        return StorePng(image);
+        return reinterpret?StoreReinterpreted(image):StorePng(image);
     }
     private static string StorePng(SixLabors.ImageSharp.Image<Rgba32> image)
     {
@@ -55,7 +55,7 @@ public sealed class PersonalThemeVisuals
         }
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    public static List<string> ImportSequence(string[] files)
+    public static List<string> ImportSequence(string[] files,bool reinterpret=false)
     {
         if(files.Length is <2 or >24)throw new InvalidDataException("Select 2–24 PNG frames.");
         var result=new List<string>();int width=0,height=0;
@@ -67,12 +67,56 @@ public sealed class PersonalThemeVisuals
             if(info.Width<=0||info.Height<=0||(long)info.Width*info.Height>16_000_000)throw new InvalidDataException("Frames must be up to 16 megapixels.");
             if(width==0){width=info.Width;height=info.Height;}
             if(info.Width!=width||info.Height!=height)throw new InvalidDataException("All frames must share the same canvas dimensions.");
-            using var image=SafeImage.Load<Rgba32>(file);
+            using var image=reinterpret?ImageReinterpretation.Load(file):SafeImage.Load<Rgba32>(file);
             if(image.Frames.Count!=1)throw new InvalidDataException("Use separate static PNG frames, not APNG.");
             ThemeIconPreparation.Normalize(image,256,256,false);
-            result.Add(StorePng(image));
+            result.Add(reinterpret?StoreReinterpreted(image):StorePng(image));
         }
         return result;
+    }
+    // Use precisely the existing sleeve/card-box filter. This stage never resizes
+    // or crops. Verify the encoded PNG before publishing a content-addressed file.
+    private static string StoreReinterpreted(SixLabors.ImageSharp.Image<Rgba32> image)
+    {
+        SleeveDetailFilter.Apply(image);
+        Directory.CreateDirectory(Assets);
+        string temp=Path.Combine(Assets,Guid.NewGuid().ToString("N")+".png");
+        try
+        {
+            ImageReinterpretation.SaveNewPng(image,temp);
+            string name=InstalledModIntegrity.Hash(temp).ToLowerInvariant()+".png",dest=Path.Combine(Assets,name);
+            if(!File.Exists(dest))File.Move(temp,dest,false);
+            else if(!string.Equals(InstalledModIntegrity.Hash(dest),name[..64],StringComparison.OrdinalIgnoreCase))throw new IOException("Existing theme image hash mismatch.");
+            return name;
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public static bool HasClassicBackground=>File.Exists(Path.Combine(Root,"background.png"));
+    public static (PersonalTheme Theme,int Processed) ReinterpretTheme(PersonalTheme source,IProgress<int>? progress=null)
+    {
+        var assets=ThemeImageReinterpretation.Assets(source);int done=0;
+        // Check all inputs before starting. Missing/corrupt files abort the
+        // operation; the saved library and original images stay untouched.
+        foreach(string asset in assets)
+        {
+            string path=Path.Combine(Assets,asset);
+            if(!File.Exists(path))throw new FileNotFoundException("Theme image missing.",path);
+            if(!string.Equals(InstalledModIntegrity.Hash(path),asset[..64],StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Theme image hash mismatch: "+asset);
+        }
+        string legacy=Path.Combine(Root,"background.png");
+        bool includeLegacy=source.UseLegacyBackground&&File.Exists(legacy);
+        var result=ThemeImageReinterpretation.Rewrite(source,asset=>{
+            using var image=ImageReinterpretation.Load(Path.Combine(Assets,asset));
+            if(image.Width>2560||image.Height>1440)throw new InvalidDataException("Saved theme image exceeds size limit.");
+            string next=StoreReinterpreted(image);progress?.Report(++done);return next;
+        });
+        if(includeLegacy)
+        {
+            using var image=ImageReinterpretation.Load(legacy);
+            if(image.Width>2560||image.Height>1440)throw new InvalidDataException("Classic background exceeds size limit.");
+            result.BackgroundImage=StoreReinterpreted(image);result.UseLegacyBackground=false;progress?.Report(++done);
+        }
+        result.Validate();return(result,done);
     }
     public sealed class Visual
     {
