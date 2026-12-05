@@ -32,8 +32,9 @@ public partial class MainWindow
         ImportExportTab.Header = Loc.T("tabs.import_export");
         OptionsTab.Header = Loc.T("tabs.options");
         AboutTab.Header = Loc.T("tabs.about");
-        RefreshPersonalThemeLabels();
         ApplyCutinLocalizedUi();
+        AccessoriesTab.Header=Loc.T("tabs.accessories");BackgroundTab.Header=Loc.T("tabs.background");WallpapersTab.Header=Loc.T("tabs.wallpapers");CardSymbolsTab.Header=Loc.T("tabs.card_symbols");
+        RefreshPersonalThemeLabels();
 
         CardArtCardsHeader.Text = Loc.T("card_art.cards");
         CardArtSearchButton.Content = Loc.T("common.search");
@@ -149,6 +150,18 @@ public partial class MainWindow
         ImportExportImportButton.Content = Loc.T("import_export.import");
         ImportExportImportButton.ToolTip = Loc.T("import_export.import_tooltip");
 
+        ThemeToolbarOpen.Content=Loc.T("theme.open");
+        ThemeToolbarClassic.Content=Loc.T("theme.classic");
+        ThemeToolbarBackground.Content=Loc.T("theme.change_bg");
+        ThemeToolbarSync.Content=Loc.T("theme.sync");
+        ThemeOptionsOpen.Content=Loc.T("theme.open_studio");
+        ThemeOptionsClassic.Content=Loc.T("theme.restore_classic");
+        ThemeOptionsBackground.Content=Loc.T("theme.choose_bg");
+        ThemeOptionsResetBackground.Content=Loc.T("theme.reset_bg");
+        UpdateButton.Content=Loc.T("theme.update");
+        ThemeOptionsTitle.Text=Loc.T("theme.title");ThemeOptionsIntro.Text=Loc.T("theme.intro");
+        ThemeOptionsAppearance.Text=Loc.T("theme.appearance");ThemeOptionsAppearanceHelp.Text=Loc.T("theme.appearance_help");
+        ThemeOptionsGuide.Content=AboutLivingGuide.Content=Loc.T("guide.open");
         OptionsHeader.Text = Loc.T("options.title");
         OptionsIntroText.Text = Loc.T("options.intro");
         OptionsLanguageLabel.Text = Loc.T("options.language");
@@ -254,6 +267,7 @@ public partial class MainWindow
     {
         "en-US" => "English (en-US)",
         "th-TH" => "ไทย (th-TH)",
+        "es-MX" => "Español (México)",
         _ => culture
     };
 
@@ -295,6 +309,8 @@ public partial class MainWindow
             MessageBox.Show(ex.Message, Loc.T("app.caption"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    private void LivingIconGuide_Click(object sender,RoutedEventArgs e)=>new LivingIconGuideWindow(this).ShowDialog();
 
     private string AppCaption => Loc.T("app.caption");
     private string OfRestartHint => Loc.T("app.restart_hint");

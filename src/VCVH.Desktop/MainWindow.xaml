@@ -53,10 +53,10 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <WrapPanel Grid.Row="0" HorizontalAlignment="Right" Margin="0,0,0,8">
-      <Button Content="Personal Theme Studio…" Click="PersonalThemeStudio_Click"/>
-      <Button Content="Classic appearance" Click="PersonalThemeClassic_Click"/>
-      <Button Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
-      <Button Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
+      <Button x:Name="ThemeToolbarOpen" Content="Personal Theme Studio…" Click="PersonalThemeStudio_Click"/>
+      <Button x:Name="ThemeToolbarClassic" Content="Classic appearance" Click="PersonalThemeClassic_Click"/>
+      <Button x:Name="ThemeToolbarBackground" Content="Change app background…" Click="ChangeApplicationBackground_Click"/>
+      <Button x:Name="ThemeToolbarSync" Content="Sync all game resources" Click="SyncAllResources_Click" Padding="12,6" ToolTip="Refresh all catalogs and check tracked mods after a game patch. Does not restore or install mods."/>
     </WrapPanel>
     <Border x:Name="ThemeHeaderPanel" Grid.Row="1" MaxHeight="180" Background="{DynamicResource ThemeSurfaceBrush}" Padding="10" CornerRadius="{DynamicResource ThemePanelRadius}" BorderBrush="{DynamicResource ThemePanelOutlineBrush}" BorderThickness="{DynamicResource ThemePanelStroke}" Margin="0,0,0,10">
       <Grid>
@@ -1029,15 +1029,16 @@
                 <TextBlock x:Name="OptionsIntroText"
                            Text="Application preferences. More settings may appear here in future releases."
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
-                <TextBlock Text="Personal Theme Studio" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <TextBlock Text="Customize each navigation button, static character images, hover states, colors and saved themes. No game files are changed." TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <WrapPanel Margin="0,0,0,16"><Button Content="Open Personal Theme Studio…" Click="PersonalThemeStudio_Click" Background="{DynamicResource AccentBrush}"/><Button Content="Restore classic appearance" Click="PersonalThemeClassic_Click"/></WrapPanel>
-                <TextBlock Text="Application appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <TextBlock Text="Personalize Studio Art only. No game assets are changed. One saved background replaces the previous one." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ThemeOptionsTitle" Text="Personal Theme Studio" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="ThemeOptionsIntro" Text="Customize navigation buttons, character images, animations, colors and saved themes. No game files are changed." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <WrapPanel Margin="0,0,0,16"><Button x:Name="ThemeOptionsOpen" Content="Open Personal Theme Studio…" Click="PersonalThemeStudio_Click" Background="{DynamicResource AccentBrush}"/><Button x:Name="ThemeOptionsClassic" Content="Restore classic appearance" Click="PersonalThemeClassic_Click"/></WrapPanel>
+                <TextBlock x:Name="ThemeOptionsAppearance" Text="Application appearance" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="ThemeOptionsAppearanceHelp" Text="Personalize Studio Art only. No game assets are changed. One saved background replaces the previous one." TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                  <Button Content="Choose background image…" Click="ChangeApplicationBackground_Click"/>
-                  <Button Content="Reset app background" Click="ResetApplicationBackground_Click"/>
+                  <Button x:Name="ThemeOptionsBackground" Content="Choose background image…" Click="ChangeApplicationBackground_Click"/>
+                  <Button x:Name="ThemeOptionsResetBackground" Content="Reset app background" Click="ResetApplicationBackground_Click"/>
                 </StackPanel>
+                <Button x:Name="ThemeOptionsGuide" Content="Open quick guide…" Click="LivingIconGuide_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
                 <TextBlock x:Name="OptionsLanguageLabel" Text="Language" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock x:Name="OptionsLanguageHelpText"
                            Text="Choose the UI language. Missing translations fall back to English (en-US). Drop a new xx-XX.yaml file into the locales folder next to the app to add a language."
@@ -1119,6 +1120,7 @@
                 <TextBlock x:Name="AboutThirdPartyHeader" Text="Third-party notices" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="AboutThirdPartyHelpText" Text="Licenses and attributions for libraries and inspiration used by this app."
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Button x:Name="AboutLivingGuide" Content="Open quick guide…" Click="LivingIconGuide_Click" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                 <Button x:Name="AboutOpenThirdPartyButton" Content="Open third-party notices"
                         Click="AboutOpenThirdPartyNotices_Click"
                         HorizontalAlignment="Left"
