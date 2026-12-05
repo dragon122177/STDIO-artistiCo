@@ -28,6 +28,7 @@ internal sealed class ImageReinterpretationWindow : Window
     private bool _busy;
     private CancellationTokenSource? _processing;
     private double _processingSeconds;
+    private readonly TextBlock _diagnostics=new(){TextWrapping=TextWrapping.Wrap};
     private readonly Button _cancelWork=new(){Content=Loc.T("restoration.cancel_work"),IsEnabled=false,Margin=new Thickness(0,0,8,0)};
     private readonly ComboBox _mode=new(){MinWidth=180,IsEnabled=false};
     private readonly Button _reference=new(){IsEnabled=false};
@@ -53,14 +54,14 @@ internal sealed class ImageReinterpretationWindow : Window
         var top = new StackPanel();
         top.Children.Add(new TextBlock { Text = Path.GetFileName(input), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         top.Children.Add(new TextBlock { Text = Loc.T("restoration.help"), TextWrapping = TextWrapping.Wrap });
-        _mode.ItemsSource=new[]{Loc.T("restoration.detail"),Loc.T("restoration.denoise"),Loc.T("restoration.fidelity"),Loc.T("restoration.neural")};_mode.SelectedIndex=0;
+        _mode.ItemsSource=new[]{Loc.T("restoration.detail"),Loc.T("restoration.denoise"),Loc.T("restoration.fidelity"),Loc.T("restoration.neural")};_mode.SelectedIndex=1;
         _size.ItemsSource=new[]{Loc.T("restoration.original_size"),"256 px","512 px","1024 px","2048 px"};_size.SelectedIndex=0;
         _strength.ItemsSource=new[]{"25%","50%","100%"};_strength.SelectedIndex=1;
         _reference.Content=Loc.T("restoration.reference");var modes=new WrapPanel();modes.Children.Add(_mode);modes.Children.Add(new TextBlock{Text=Loc.T("restoration.max_side"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,4,0)});modes.Children.Add(_size);modes.Children.Add(new TextBlock{Text=Loc.T("restoration.strength"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,4,0)});modes.Children.Add(_strength);modes.Children.Add(_reference);top.Children.Add(modes);
         var viewOptions=new WrapPanel();viewOptions.Children.Add(_enabled);viewOptions.Children.Add(_sideBySide);top.Children.Add(viewOptions);
         DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
         var bottom = new StackPanel();
-        bottom.Children.Add(_status);bottom.Children.Add(_metrics);
+        bottom.Children.Add(_status);bottom.Children.Add(_diagnostics);bottom.Children.Add(_metrics);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(_save); actions.Children.Add(_cancelWork); actions.Children.Add(_close); bottom.Children.Add(actions);
         DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
@@ -112,6 +113,11 @@ internal sealed class ImageReinterpretationWindow : Window
         bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
         return bitmap;
     }
+    private void ShowDiagnostics(RestorationDiagnostics.Report report)
+    {
+        _diagnostics.Text=Loc.T("restoration.diagnostics",report.ChangedVisiblePixels,report.VisiblePixels,report.ChangedPercent,report.MeanVisibleRgbDifference,report.MaxVisibleRgbDifference,report.AlphaDifferences,report.ProtectedPixelDifferences);
+        if(report.ChangedVisiblePixels==0)_diagnostics.Text+="\n"+Loc.T("restoration.no_change");
+    }
     private async Task LoadAsync()
     {
         using var cts=new CancellationTokenSource();_processing=cts;Busy(true); _status.Text = Loc.T("restoration.working");var mode=SelectedMode;
@@ -125,14 +131,16 @@ internal sealed class ImageReinterpretationWindow : Window
                 try
                 {
                     filtered = UnifiedImageRestoration.Render(source,mode,cancellationToken:cts.Token);
-                    return (Source:source, Filtered:filtered, Before:MakePreview(source), After:MakePreview(filtered));
+                    var report=RestorationDiagnostics.Measure(source,filtered,cts.Token);
+                    RestorationDiagnostics.VerifyProtection(report);
+                    return (Source:source, Filtered:filtered, Before:MakePreview(source), After:MakePreview(filtered), Report:report);
                 }
                 catch { source.Dispose(); filtered?.Dispose(); throw; }
             });
             _processingSeconds=watch.Elapsed.TotalSeconds;
             _source = prepared.Source; _prepared = _source.Clone(); _filtered = prepared.Filtered;
             _originalPreview = prepared.Before; _filteredPreview = prepared.After;
-            ShowPreview();
+            ShowDiagnostics(prepared.Report);ShowPreview();
         }
         catch(OperationCanceledException){_status.Text=Loc.T("restoration.cancelled");}
         catch(Exception ex) { _status.Text = "Image preparation failed: " + ex.Message; }
@@ -146,12 +154,12 @@ internal sealed class ImageReinterpretationWindow : Window
         _before.Source=compare?_originalPreview:null;_after.Source=compare?_filteredPreview:null;
         _preview.Source=_enabled.IsChecked==true?_filteredPreview:_originalPreview;
         _enabled.IsEnabled=!_busy&&!compare;_save.IsEnabled=!_busy&&CanSave;
-        _status.Text=Loc.T("restoration.preview",_filtered.Width,_filtered.Height)+(Neural?" · "+_neural.ExecutionDevice:"")+" · "+Loc.T("restoration.elapsed",_processingSeconds);
+        _status.Text=Loc.T("restoration.preview",_filtered.Width,_filtered.Height)+" · "+_mode.SelectedItem+" · "+(Neural?_neural.ExecutionDevice:"CPU")+" · "+Loc.T("restoration.elapsed",_processingSeconds);
     }
     private async Task RefreshAsync()
     {
         if(_source is null||_busy)return;
-        var source=_source;var mode=SelectedMode;var neural=Neural;var maxSide=MaxSide;var strength=Strength;using var cts=new CancellationTokenSource();_processing=cts;Busy(true);_metrics.Text="";var watch=System.Diagnostics.Stopwatch.StartNew();_status.Text=Loc.T("restoration.working");
+        var source=_source;var mode=SelectedMode;var neural=Neural;var maxSide=MaxSide;var strength=Strength;using var cts=new CancellationTokenSource();_processing=cts;Busy(true);_metrics.Text="";_diagnostics.Text="";var watch=System.Diagnostics.Stopwatch.StartNew();_status.Text=Loc.T("restoration.working");
         try
         {
             _filtered?.Dispose();_filtered=null;_filteredPreview=null;_after.Source=null;_comparison.Visibility=Visibility.Collapsed;_preview.Visibility=Visibility.Visible;_preview.Source=_originalPreview;
@@ -166,13 +174,15 @@ internal sealed class ImageReinterpretationWindow : Window
                 try
                 {
                     image=UnifiedImageRestoration.Render(input,mode,_neural,strength,cts.Token);
-                    return (Input:input,Image:image,Before:MakePreview(input),Preview:MakePreview(image));
+                    var report=RestorationDiagnostics.Measure(input,image,cts.Token);
+                    RestorationDiagnostics.VerifyProtection(report);
+                    return (Input:input,Image:image,Before:MakePreview(input),Preview:MakePreview(image),Report:report);
                 }
                 catch{input.Dispose();image?.Dispose();throw;}
             });
             _processingSeconds=watch.Elapsed.TotalSeconds;
             _prepared?.Dispose();_prepared=prepared.Input;_originalPreview=prepared.Before;
-            _filtered=prepared.Image;_filteredPreview=prepared.Preview;ShowPreview();
+            _filtered=prepared.Image;_filteredPreview=prepared.Preview;ShowDiagnostics(prepared.Report);ShowPreview();
         }
         catch(OperationCanceledException){_status.Text=Loc.T("restoration.cancelled");}
         catch(Exception ex){_status.Text=ex.Message;}
