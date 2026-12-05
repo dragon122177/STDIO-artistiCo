@@ -106,14 +106,14 @@ internal sealed class LivingIconPlayer : IDisposable
             {
                 if(pointed.Tag is PersonalThemeVisuals.Visual pv&&pv.HoverFrames.Length>0){target=pointed;hover=true;}
             }
-            else if(_active is not null&&!_hover&&Visible(_active)&&now-_start<2000)target=_active;
+            else if(_active is not null&&!_hover&&Visible(_active)&&_active.Tag is PersonalThemeVisuals.Visual idleVisual&&(!(_active.IsSelected&&idleVisual.HasSelectedArt))&&(_loading||now-_start<Math.Ceiling(idleVisual.IdleFrames.Length*1000d/idleVisual.IdleFps)))target=_active;
             else if(now>=_nextIdle)
             {
                 var candidates=_tabs.Where(t=>Visible(t)&&t.Tag is PersonalThemeVisuals.Visual v&&v.IdleFrames.Length>0&&!(t.IsSelected&&v.HasSelectedArt)).ToArray();
                 if(candidates.Length>0)target=candidates[(_round++&int.MaxValue)%candidates.Length];
                 _nextIdle=now+6000;
             }
-            if(target?.Tag is not PersonalThemeVisuals.Visual visual){if(_active is not null)Reset();_timer.Interval=TimeSpan.FromMilliseconds(250);return;}
+            if(target?.Tag is not PersonalThemeVisuals.Visual visual){if(_active is not null){Reset();_nextIdle=now+5000;}_timer.Interval=TimeSpan.FromMilliseconds(250);return;}
             _timer.Interval=TimeSpan.FromMilliseconds(66);
             string[] files=hover?visual.HoverFrames:visual.IdleFrames;
             string key=string.Join("|",files);
@@ -140,7 +140,7 @@ internal sealed class LivingIconPlayer : IDisposable
             // An idle sequence is preemptible; hover stays on its last frame unless loop is enabled.
             int fps=hover?visual.HoverFps:visual.IdleFps;
             long index=Math.Max(0,(_clock.ElapsedMilliseconds-_start)*fps/1000);
-            int n=hover&&!visual.HoverLoop?(int)Math.Min(index,_frames.Length-1):(int)(index%_frames.Length);
+            int n=(!hover||!visual.HoverLoop)?(int)Math.Min(index,_frames.Length-1):(int)(index%_frames.Length);
             if(hover&&!visual.HoverLoop&&index>=_frames.Length)_timer.Interval=TimeSpan.FromMilliseconds(250);
             string overlayName=visual.PopOut?"AnimatedPopIcon":"AnimatedIcon",originalName=visual.PopOut?"PopIcon":"Icon";
             var overlay=target.Template?.FindName(overlayName,target) as Image;
