@@ -44,7 +44,7 @@ public static class ImageReinterpretation
         var copy = source.Clone();
         try
         {
-            if (enabled) SleeveDetailFilter.Apply(copy);
+            if (enabled) UnifiedImageRestoration.ApplyFast(copy);
             return copy;
         }
         catch { copy.Dispose(); throw; }

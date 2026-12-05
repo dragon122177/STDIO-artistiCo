@@ -5,18 +5,21 @@ public enum ImageRestorationMode { Detail, Denoise, HighFidelity }
 public static class ImageRestoration
 {
     // Local edge-aware restoration of ordinary noise. No AI inference or resampling.
-    public static Image<Rgba32> Render(Image<Rgba32> source,ImageRestorationMode mode)
+    public static Image<Rgba32> Render(Image<Rgba32> source,ImageRestorationMode mode,CancellationToken cancellationToken=default)
     {
         if(source.Frames.Count!=1||(long)source.Width*source.Height>ImageReinterpretation.MaxPixels)throw new InvalidDataException("Unsupported image.");
         if(!Enum.IsDefined(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        cancellationToken.ThrowIfCancellationRequested();
         var output=source.Clone();
         try
         {
-            if(mode==ImageRestorationMode.Detail){SleeveDetailFilter.Apply(output);return output;}
+            if(mode==ImageRestorationMode.Detail){UnifiedImageRestoration.ApplyFast(output);return output;}
             bool fidelity=mode==ImageRestorationMode.HighFidelity;
             int limit=fidelity?22:36;
             double strength=fidelity?0.65:0.9;
             for(int y=1;y<source.Height-1;y++)
+            {
+            cancellationToken.ThrowIfCancellationRequested();
             for(int x=1;x<source.Width-1;x++)
             {
                 var p=source[x,y];if(p.A!=255)continue;
@@ -35,6 +38,7 @@ public static class ImageRestoration
                 if(!opaque||n<(fidelity?5:3))continue;
                 byte Mix(byte original,int sum)=>(byte)Math.Clamp((int)Math.Round(original+(sum/(double)total-original)*strength),0,255);
                 output[x,y]=new Rgba32(Mix(p.R,r),Mix(p.G,g),Mix(p.B,b),p.A);
+            }
             }
             return output;
         }

@@ -9,6 +9,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SixLabors.ImageSharp.Formats.Png;
 using VCVH.Core.Imaging;
+using VCVH.Desktop.Localization;
 using SharpImage=SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>;
 using WpfImage=System.Windows.Controls.Image;
 
@@ -34,7 +35,7 @@ internal sealed class AccessoryCropWindow : Window
     public bool ReinterpretCardCase => _cardCase && _reinterpretPixels.IsChecked==true;
     private readonly int _targetWidth,_targetHeight;
     private readonly int _nativeSleeveWidth,_nativeSleeveHeight;
-    private readonly CheckBox _reinterpretPixels=new(){Content="Reinterpret pixels (gentle detail)",IsChecked=false,Margin=new Thickness(0,8,0,4),ToolTip="Optional mild mid-frequency detail enhancement. RGB/luma only; alpha and dimensions stay unchanged by this filter."};
+    private readonly CheckBox _reinterpretPixels=new(){Content=Loc.T("restoration.editor_toggle"),IsChecked=false,Margin=new Thickness(0,8,0,4),ToolTip=Loc.T("restoration.editor_help")};
     private readonly SleeveFrameLibrary _library=new();
     private readonly ComboBox _frames=new(){MinWidth=210,DisplayMemberPath="Label"};
     private readonly Slider _opacity=new(){Minimum=0,Maximum=100,Value=100,Width=220};
@@ -110,7 +111,7 @@ internal sealed class AccessoryCropWindow : Window
         if(!frameOnly&&(wallpaper||cardCase||(sleeve&&_nativeSleeveWidth>0&&_nativeSleeveHeight>0)))
         {
             panel.Children.Add(_reinterpretPixels);
-            panel.Children.Add(new TextBlock{Text=cardCase?"Gentle wavelet detail · Y/RGB · preserves alpha. Each native box texture is filtered separately after framing. Preview is approximate.":"Gentle wavelet detail · Y/RGB · preserves alpha. Preview is approximate; native texture is processed on Apply.",TextWrapping=TextWrapping.Wrap});
+            panel.Children.Add(new TextBlock{Text=Loc.T("restoration.editor_help"),TextWrapping=TextWrapping.Wrap});
             _reinterpretPixels.Checked+=(_,_)=>Queue();
             _reinterpretPixels.Unchecked+=(_,_)=>Queue();
         }
@@ -333,11 +334,11 @@ internal sealed class AccessoryCropWindow : Window
                     var native=AccessoryFraming.Render(artwork,_nativeSleeveWidth,_nativeSleeveHeight,AccessoryFit.Stretch);
                     artwork.Dispose();artwork=native;
                 }
-                SleeveDetailFilter.Apply(artwork);
+                UnifiedImageRestoration.ApplyFast(artwork);
             }
             // Card cases have several native sizes. Preview only here; the service
             // applies the filter once, independently to each final native texture.
-            if(((_cardCase&&(preview||_nativeCaseSlot))||_wallpaper)&&settings.Reinterpret)SleeveDetailFilter.Apply(artwork);
+            if(((_cardCase&&(preview||_nativeCaseSlot))||_wallpaper)&&settings.Reinterpret)UnifiedImageRestoration.ApplyFast(artwork);
             return artwork;
         }
         catch{artwork.Dispose();throw;}
