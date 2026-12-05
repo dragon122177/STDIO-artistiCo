@@ -634,3 +634,7 @@ restoration.reference: "Comparar con referencia limpia…"
 restoration.working: "Procesando imagen a resolución completa…"
 restoration.preview: "{0} × {1} px · salida al tamaño original"
 restoration.metrics: "PSNR RGB opaco: {0:F2} → {1:F2} dB; SSIM luminancia: {2:F4} → {3:F4}; diferencias alfa: {4} → {5}; píxeles opacos: {6}. NaN = datos insuficientes."
+
+restoration.side_by_side: "Comparación lado a lado"
+restoration.before: "Antes — entrada"
+restoration.after: "Después — restaurada"

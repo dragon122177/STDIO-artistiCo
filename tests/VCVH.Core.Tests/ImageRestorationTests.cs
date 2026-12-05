@@ -28,4 +28,28 @@ public class ImageRestorationTests
         for(int y=0;y<16;y++)for(int x=0;x<16;x++)Assert.Equal(input[x,y],output[x,y]);
         var q=ImageRestoration.Compare(input,output);Assert.Equal(0L,q.AlphaDifferences);Assert.True(double.IsPositiveInfinity(q.Psnr));Assert.Equal(1d,q.Ssim,8);
     }
+    [Theory]
+    [InlineData(ImageRestorationMode.Denoise)]
+    [InlineData(ImageRestorationMode.HighFidelity)]
+    public void CleanGradientAndFlatBackgroundRemainFaithful(ImageRestorationMode mode)
+    {
+        using var clean=new Image<Rgba32>(64,48);
+        for(int y=0;y<clean.Height;y++)for(int x=0;x<clean.Width;x++)
+        {
+            int v=x<32?80:80+2*(x-32);
+            clean[x,y]=new Rgba32((byte)v,(byte)(v+18),(byte)(v+30),255);
+        }
+        using var output=ImageRestoration.Render(clean,mode);
+        Assert.Equal(clean.Size,output.Size);
+        var quality=ImageRestoration.Compare(clean,output);
+        Assert.Equal(0L,quality.AlphaDifferences);
+        Assert.True(quality.Ssim>=0.99);
+        for(int y=0;y<48;y++)for(int x=0;x<31;x++)Assert.Equal(clean[x,y],output[x,y]);
+    }
+    [Fact]
+    public void ReferenceComparisonRejectsDifferentDimensions()
+    {
+        using var a=new Image<Rgba32>(16,16);using var b=new Image<Rgba32>(17,16);
+        Assert.Throws<InvalidDataException>(()=>ImageRestoration.Compare(a,b));
+    }
 }

@@ -148,3 +148,6 @@ Optional per-import reinterpretation for all Theme Studio image slots and both P
 
 ## 0.5.31.3 — Local restoration evaluation
 Standalone image tool adds ordinary edge-aware noise reduction and conservative contour protection alongside legacy Detail, before/after preview and clean-reference PSNR/SSIM/alpha comparison. No AI model, no resampling, no changes to other editors. Evaluate on owned clean reference art before extending to imports. English/Spanish controls. PNG output verified by existing writer.
+
+## 0.5.31.4 — Restoration comparison
+Adds an optional side-by-side original/restored view with a shared fit-to-pane scale, Spanish/English labels, and screen-bounded window sizing. Regression checks protect clean flat backgrounds and intentional gradients as well as the existing ordinary-noise and alpha tests. The restoration algorithm is unchanged; evaluation concerns visual fidelity, not provenance signals. No other editor or theme changes.
