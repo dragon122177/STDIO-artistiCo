@@ -494,6 +494,7 @@
                   <Button Content="Export preview PNG" Click="AccessoryExport_Click"/>
                   <Button x:Name="AccessoryExtractFullButton" Content="Extract full set…" Click="AccessoryExtractFull_Click" IsEnabled="False" ToolTip="Extract all seven native PNGs of the selected card case into separate orientation folders"/>
                   <Button x:Name="AccessoryReplaceFullButton" Content="Replace full set…" Click="AccessoryReplaceFull_Click" IsEnabled="False"/>
+                  <Button Content="Deck Case Studio 3D…" Click="DeckCaseStudio_Click" ToolTip="Design one articulated case and export matching transparent PNGs; no game writes"/>
                   <Button x:Name="AccessoryRestoreFullButton" Content="Restore full set…" Click="AccessoryRestoreFull_Click" IsEnabled="False"/>
                   <Button Content="Add to ZIP" Click="AddAccessoryToZip_Click"/>
                 </WrapPanel>
