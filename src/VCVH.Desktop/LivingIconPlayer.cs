@@ -33,8 +33,8 @@ internal sealed class LivingIconPlayer : IDisposable
         _owner=owner;_tabs=tabs.ToArray();
         _timer=new DispatcherTimer(DispatcherPriority.Background,owner.Dispatcher){Interval=TimeSpan.FromMilliseconds(66)};
         _timer.Tick+=Tick;
-        owner.Activated+=Activated;owner.Deactivated+=Deactivated;owner.Closed+=Closed;
-        foreach(var tab in _tabs)tab.PreviewMouseLeftButtonDown+=Click;
+        owner.Activated+=Activated;owner.Deactivated+=Deactivated;owner.Closed+=Closed;owner.StateChanged+=Activated;owner.IsVisibleChanged+=VisibilityChanged;
+        foreach(var tab in _tabs){tab.PreviewMouseLeftButtonDown+=Click;tab.MouseEnter+=PointerChanged;tab.MouseLeave+=PointerChanged;}
         Refresh();
     }
     public void Refresh()
@@ -46,6 +46,8 @@ internal sealed class LivingIconPlayer : IDisposable
         else{_timer.Stop();Reset();}
     }
     private void Activated(object? sender,EventArgs e)=>Refresh();
+    private void VisibilityChanged(object sender,DependencyPropertyChangedEventArgs e)=>Refresh();
+    private void PointerChanged(object sender,MouseEventArgs e){if(_timer.IsEnabled)_timer.Interval=TimeSpan.FromMilliseconds(66);}
     private void Deactivated(object? sender,EventArgs e){_timer.Stop();Reset();_cache.Clear();}
     private void Closed(object? sender,EventArgs e)=>Dispose();
     private void Click(object sender,MouseButtonEventArgs e)
@@ -94,7 +96,7 @@ internal sealed class LivingIconPlayer : IDisposable
     private async void Tick(object? sender,EventArgs e)
     {
         if(_disposed)return;
-        if(!_owner.IsActive||!_owner.IsVisible||_owner.WindowState==WindowState.Minimized){Reset();return;}
+        if(!_owner.IsActive||!_owner.IsVisible||_owner.WindowState==WindowState.Minimized){_timer.Stop();Reset();return;}
         try
         {
             long now=_clock.ElapsedMilliseconds;
@@ -111,7 +113,8 @@ internal sealed class LivingIconPlayer : IDisposable
                 if(candidates.Length>0)target=candidates[(_round++&int.MaxValue)%candidates.Length];
                 _nextIdle=now+6000;
             }
-            if(target?.Tag is not PersonalThemeVisuals.Visual visual){if(_active is not null)Reset();return;}
+            if(target?.Tag is not PersonalThemeVisuals.Visual visual){if(_active is not null)Reset();_timer.Interval=TimeSpan.FromMilliseconds(250);return;}
+            _timer.Interval=TimeSpan.FromMilliseconds(66);
             string[] files=hover?visual.HoverFrames:visual.IdleFrames;
             string key=string.Join("|",files);
             if(files.Length==0){Reset();return;}
@@ -125,7 +128,7 @@ internal sealed class LivingIconPlayer : IDisposable
                     try
                     {
                         var decoded=await Task.Run(()=>Decode(files));
-                        if(_disposed||epoch!=_epoch||!_owner.IsActive||!Visible(target))return;
+                        if(_disposed||epoch!=_epoch||!_owner.IsActive||!Visible(target)||(hover&&!target.IsMouseOver)){if(epoch==_epoch)Reset();return;}
                         if(_cache.Count>=2)_cache.Remove(_cache.Keys.First());
                         _cache[key]=decoded;_frames=decoded;_start=_clock.ElapsedMilliseconds;
                     }
@@ -138,6 +141,7 @@ internal sealed class LivingIconPlayer : IDisposable
             int fps=hover?visual.HoverFps:visual.IdleFps;
             long index=Math.Max(0,(_clock.ElapsedMilliseconds-_start)*fps/1000);
             int n=hover&&!visual.HoverLoop?(int)Math.Min(index,_frames.Length-1):(int)(index%_frames.Length);
+            if(hover&&!visual.HoverLoop&&index>=_frames.Length)_timer.Interval=TimeSpan.FromMilliseconds(250);
             string overlayName=visual.PopOut?"AnimatedPopIcon":"AnimatedIcon",originalName=visual.PopOut?"PopIcon":"Icon";
             var overlay=target.Template?.FindName(overlayName,target) as Image;
             var original=target.Template?.FindName(originalName,target) as Image;
@@ -150,7 +154,7 @@ internal sealed class LivingIconPlayer : IDisposable
     public void Dispose()
     {
         if(_disposed)return;_disposed=true;_timer.Stop();_timer.Tick-=Tick;Reset();_cache.Clear();
-        _owner.Activated-=Activated;_owner.Deactivated-=Deactivated;_owner.Closed-=Closed;
-        foreach(var tab in _tabs)tab.PreviewMouseLeftButtonDown-=Click;
+        _owner.Activated-=Activated;_owner.Deactivated-=Deactivated;_owner.Closed-=Closed;_owner.StateChanged-=Activated;_owner.IsVisibleChanged-=VisibilityChanged;
+        foreach(var tab in _tabs){tab.PreviewMouseLeftButtonDown-=Click;tab.MouseEnter-=PointerChanged;tab.MouseLeave-=PointerChanged;}
     }
 }
