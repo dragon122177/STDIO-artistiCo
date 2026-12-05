@@ -23,6 +23,26 @@ internal sealed class ImageReinterpretationWindow : Window
     private readonly ComboBox _strength = new(){MinWidth=90,IsEnabled=false};
     private bool Neural => _mode.SelectedIndex == 3;
     private int MaxSide => new[]{0,256,512,1024,2048}[Math.Clamp(_size.SelectedIndex,0,4)];
+    private bool CustomSize=>_size.SelectedIndex==5;
+    private readonly TextBox _customWidth=new(){Width=70,Text="1024",Margin=new Thickness(4,0,4,0)};
+    private readonly TextBox _customHeight=new(){Width=70,Text="1024",Margin=new Thickness(4,0,4,0)};
+    private readonly CheckBox _keepAspect=new(){Content=Loc.T("restoration.keep_aspect"),IsChecked=true,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,8,0)};
+    private readonly Button _applySize=new(){Content=Loc.T("restoration.apply_size"),Padding=new Thickness(8,2,8,2)};
+    private readonly WrapPanel _customPanel=new(){Visibility=Visibility.Collapsed,Margin=new Thickness(0,5,0,0)};
+    private bool _sizeDirty;
+    private void UpdateSizeControls()
+    {
+        _customPanel.Visibility=CustomSize?Visibility.Visible:Visibility.Collapsed;
+        _customPanel.IsEnabled=!_busy&&_source is not null;
+    }
+    private void CustomChanged()
+    {
+        if(!CustomSize)return;
+        _sizeDirty=true;
+        _save.IsEnabled=false;
+        _reference.IsEnabled=false;
+        _status.Text=Loc.T("restoration.size_pending");
+    }
     private double Strength => new[]{.25,.5,1.0}[Math.Clamp(_strength.SelectedIndex,0,2)];
     private BitmapSource? _originalPreview, _filteredPreview;
     private bool _busy;
@@ -55,9 +75,14 @@ internal sealed class ImageReinterpretationWindow : Window
         top.Children.Add(new TextBlock { Text = Path.GetFileName(input), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         top.Children.Add(new TextBlock { Text = Loc.T("restoration.help"), TextWrapping = TextWrapping.Wrap });
         _mode.ItemsSource=new[]{Loc.T("restoration.detail"),Loc.T("restoration.denoise"),Loc.T("restoration.fidelity"),Loc.T("restoration.neural")};_mode.SelectedIndex=1;
-        _size.ItemsSource=new[]{Loc.T("restoration.original_size"),"256 px","512 px","1024 px","2048 px"};_size.SelectedIndex=0;
+        _size.ItemsSource=new[]{Loc.T("restoration.original_size"),"256 px","512 px","1024 px","2048 px",Loc.T("restoration.custom_size")};_size.SelectedIndex=0;
         _strength.ItemsSource=new[]{"25%","50%","100%"};_strength.SelectedIndex=1;
         _reference.Content=Loc.T("restoration.reference");var modes=new WrapPanel();modes.Children.Add(_mode);modes.Children.Add(new TextBlock{Text=Loc.T("restoration.max_side"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,4,0)});modes.Children.Add(_size);modes.Children.Add(new TextBlock{Text=Loc.T("restoration.strength"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,4,0)});modes.Children.Add(_strength);modes.Children.Add(_reference);top.Children.Add(modes);
+        _customPanel.Children.Add(new TextBlock{Text=Loc.T("restoration.width"),VerticalAlignment=VerticalAlignment.Center});
+        _customPanel.Children.Add(_customWidth);
+        _customPanel.Children.Add(new TextBlock{Text=Loc.T("restoration.height"),VerticalAlignment=VerticalAlignment.Center});
+        _customPanel.Children.Add(_customHeight);_customPanel.Children.Add(_keepAspect);_customPanel.Children.Add(_applySize);
+        top.Children.Add(_customPanel);
         var viewOptions=new WrapPanel();viewOptions.Children.Add(_enabled);viewOptions.Children.Add(_sideBySide);top.Children.Add(viewOptions);
         DockPanel.SetDock(top,Dock.Top); root.Children.Add(top);
         var bottom = new StackPanel();
@@ -76,7 +101,15 @@ internal sealed class ImageReinterpretationWindow : Window
         _cancelWork.Click+=(_,_)=>{_processing?.Cancel();_cancelWork.IsEnabled=false;_status.Text=Loc.T("restoration.cancelling");};
         _save.Click += async (_,_) => await SaveAsync();
         _mode.SelectionChanged+=async (_,_)=>{if(_source is not null&&!_busy)await RefreshAsync();};
-        _size.SelectionChanged+=async (_,_)=>{if(_source is not null&&!_busy)await RefreshAsync();};
+        _size.SelectionChanged+=async (_,_)=>{
+            UpdateSizeControls();
+            if(CustomSize){CustomChanged();return;}
+            _sizeDirty=false;
+            if(_source is not null&&!_busy)await RefreshAsync();
+        };
+        _customWidth.TextChanged+=(_,_)=>CustomChanged();_customHeight.TextChanged+=(_,_)=>CustomChanged();
+        _keepAspect.Checked+=(_,_)=>CustomChanged();_keepAspect.Unchecked+=(_,_)=>CustomChanged();
+        _applySize.Click+=async (_,_)=>await RefreshAsync();
         _strength.SelectionChanged+=async (_,_)=>{if(_source is not null&&!_busy&&Neural)await RefreshAsync();};
         _reference.Click+=async (_,_)=>await CompareAsync();
         Closing += (_,e) => { if (_busy) e.Cancel = true; };
@@ -88,7 +121,7 @@ internal sealed class ImageReinterpretationWindow : Window
     {
         var pane=new DockPanel{Margin=new Thickness(4)};var label=new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,6)};DockPanel.SetDock(label,Dock.Top);pane.Children.Add(label);pane.Children.Add(image);return pane;
     }
-    private bool CanSave=>_filtered is not null&&(_enabled.IsChecked==true||_sideBySide.IsChecked==true);
+    private bool CanSave=>!_sizeDirty&&_filtered is not null&&(_enabled.IsChecked==true||_sideBySide.IsChecked==true);
     private void Busy(bool value)
     {
         _busy = value;
@@ -96,7 +129,7 @@ internal sealed class ImageReinterpretationWindow : Window
         _enabled.IsEnabled=!value&&_filtered is not null&&_sideBySide.IsChecked!=true;
         _sideBySide.IsEnabled=!value&&_filtered is not null;
         _save.IsEnabled=!value&&CanSave;
-        _close.IsEnabled = !value;_mode.IsEnabled=!value&&_source is not null;_reference.IsEnabled=!value&&_filtered is not null;_size.IsEnabled=!value&&_source is not null;_strength.IsEnabled=!value&&_source is not null&&Neural;
+        _close.IsEnabled = !value;_mode.IsEnabled=!value&&_source is not null;_reference.IsEnabled=!value&&!_sizeDirty&&_filtered is not null;_size.IsEnabled=!value&&_source is not null;_strength.IsEnabled=!value&&_source is not null&&Neural;UpdateSizeControls();
     }
     private static BitmapSource MakePreview(SharpImage image)
     {
@@ -154,12 +187,21 @@ internal sealed class ImageReinterpretationWindow : Window
         _before.Source=compare?_originalPreview:null;_after.Source=compare?_filteredPreview:null;
         _preview.Source=_enabled.IsChecked==true?_filteredPreview:_originalPreview;
         _enabled.IsEnabled=!_busy&&!compare;_save.IsEnabled=!_busy&&CanSave;
+        if(_sizeDirty){_status.Text=Loc.T("restoration.size_pending");return;}
         _status.Text=Loc.T("restoration.preview",_filtered.Width,_filtered.Height)+" · "+_mode.SelectedItem+" · "+(Neural?_neural.ExecutionDevice:"CPU")+" · "+Loc.T("restoration.elapsed",_processingSeconds);
     }
     private async Task RefreshAsync()
     {
         if(_source is null||_busy)return;
-        var source=_source;var mode=SelectedMode;var neural=Neural;var maxSide=MaxSide;var strength=Strength;using var cts=new CancellationTokenSource();_processing=cts;Busy(true);_metrics.Text="";_diagnostics.Text="";var watch=System.Diagnostics.Stopwatch.StartNew();_status.Text=Loc.T("restoration.working");
+        var source=_source;var custom=CustomSize;int width=0,height=0;bool keepAspect=_keepAspect.IsChecked==true;
+        if(custom)
+        {
+            if(!int.TryParse(_customWidth.Text,out width)||!int.TryParse(_customHeight.Text,out height))
+            { _status.Text=Loc.T("restoration.invalid_size");return; }
+            try{RestorationCanvas.Resolve(source.Size,width,height,keepAspect);}
+            catch(ArgumentException){_status.Text=Loc.T("restoration.invalid_size");return;}
+        }
+        var mode=SelectedMode;var neural=Neural;var maxSide=MaxSide;var strength=Strength;using var cts=new CancellationTokenSource();_processing=cts;Busy(true);_metrics.Text="";_diagnostics.Text="";var watch=System.Diagnostics.Stopwatch.StartNew();_status.Text=Loc.T("restoration.working");
         try
         {
             _filtered?.Dispose();_filtered=null;_filteredPreview=null;_after.Source=null;_comparison.Visibility=Visibility.Collapsed;_preview.Visibility=Visibility.Visible;_preview.Source=_originalPreview;
@@ -169,7 +211,7 @@ internal sealed class ImageReinterpretationWindow : Window
                 await _neural.EnsureModelAsync(progress,cts.Token,explicitRequest:true);
             }
             var prepared=await Task.Run(()=>{
-                var input=NeuralImageRestoration.Prepare(source,maxSide);
+                var input=custom?RestorationCanvas.Prepare(source,width,height,keepAspect):NeuralImageRestoration.Prepare(source,maxSide);
                 SharpImage? image=null;
                 try
                 {
@@ -182,7 +224,7 @@ internal sealed class ImageReinterpretationWindow : Window
             });
             _processingSeconds=watch.Elapsed.TotalSeconds;
             _prepared?.Dispose();_prepared=prepared.Input;_originalPreview=prepared.Before;
-            _filtered=prepared.Image;_filteredPreview=prepared.Preview;ShowDiagnostics(prepared.Report);ShowPreview();
+            _filtered=prepared.Image;_filteredPreview=prepared.Preview;_sizeDirty=false;ShowDiagnostics(prepared.Report);ShowPreview();
         }
         catch(OperationCanceledException){_status.Text=Loc.T("restoration.cancelled");}
         catch(Exception ex){_status.Text=ex.Message;}
@@ -190,7 +232,7 @@ internal sealed class ImageReinterpretationWindow : Window
     }
     private async Task CompareAsync()
     {
-        if(_source is null||_filtered is null||_busy)return;
+        if(_source is null||_filtered is null||_busy||_sizeDirty)return;
         var dialog=new OpenFileDialog{Title=Loc.T("restoration.reference"),Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
         var source=_prepared!;var filtered=_filtered;Busy(true);_metrics.Text="";
