@@ -58,6 +58,8 @@ public sealed class PersonalTheme
     public string HarmonySeed {get;set;}="#F18BDA";
     public string HarmonyMode {get;set;}="Split complementary";
     public string? HeaderImage {get;set;}
+    public double HeaderArtWidth {get;set;}=280;
+    public double HeaderArtHeight {get;set;}=60;
     public bool UseLegacyBackground {get;set;}=true;
     public string? BackgroundImage {get;set;}
     public double Dim {get;set;}=.42;
@@ -104,6 +106,13 @@ public sealed class PersonalTheme
         t.Buttons["ImportExportTab"].Border="#BEA0FF";
         return t;
     }
+    public static string[] FrameStyles=>["Inherit","Clean","Idol","Circuit","Star","Stage","Stage Ribbon","Stage Circuit","Stage Crown"];
+    public static bool IsStageFrame(string style)=>style is "Stage" or "Stage Ribbon" or "Stage Circuit" or "Stage Crown";
+    public void ApplyFrameStyle(string style)
+    {
+        if(!FrameStyles.Contains(style))throw new ArgumentException("Unknown frame style.",nameof(style));
+        foreach(var b in Buttons.Values)b.FrameStyle=style;
+    }
     public static PersonalTheme StagePop()
     {
         var t=NeonIdol();t.Name="Stage Pop";t.StageChrome=true;
@@ -127,7 +136,7 @@ public sealed class PersonalTheme
     public void Validate()
     {
         static bool Range(double n,double a,double b)=>double.IsFinite(n)&&n>=a&&n<=b;
-        if(!ValidName(Name)||!ValidColor(HarmonySeed)||!ThemeHarmony.ValidMode(HarmonyMode)||!Range(Dim,0,1)||!ValidAsset(BackgroundImage)||!ValidAsset(HeaderImage)||Colors is null||Buttons is null||
+        if(!ValidName(Name)||!ValidColor(HarmonySeed)||!ThemeHarmony.ValidMode(HarmonyMode)||!Range(Dim,0,1)||!Range(HeaderArtWidth,80,400)||!Range(HeaderArtHeight,32,100)||!ValidAsset(BackgroundImage)||!ValidAsset(HeaderImage)||Colors is null||Buttons is null||
             Colors.Count!=DefaultColors().Count||Colors.Any(x=>!DefaultColors().ContainsKey(x.Key)||!ValidColor(x.Value))||
             Buttons.Count!=ButtonIds.Length||Buttons.Keys.Any(k=>!ButtonIds.Contains(k)))
             throw new InvalidDataException("Invalid theme settings.");
@@ -137,7 +146,7 @@ public sealed class PersonalTheme
                 !Range(b.Width,72,320)||!Range(b.Height,32,200)||!Range(b.IconWidth,12,240)||!Range(b.IconHeight,12,180)||
                 !Range(b.OffsetX,-150,150)||!Range(b.OffsetY,-100,100)||!Range(b.FontSize,10,36)||
                 !Range(b.Radius,0,40)||!Range(b.BorderWidth,0,8)||
-                b.FrameStyle is not ("Inherit" or "Clean" or "Idol" or "Circuit" or "Star" or "Stage")||
+                !FrameStyles.Contains(b.FrameStyle)||
                 b.TextPosition is not ("Right" or "Below" or "Overlay" or "Hidden")||b.Fit is not ("Fit" or "Fill" or "Stretch")||
                 (b.Label is not null&&(b.Label.Length>64||b.Label.Any(char.IsControl)))||
                 (b.Background is not null&&!ValidColor(b.Background))||(b.Border is not null&&!ValidColor(b.Border))||

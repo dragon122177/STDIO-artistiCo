@@ -10,7 +10,7 @@ internal static class StageArtwork
     private static Color Mix(Color a,Color b,double t)=>Color.FromRgb((byte)(a.R+(b.R-a.R)*t),(byte)(a.G+(b.G-a.G)*t),(byte)(a.B+(b.B-a.B)*t));
     private static void Shape(DrawingContext d,string path,Brush? fill,Brush? stroke=null,double thickness=1)
         =>d.DrawGeometry(fill,stroke is null?null:new Pen(stroke,thickness),Geometry.Parse(path));
-    public static DrawingImage Frame(string background,string accent,int state,double stroke=1.8)
+    public static DrawingImage Frame(string background,string accent,int state,double stroke=1.8,string variant="Stage")
     {
         var a=ColorOf(accent);var b=ColorOf(background);var pale=Mix(a,Colors.White,.64);
         var drawing=new DrawingGroup();
@@ -31,6 +31,21 @@ internal static class StageArtwork
             Shape(d,"M 151,56 L 157,50 162,50 156,56 Z M 162,56 L 168,50 173,50 167,56 Z M 173,56 L 179,50 184,50 178,56 Z",Solid(a));
             Shape(d,"M 194,8 L 196,14 202,16 196,18 194,24 192,18 186,16 192,14 Z M 207,43 L 208,47 212,48 208,49 207,53 206,49 202,48 206,47 Z",Solid(pale));
             Shape(d,"M 4,24 L 9,21 9,31 4,35 Z M 210,29 L 217,32 210,35 Z",Solid(a));
+            if(variant=="Stage Ribbon")
+            {
+                Shape(d,"M 16,6 L 4,3 7,15 17,12 Z M 16,6 L 30,0 28,13 17,12 Z M 16,12 L 10,25 18,20 24,24 19,12 Z",Solid(Mix(a,b,.3)),Solid(pale),1);
+                Shape(d,"M 188,53 L 201,48 216,50 208,57 216,62 195,60 Z",Alpha(a,185),Solid(pale),.8);
+            }
+            else if(variant=="Stage Circuit")
+            {
+                Shape(d,"M 8,18 H 30 L 40,8 H 64 M 152,55 H 173 L 185,43 H 211 M 7,36 H 15 V 48 H 32",null,Solid(pale),1.4);
+                foreach(var q in new[]{new Point(30,18),new Point(64,8),new Point(185,43),new Point(32,48)})d.DrawEllipse(Solid(a),new Pen(Solid(pale),.6),q,2.4,2.4);
+            }
+            else if(variant=="Stage Crown")
+            {
+                Shape(d,"M 91,8 L 86,0 97,4 104,0 111,4 122,0 117,8 Z M 92,10 H 116 V 12 H 92 Z",Solid(Mix(a,Colors.White,.35)),Solid(pale),.7);
+                Shape(d,"M 13,21 Q 24,7 41,11 M 179,53 Q 198,56 208,42",null,Solid(pale),1.6);
+            }
             if(state==2)Shape(d,"M 12,24 L 18,28 12,32 Z M 200,29 L 205,32 200,35 Z",Solid(pale));
         }
         drawing.Freeze();var img=new DrawingImage(drawing);img.Freeze();return img;

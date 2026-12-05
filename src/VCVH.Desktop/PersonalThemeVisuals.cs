@@ -91,21 +91,22 @@ public sealed class PersonalThemeVisuals
         string baseColor=b.Background??theme.Colors["ButtonBgBrush"],border=b.Border??theme.Colors["AccentBrush"];
         var soft=ParseColor(border);
         string stageAccent=theme.StageAccentFor(id);
+        bool stage=PersonalTheme.IsStageFrame(frame);
         return new Visual{Width=b.Width,Height=b.Height,IconWidth=b.IconWidth,IconHeight=b.IconHeight,OffsetX=b.OffsetX,OffsetY=b.OffsetY,
-            FrameStyle=frame,StageNormal=frame=="Stage"?StageArtwork.Frame(baseColor,stageAccent,0,b.BorderWidth):null,
-            StageHover=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],stageAccent,1,b.BorderWidth):null,
-            StageSelected=frame=="Stage"?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],stageAccent,2,b.BorderWidth):null,
-            VectorIcon=frame=="Stage"?StageArtwork.Icon(id,stageAccent):null,
-            VectorVisible=frame=="Stage"&&normal is null?Visibility.Visible:Visibility.Collapsed,
+            FrameStyle=stage?"Stage":frame,StageNormal=stage?StageArtwork.Frame(baseColor,stageAccent,0,b.BorderWidth,frame):null,
+            StageHover=stage?StageArtwork.Frame(b.Background??theme.Colors["HoverBrush"],stageAccent,1,b.BorderWidth,frame):null,
+            StageSelected=stage?StageArtwork.Frame(b.Background??theme.Colors["TabSelectedBrush"],stageAccent,2,b.BorderWidth,frame):null,
+            VectorIcon=stage?StageArtwork.Icon(id,stageAccent):null,
+            VectorVisible=stage&&normal is null?Visibility.Visible:Visibility.Collapsed,
             Shine=Gradient(baseColor),SoftBorder=new SolidColorBrush(Color.FromArgb(90,soft.R,soft.G,soft.B)),
             PopOut=pop,FrameMargin=new(geometry.Left,geometry.Top,geometry.Right,geometry.Bottom),
             OuterWidth=b.Width+geometry.Left+geometry.Right,OuterHeight=b.Height+geometry.Top+geometry.Bottom,
             PopX=geometry.ImageX,PopY=geometry.ImageY,PopHoverY=geometry.HoverY,PopHoverWidth=geometry.HoverWidth,PopHoverHeight=geometry.HoverHeight,
             FontSize=b.FontSize,Radius=new(b.Radius),BorderWidth=new(b.BorderWidth),Background=b.Background is null?C("ButtonBgBrush"):BrushOf(b.Background),
             Border=b.Border is null?C("ControlBorderBrush"):BrushOf(b.Border),Foreground=b.Foreground is null?C("TextBrush"):BrushOf(b.Foreground),
-            Accent=frame=="Stage"?BrushOf(stageAccent):frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
+            Accent=stage?BrushOf(stageAccent):frame=="Clean"?C("AccentBrush"):BrushOf(b.Border??theme.Colors["ControlBorderBrush"]),HoverBackground=C("HoverBrush"),SelectedBackground=C("TabSelectedBrush"),
             Normal=normal,Hover=hover??normal,Selected=selected??normal,Backdrop=Read(b.Backdrop),
-            GlyphVisible=normal is null&&frame!="Stage"?Visibility.Visible:Visibility.Collapsed,
+            GlyphVisible=normal is null&&!stage?Visibility.Visible:Visibility.Collapsed,
             Position=b.TextPosition,Label=string.IsNullOrWhiteSpace(b.Label)?defaultLabel:b.Label,
             Stretch=b.Fit=="Stretch"?Stretch.Fill:b.Fit=="Fill"?Stretch.UniformToFill:Stretch.Uniform,
             Glyph=id switch{"CardArtTab"=>"▣","OverFrameTab"=>"✦","CutinTab"=>"▶","AccessoriesTab"=>"◇","BackgroundTab"=>"▧","WallpapersTab"=>"▨","CardSymbolsTab"=>"★","DatabaseTab"=>"▤","ToolsTab"=>"⚒","ImportExportTab"=>"⇄","OptionsTab"=>"⚙",_=>"ⓘ"}};
