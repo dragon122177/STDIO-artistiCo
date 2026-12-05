@@ -54,7 +54,7 @@ internal sealed class DeckCaseStudioWindow : Window
 
     private readonly Dictionary<string, Face> _faces = Faces.ToDictionary(x => x, _ => new Face());
     private readonly CardCaseExtractionPlan? _plan;
-    private readonly Viewport3D _preview = new() { ClipToBounds = true };
+    private readonly Viewport3D _preview = new() { ClipToBounds = true, Width = 600, Height = 600 };
     private readonly Image _texture = new() { Width = 200, Height = 140, Stretch = Stretch.Uniform };
     private readonly ComboBox _face = new(), _fit = new(), _view = new(), _resolution = new();
     private readonly TextBox _color = new(), _text = new();
@@ -128,7 +128,7 @@ internal sealed class DeckCaseStudioWindow : Window
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         DockPanel.SetDock(header, Dock.Top); right.Children.Add(header);
         right.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(104, 104, 111)),
-            Child = _preview, Padding = new Thickness(8) });
+            Child = new Viewbox { Child = _preview, Stretch = Stretch.Uniform }, Padding = new Thickness(8) });
         root.Children.Add(panel); Content = root;
         _face.SelectionChanged += (_, _) => SyncFace();
         _fit.SelectionChanged += (_, _) => EditFace();
@@ -200,11 +200,18 @@ internal sealed class DeckCaseStudioWindow : Window
             null, pixels, image.Width * 4);
         bitmap.Freeze(); return bitmap;
     }
+    private static void CheckImageBudget(IEnumerable<BitmapSource?> images)
+    {
+        if (images.Where(i => i != null).Sum(i => (long)i!.PixelWidth * i.PixelHeight) > 48_000_000)
+            throw new InvalidDataException("Project images exceed the combined 48 MP memory budget.");
+    }
     private void LoadImage()
     {
         var dialog = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp" };
         if (dialog.ShowDialog(this) != true) return;
-        Current.Image = ReadImage(dialog.FileName); Refresh();
+        var image = ReadImage(dialog.FileName);
+        CheckImageBudget(_faces.Values.Where(f => !ReferenceEquals(f, Current)).Select(f => f.Image).Append(image));
+        Current.Image = image; Refresh();
     }
 
     // Surface compositions use a common coordinate system and explicit clipping.
@@ -383,6 +390,23 @@ internal sealed class DeckCaseStudioWindow : Window
         bitmap.Freeze(); return bitmap;
     }
 
+    internal static void VerifyRendering(Window owner)
+    {
+        var studio = new DeckCaseStudioWindow(owner, null);
+        try
+        {
+            studio._faces["Front"].Text = "FRONT";
+            var normal = studio.Render("Normal", 256);
+            var reverse = studio.Render("Reverse", 256);
+            var open = studio.Render("Open", 256);
+            var a = new byte[256*256*4]; var b = new byte[a.Length]; var c = new byte[a.Length];
+            normal.CopyPixels(a,1024,0); reverse.CopyPixels(b,1024,0); open.CopyPixels(c,1024,0);
+            if(a.SequenceEqual(b)||a.SequenceEqual(c)||b.SequenceEqual(c))
+                throw new InvalidDataException("Deck case views are not distinct.");
+        }
+        finally { studio.Close(); }
+    }
+
     private static void Png(BitmapSource bitmap, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -483,6 +507,7 @@ internal sealed class DeckCaseStudioWindow : Window
                 X=Bounded(item.X,_x),Y=Bounded(item.Y,_y),TextSize=Bounded(item.TextSize,_textSize),
                 TextY=Bounded(item.TextY,_textY),Image=item.HasImage?ReadImage(Path.Combine(parent,n.Replace(' ','_')+".png")):null};
         }
+        CheckImageBudget(staged.Values.Select(f=>f.Image));
         var pairs=new (Slider Slider,double Value)[]{(_width,s.Width),(_height,s.Height),(_depth,s.Depth),
             (_lid,s.LidFraction),(_yaw,s.Yaw),(_pitch,s.Pitch),(_angle,s.OpenAngle),(_framing,s.Framing)};
         foreach(var p in pairs)Bounded(p.Value,p.Slider);
