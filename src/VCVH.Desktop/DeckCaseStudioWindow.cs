@@ -266,6 +266,21 @@ internal sealed class DeckCaseStudioWindow : Window
     {
         var material = new DiffuseMaterial(brush); material.Freeze(); return material;
     }
+    // WPF's default relative viewport renormalizes the UV bounding box of
+    // every mesh, stretching the complete image onto each narrow bevel.
+    // Fix the brush to the shared unit UV square instead.
+    private static Material SurfaceMaterial(Drawing drawing) => Flat(new DrawingBrush(drawing)
+    {
+        ViewportUnits = BrushMappingMode.Absolute,
+        Viewport = new Rect(0, 0, 1, 1),
+        ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
+        Viewbox = new Rect(0, 0, 1, 1),
+        Stretch = Stretch.Fill,
+        TileMode = TileMode.None,
+        AlignmentX = AlignmentX.Left,
+        AlignmentY = AlignmentY.Top
+    });
+
     private static Point3D P(double x, double y, double z) => new(x, y, z);
 
     private static void Polygon(Model3DGroup model, Material material, Point3D[] points,
@@ -304,14 +319,15 @@ internal sealed class DeckCaseStudioWindow : Window
     // The vertical coordinate uses the actual height so the sloped lid seam does
     // not stretch the side image independently at each corner.
     private static void Band(Model3DGroup model, Point3D[] lower, Point3D[] upper,
-        Material[] materials, double w, double d, double minY, double maxY, bool inward = false)
+        Material[] materials, double w, double d, Func<double,double> minY, Func<double,double> maxY, bool inward = false)
     {
         int[] faceIndex = { 0, 0, 3, 3, 1, 1, 2, 2 };
         Point UV(Point3D p, int face)
         {
             double u = face switch { 0 => .5+p.X/w, 1 => .5-p.X/w,
                 2 => .5+p.Z/d, _ => .5-p.Z/d };
-            return new Point(Math.Clamp(u,0,1), Math.Clamp((maxY-p.Y)/Math.Max(.001,maxY-minY),0,1));
+            double lo=minY(p.Z),hi=maxY(p.Z);
+            return new Point(Math.Clamp(u,0,1), Math.Clamp((hi-p.Y)/Math.Max(.001,hi-lo),0,1));
         }
         for (int i=0;i<8;i++)
         {
@@ -341,7 +357,7 @@ internal sealed class DeckCaseStudioWindow : Window
     }
 
     private static void Shell(Model3DGroup model, double w, double d, double low, double high,
-        double seamFront, double seamBack, Material[] outer, Material cap, Material inside, bool lid)
+        double seamFront, double seamBack, Material[] outer, Material cap, Material inside, Material interiorArtwork, bool lid)
     {
         double t=Math.Min(.045,Math.Min(w,d)*.065);
         double bevel=Math.Min(.065,Math.Min(w,d)*.075);
@@ -356,18 +372,18 @@ internal sealed class DeckCaseStudioWindow : Window
         var innerCap=Ring(w-2*t,d-2*t,Math.Max(.008,bevel-t),_=>lid?high-t:low+t);
         if(lid)
         {
-            Band(model,seam,shoulder,outer,w,d,seamFront,high);
-            Band(model,shoulder,capRing,outer,w,d,seamFront,high);
-            Band(model,innerSeam,innerCap,insideFaces,w,d,seamFront,high,true);
+            Band(model,seam,shoulder,outer,w,d,Seam,_=>high);
+            Band(model,shoulder,capRing,outer,w,d,Seam,_=>high);
+            Band(model,innerSeam,innerCap,insideFaces,w,d,Seam,_=>high,true);
         }
         else
         {
-            Band(model,capRing,shoulder,outer,w,d,low,seamBack);
-            Band(model,shoulder,seam,outer,w,d,low,seamBack);
-            Band(model,innerCap,innerSeam,insideFaces,w,d,low,seamBack,true);
+            Band(model,capRing,shoulder,outer,w,d,_=>low,Seam);
+            Band(model,shoulder,seam,outer,w,d,_=>low,Seam);
+            Band(model,innerCap,innerSeam,insideFaces,w,d,_=>low,Seam,true);
         }
         Cap(model,cap,capRing,w,d,lid);
-        Cap(model,inside,innerCap,w,d,!lid);
+        Cap(model,lid ? interiorArtwork : inside,innerCap,w,d,!lid);
         Rim(model,inside,seam,innerSeam);
     }
 
@@ -411,18 +427,21 @@ internal sealed class DeckCaseStudioWindow : Window
         double rearRise=Math.Min(h*.12,h*_lid.Value*.35);
         double rear=body+rearRise;
         const double gap=.006;
-        var materials=Faces.ToDictionary(n=>n,n=>Flat(new DrawingBrush(Surface(n)){Stretch=Stretch.Fill}));
-        var inside=materials["Interior"];
+        var materials=Faces.ToDictionary(n=>n,n=>SurfaceMaterial(Surface(n)));
+        // Only the lid's inside panel carries the Interior artwork. Narrow
+        // rims, collar segments and inner walls use its base color, not
+        // independent copies of the artwork.
+        var inside=Flat(new SolidColorBrush((Color)ColorConverter.ConvertFromString(_faces["Interior"].Color)));
         var model=new Model3DGroup();
         model.Children.Add(new AmbientLight(Colors.White));
         Shell(model,w,d,0,body,body,rear,
             new[]{materials["Front"],materials["Back"],materials["Left"],materials["Right"]},
-            materials["Bottom"],inside,false);
+            materials["Bottom"],inside,materials["Interior"],false);
         Collar(model,w,d,body,rear,h,inside);
         var top=new Model3DGroup();
         Shell(top,w,d,body+gap,h+gap,body+gap,rear+gap,
             new[]{materials["Lid front"],materials["Lid back"],materials["Lid left"],materials["Lid right"]},
-            materials["Top"],inside,true);
+            materials["Top"],inside,materials["Interior"],true);
         if(orientation=="Open")
             top.Transform=new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0),-_angle.Value),
                 0,rear+gap,-d/2);
@@ -512,6 +531,15 @@ internal sealed class DeckCaseStudioWindow : Window
         try
         {
             studio._faces["Front"].Text = "FRONT";
+            studio._faces["Left"].Text = "LEFT";
+            studio._faces["Lid front"].Text = "LID";
+            studio._faces["Interior"].Text = "INTERIOR";
+            // Guard against returning to per-polygon relative brush mapping.
+            if (SurfaceMaterial(studio.Surface("Left")) is not DiffuseMaterial material ||
+                material.Brush is not DrawingBrush brush ||
+                brush.ViewportUnits != BrushMappingMode.Absolute ||
+                brush.Viewport != new Rect(0,0,1,1) || brush.TileMode != TileMode.None)
+                throw new InvalidDataException("Deck case texture must use absolute, non-repeating UV mapping.");
             var normal = studio.Render("Normal", 256);
             var reverse = studio.Render("Reverse", 256);
             var open = studio.Render("Open", 256);
