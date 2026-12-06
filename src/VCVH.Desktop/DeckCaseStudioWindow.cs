@@ -50,7 +50,7 @@ internal sealed class DeckCaseStudioWindow : Window
     public sealed record FaceSettings(string Name, string Color, string Text, int Fit, double Zoom,
         double X, double Y, double TextSize, double TextY, bool HasImage);
     public sealed record StudioSettings(int Version, double Width, double Height, double Depth,
-        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces);
+        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true);
 
     private readonly Dictionary<string, Face> _faces = Faces.ToDictionary(x => x, _ => new Face());
     private readonly CardCaseExtractionPlan? _plan;
@@ -58,10 +58,11 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly Image _texture = new() { Width = 200, Height = 140, Stretch = Stretch.Uniform };
     private readonly ComboBox _face = new(), _fit = new(), _view = new(), _resolution = new();
     private readonly TextBox _color = new(), _text = new();
+    private readonly CheckBox _moldings = new() { Content = "Molded borders / Molduras", IsChecked = true };
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
-        _width = Slider(.8, 2, 1.25), _height = Slider(1, 2.5, 1.85), _depth = Slider(.35, 1.5, .82),
-        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 27), _pitch = Slider(5, 45, 16),
+        _width = Slider(.8, 2, 1.25), _height = Slider(1, 2.5, 1.86), _depth = Slider(.35, 1.5, .74),
+        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 31), _pitch = Slider(5, 45, 17),
         _angle = Slider(0, 160, 105), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
@@ -76,9 +77,9 @@ internal sealed class DeckCaseStudioWindow : Window
         MaxWidth = SystemParameters.WorkArea.Width; MaxHeight = SystemParameters.WorkArea.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = owner.Background; Foreground = owner.Foreground;
-        _faces["Front"].Color = "#612B86"; _faces["Lid front"].Color = "#612B86";
+        foreach (var face in _faces.Values) face.Color = "#612B86";
         _faces["Lid front"].Text = "DUELIST\nCARD CASE"; _faces["Lid front"].TextSize = .28;
-        _faces["Interior"].Color = "#241A32";
+        _faces["Interior"].Color = "#473054";
         var root = new DockPanel { Margin = new Thickness(12) };
         var bottom = new StackPanel();
         var actions = new WrapPanel();
@@ -112,6 +113,8 @@ internal sealed class DeckCaseStudioWindow : Window
         Field(settings, "Text overlay / Texto", _text);
         Field(settings, "Text size", _textSize); Field(settings, "Text vertical position", _textY);
         settings.Children.Add(new Separator());
+        settings.Children.Add(_moldings);
+        AddButton(settings, "Reference proportions / Proporciones", ResetGeometry);
         Field(settings, "Box width", _width); Field(settings, "Box height", _height);
         Field(settings, "Box depth", _depth); Field(settings, "Lid height", _lid);
         Field(settings, "Camera yaw", _yaw); Field(settings, "Camera elevation", _pitch);
@@ -125,7 +128,7 @@ internal sealed class DeckCaseStudioWindow : Window
         _view.SelectedIndex = 0;
         Field(header, "Preview / Vista previa", _view);
         header.Children.Add(new TextBlock { Text = "One shared model. Flat unlit artwork. Transparent PNG export.\n" +
-            "Beveled shell, sloped lid seam and raised inner collar. Native sprite alignment remains approximate.",
+            "Rounded molded shell, recessed panels and deep hollow lid. Reference-inspired cameras; native alignment remains approximate.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         DockPanel.SetDock(header, Dock.Top); right.Children.Add(header);
         right.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(104, 104, 111)),
@@ -134,6 +137,8 @@ internal sealed class DeckCaseStudioWindow : Window
         _face.SelectionChanged += (_, _) => SyncFace();
         _fit.SelectionChanged += (_, _) => EditFace();
         _view.SelectionChanged += (_, _) => Refresh();
+        _moldings.Checked += (_, _) => Refresh();
+        _moldings.Unchecked += (_, _) => Refresh();
         _color.TextChanged += (_, _) => EditFace();
         _text.TextChanged += (_, _) => EditFace();
         foreach (var slider in new[] { _zoom, _x, _y, _textSize, _textY })
@@ -144,6 +149,19 @@ internal sealed class DeckCaseStudioWindow : Window
         _loading = false; SyncFace();
         _status.Text = plan == null ? "Standalone mode. Select a complete case in Accessories to export a native set."
             : "Native target: " + plan.Name + " / " + plan.Id + " · export only; nothing is installed.";
+    }
+
+    private void ResetGeometry()
+    {
+        _loading=true;
+        try
+        {
+            _width.Value=1.25; _height.Value=1.86; _depth.Value=.74;
+            _lid.Value=.40; _yaw.Value=31; _pitch.Value=17;
+            _angle.Value=105; _framing.Value=1; _moldings.IsChecked=true;
+        }
+        finally { _loading=false; }
+        Refresh();
     }
 
     private Face Current => _faces[_face.SelectedItem as string ?? Faces[0]];
@@ -303,120 +321,176 @@ internal sealed class DeckCaseStudioWindow : Window
         model.Children.Add(face);
     }
 
-    // Eight-sided rectangular outline; chamfers remain narrow rather than turning
-    // the case into a rounded cylinder. Front is +Z, hinge is on -Z.
-    private static Point3D[] Ring(double w, double d, double bevel, Func<double,double> height)
+    // Rounded rectangular ring, clockwise as seen in the X/Z plane.
+    // Four arcs are separated by four straight, individually textured panels.
+    private const int CornerSteps = 6;
+    private const int ArcLength = CornerSteps + 1;
+    private static Point3D[] Ring(double w,double d,double radius,Func<double,double> height)
     {
-        double x = w / 2, z = d / 2;
-        double b = Math.Clamp(bevel, 0, Math.Min(x,z) * .45);
-        return new[] { P(-x+b,height(z),z), P(x-b,height(z),z),
-            P(x,height(z-b),z-b), P(x,height(-z+b),-z+b),
-            P(x-b,height(-z),-z), P(-x+b,height(-z),-z),
-            P(-x,height(-z+b),-z+b), P(-x,height(z-b),z-b) };
+        double x=w/2,z=d/2;
+        double r=Math.Clamp(radius,.001,Math.Min(x,z)*.75);
+        var centers=new[]{(x-r,z-r),(x-r,-z+r),(-x+r,-z+r),(-x+r,z-r)};
+        var result=new List<Point3D>();
+        for(int c=0;c<4;c++)
+        for(int k=0;k<=CornerSteps;k++)
+        {
+            double angle=(90-c*90-k*90.0/CornerSteps)*Math.PI/180;
+            double xx=centers[c].Item1+r*Math.Cos(angle),zz=centers[c].Item2+r*Math.Sin(angle);
+            result.Add(P(xx,height(zz),zz));
+        }
+        return result.ToArray();
     }
 
-    // Map the bevels to the adjacent artwork, not to another complete image.
-    // The vertical coordinate uses the actual height so the sloped lid seam does
-    // not stretch the side image independently at each corner.
-    private static void Band(Model3DGroup model, Point3D[] lower, Point3D[] upper,
-        Material[] materials, double w, double d, Func<double,double> minY, Func<double,double> maxY, bool inward = false)
+    private static Material Tone(string hex,double factor)
     {
-        int[] faceIndex = { 0, 0, 3, 3, 1, 1, 2, 2 };
-        Point UV(Point3D p, int face)
+        var c=(Color)ColorConverter.ConvertFromString(hex);
+        byte Scale(byte n)=>(byte)Math.Clamp(Math.Round(n*factor),0,255);
+        return Flat(new SolidColorBrush(Color.FromRgb(Scale(c.R),Scale(c.G),Scale(c.B))));
+    }
+
+    private static readonly Point[] UnitQuad={new(0,1),new(1,1),new(1,0),new(0,0)};
+    private static int StraightFace(int i) => i%ArcLength==CornerSteps
+        ? new[]{3,1,2,0}[i/ArcLength] : -1;
+    private static int EdgeFace(int i)
+    {
+        int corner=i/ArcLength,k=i%ArcLength;
+        return k<CornerSteps/2 ? new[]{0,3,1,2}[corner] : new[]{3,1,2,0}[corner];
+    }
+
+    // Artwork appears on precisely one full-UV quad per planar surface.
+    // Rounded corners and cap shoulders use their adjacent base-color material.
+    private static void Band(Model3DGroup model,Point3D[] lower,Point3D[] upper,
+        Material[] flat,Material[] edges,bool inward=false)
+    {
+        for(int i=0;i<lower.Length;i++)
         {
-            double u = face switch { 0 => .5+p.X/w, 1 => .5-p.X/w,
-                2 => .5+p.Z/d, _ => .5-p.Z/d };
-            double lo=minY(p.Z),hi=maxY(p.Z);
-            return new Point(Math.Clamp(u,0,1), Math.Clamp((hi-p.Y)/Math.Max(.001,hi-lo),0,1));
-        }
-        for (int i=0;i<8;i++)
-        {
-            int j=(i+1)%8, face=faceIndex[i];
-            var pts = new[] { lower[i],lower[j],upper[j],upper[i] };
-            if (inward) Array.Reverse(pts);
-            Polygon(model,materials[face],pts,pts.Select(p=>UV(p,face)).ToArray());
+            int j=(i+1)%lower.Length,face=StraightFace(i);
+            var pts=new[]{lower[i],lower[j],upper[j],upper[i]};
+            if(inward)Array.Reverse(pts);
+            Polygon(model,face>=0?flat[face]:edges[EdgeFace(i)],pts,UnitQuad);
         }
     }
 
-    private static void Cap(Model3DGroup model, Material material, Point3D[] ring,
-        double w, double d, bool up)
+    private static void Cap(Model3DGroup model,Material material,Point3D[] ring,
+        double w,double d,bool up)
     {
         var pts=(Point3D[])ring.Clone();
-        if(!up) Array.Reverse(pts);
-        Polygon(model,material,pts,pts.Select(p=>new Point(.5+p.X/w,.5-p.Z/d)).ToArray());
+        if(!up)Array.Reverse(pts);
+        // Use a full square of UV space even for the inset rounded cap.
+        double x=pts.Max(p=>Math.Abs(p.X)),z=pts.Max(p=>Math.Abs(p.Z));
+        Polygon(model,material,pts,pts.Select(p=>new Point(.5+p.X/(2*x),.5-p.Z/(2*z))).ToArray());
     }
 
-    private static void Rim(Model3DGroup model, Material material, Point3D[] outer, Point3D[] inner)
+    private static void Rim(Model3DGroup model,Material material,Point3D[] outer,Point3D[] inner)
     {
-        for(int i=0;i<8;i++)
+        for(int i=0;i<outer.Length;i++)
         {
-            int j=(i+1)%8;
-            Polygon(model,material,new[]{outer[i],outer[j],inner[j],inner[i]},
-                new Point[]{new(0,1),new(1,1),new(1,0),new(0,0)},true);
+            int j=(i+1)%outer.Length;
+            Polygon(model,material,new[]{outer[i],outer[j],inner[j],inner[i]},UnitQuad,true);
         }
     }
 
-    private static void Shell(Model3DGroup model, double w, double d, double low, double high,
-        double seamFront, double seamBack, Material[] outer, Material cap, Material inside, Material interiorArtwork, bool lid)
+    // A small raised frame follows the actual sloped face. Its four strips
+    // leave the center clear for artwork; the inner ridge provides depth.
+    private static void PanelFrame(Model3DGroup model,Point3D[] lo,Point3D[] hi,
+        Material[] dark,Material[] light, bool lid)
     {
-        double t=Math.Min(.045,Math.Min(w,d)*.065);
-        double bevel=Math.Min(.065,Math.Min(w,d)*.075);
-        double edge=Math.Min(.04,Math.Min(w,d)*.045);
+        for(int i=0;i<lo.Length;i++)
+        {
+            int face=StraightFace(i);if(face<0)continue;
+            int j=(i+1)%lo.Length;
+            var normal=Vector3D.CrossProduct(lo[j]-lo[i],hi[i]-lo[i]);normal.Normalize();
+            Point3D At(double u,double v,double lift)
+            {
+                var a=lo[i]+(lo[j]-lo[i])*u;var b=hi[i]+(hi[j]-hi[i])*u;
+                return a+(b-a)*v+normal*lift;
+            }
+            void Frame(double u0,double v0,double u1,double v1,double du,double dv,double depth,Material mat)
+            {
+                var outer=new[]{At(u0,v0,depth),At(u1,v0,depth),At(u1,v1,depth),At(u0,v1,depth)};
+                var inner=new[]{At(u0+du,v0+dv,depth),At(u1-du,v0+dv,depth),
+                    At(u1-du,v1-dv,depth),At(u0+du,v1-dv,depth)};
+                Rim(model,mat,outer,inner);
+            }
+            // Physical-width moldings, rather than distorted full-face textures.
+            double width=(lo[j]-lo[i]).Length;
+            double height=Math.Min((hi[i]-lo[i]).Length,(hi[j]-lo[j]).Length);
+            double u=Math.Clamp(.036/width,.035,.14),v=Math.Clamp(.036/height,.035,.16);
+            Frame(u,v,1-u,1-v,u*.55,v*.55,.002,dark[face]);
+            Frame(u*1.22,v*1.22,1-u*1.22,1-v*1.22,u*.30,v*.30,.006,light[face]);
+        }
+    }
+
+    private static void Shell(Model3DGroup model,double w,double d,double low,double high,
+        double seamFront,double seamBack,Material[] art,Material[] colors,Material[] edgeLight,
+        Material[] edgeDark,Material cap,Material inside,Material interiorArtwork,Material rim,
+        bool lid,bool moldings)
+    {
+        double t=Math.Min(.055,Math.Min(w,d)*.075);
+        double radius=Math.Min(.10,Math.Min(w,d)*.115);
+        double roll=Math.Min(.065,Math.Min(w,d)*.075);
         double Seam(double z)=>seamFront+(seamBack-seamFront)*(.5-z/d);
-        var seam=Ring(w,d,bevel,Seam);
-        var innerSeam=Ring(w-2*t,d-2*t,Math.Max(.008,bevel-t),Seam);
-        var insideFaces=new[]{inside,inside,inside,inside};
-        double capY=lid?high:low;
-        var shoulder=Ring(w,d,bevel,_=>lid?high-edge:low+edge);
-        var capRing=Ring(w-2*edge,d-2*edge,Math.Max(.008,bevel-edge/2),_=>capY);
-        var innerCap=Ring(w-2*t,d-2*t,Math.Max(.008,bevel-t),_=>lid?high-t:low+t);
-        if(lid)
+        double capY=lid?high:low,sign=lid?1:-1;
+        // Thick rounded top/bottom transition. The main panel is exactly one
+        // quad; three separate roll rings have no image on them.
+        var seam=Ring(w,d,radius,Seam);
+        var shoulder=Ring(w,d,radius,_=>capY-sign*roll);
+        var insideSeam=Ring(w-2*t,d-2*t,Math.Max(.006,radius-t),Seam);
+        var insideCap=Ring(w-2*t,d-2*t,Math.Max(.006,radius-t),_=>capY-sign*t);
+        var previous=shoulder;
+        var plain=new[]{inside,inside,inside,inside};
+        if(lid)Band(model,seam,shoulder,art,colors);
+        else Band(model,shoulder,seam,art,colors);
+        for(int k=1;k<=4;k++)
         {
-            Band(model,seam,shoulder,outer,w,d,Seam,_=>high);
-            Band(model,shoulder,capRing,outer,w,d,Seam,_=>high);
-            Band(model,innerSeam,innerCap,insideFaces,w,d,Seam,_=>high,true);
+            double angle=k*Math.PI/8;
+            double inset=roll*(1-Math.Cos(angle)), y=capY-sign*roll*(1-Math.Sin(angle));
+            var next=Ring(w-2*inset,d-2*inset,Math.Max(.005,radius-inset),_=>y);
+            var tone=k<=2?colors:edgeLight;
+            if(lid)Band(model,previous,next,tone,tone);
+            else Band(model,next,previous,tone,tone);
+            previous=next;
         }
-        else
+        Cap(model,cap,previous,w,d,lid);
+        if(lid)Band(model,insideSeam,insideCap,plain,plain,true);
+        else Band(model,insideCap,insideSeam,plain,plain,true);
+        Cap(model,lid?interiorArtwork:inside,insideCap,w,d,!lid);
+        Rim(model,rim,seam,insideSeam);
+        if(moldings)
         {
-            Band(model,capRing,shoulder,outer,w,d,_=>low,Seam);
-            Band(model,shoulder,seam,outer,w,d,_=>low,Seam);
-            Band(model,innerCap,innerSeam,insideFaces,w,d,_=>low,Seam,true);
+            if(lid)PanelFrame(model,seam,shoulder,edgeDark,edgeLight,true);
+            else PanelFrame(model,shoulder,seam,edgeDark,edgeLight,false);
         }
-        Cap(model,cap,capRing,w,d,lid);
-        Cap(model,lid ? interiorArtwork : inside,innerCap,w,d,!lid);
-        Rim(model,inside,seam,innerSeam);
     }
 
-    // Raised inner collar remains part of the body when the lid opens. A
-    // lowered central front lip leaves access to the cards; the lid covers it
-    // when closed. Build separate front segments instead of a solid top face.
+    // Continuous inner sleeve with a lowered central front lip. Its base
+    // overlaps the body wall; the center remains open all the way to the floor.
     private static void Collar(Model3DGroup model,double w,double d,double seamFront,double seamBack,
-        double h,Material material)
+        double h,Material outside,Material inside,Material rim)
     {
-        double t=Math.Min(.045,Math.Min(w,d)*.065);
-        double x=w/2-t*1.65,z=d/2-t*1.65;
-        double b=Math.Min(.035,Math.Min(x,z)*.12);
-        double rise=Math.Min(Math.Min(h*.115,Math.Min(w,d)*.19),Math.Max(.005,(h-seamBack-t)*.72));
-        double wall=Math.Min(.024,t*.55);
+        double t=Math.Min(.055,Math.Min(w,d)*.075);
+        double x=w/2-t*1.12,z=d/2-t*1.12;
+        double b=Math.Min(.06,Math.Min(x,z)*.20);
+        double rise=Math.Min(Math.Min(h*.17,Math.Min(w,d)*.27),Math.Max(.005,(h-seamBack-t)*.80));
+        double wall=Math.Min(.032,t*.65);
         double Seam(double zz)=>seamFront+(seamBack-seamFront)*(.5-zz/d);
         var outline=new (double X,double Z,double Rise)[]{
-            (-x+b,z,rise),(-x*.65,z,rise),(-x*.49,z,rise*.18),
-            (x*.49,z,rise*.18),(x*.65,z,rise),(x-b,z,rise),
+            (-x+b,z,rise),(-x*.69,z,rise),(-x*.56,z,rise*.22),
+            (x*.56,z,rise*.22),(x*.69,z,rise),(x-b,z,rise),
             (x,z-b,rise),(x,-z+b,rise*.65),(x-b,-z,rise*.65),
             (-x+b,-z,rise*.65),(-x,-z+b,rise*.65),(-x,z-b,rise)};
-        var uv=new Point[]{new(0,1),new(1,1),new(1,0),new(0,0)};
         Point3D A(int i,bool inner,bool top)
         {
-            var p=outline[i]; double xx=inner?p.X*(x-wall)/x:p.X;
-            double zz=inner?p.Z*(z-wall)/z:p.Z;
-            return P(xx,Seam(p.Z)+(top?p.Rise:-t*.7),zz);
+            var p=outline[i];
+            double xx=inner?p.X*(x-wall)/x:p.X,zz=inner?p.Z*(z-wall)/z:p.Z;
+            return P(xx,Seam(p.Z)+(top?p.Rise:-t*1.5),zz);
         }
         for(int i=0;i<outline.Length;i++)
         {
             int j=(i+1)%outline.Length;
-            Polygon(model,material,new[]{A(i,false,false),A(j,false,false),A(j,false,true),A(i,false,true)},uv);
-            Polygon(model,material,new[]{A(j,true,false),A(i,true,false),A(i,true,true),A(j,true,true)},uv);
-            Polygon(model,material,new[]{A(i,false,true),A(j,false,true),A(j,true,true),A(i,true,true)},uv,true);
+            Polygon(model,outside,new[]{A(i,false,false),A(j,false,false),A(j,false,true),A(i,false,true)},UnitQuad);
+            Polygon(model,inside,new[]{A(j,true,false),A(i,true,false),A(i,true,true),A(j,true,true)},UnitQuad);
+            Polygon(model,rim,new[]{A(i,false,true),A(j,false,true),A(j,true,true),A(i,true,true)},UnitQuad,true);
         }
     }
 
@@ -431,24 +505,29 @@ internal sealed class DeckCaseStudioWindow : Window
         // Only the lid's inside panel carries the Interior artwork. Narrow
         // rims, collar segments and inner walls use its base color, not
         // independent copies of the artwork.
-        var inside=Flat(new SolidColorBrush((Color)ColorConverter.ConvertFromString(_faces["Interior"].Color)));
+        var inside=Tone(_faces["Interior"].Color,.80);
+        var rim=Tone(_faces["Interior"].Color,1.22);
+        var collar=Tone(_faces["Interior"].Color,1.02);
+        Material[] Tones(string[] names,double factor)=>names.Select(n=>Tone(_faces[n].Color,factor)).ToArray();
+        var bodyNames=new[]{"Front","Back","Left","Right"};
+        var lidNames=new[]{"Lid front","Lid back","Lid left","Lid right"};
         var model=new Model3DGroup();
         model.Children.Add(new AmbientLight(Colors.White));
-        Shell(model,w,d,0,body,body,rear,
-            new[]{materials["Front"],materials["Back"],materials["Left"],materials["Right"]},
-            materials["Bottom"],inside,materials["Interior"],false);
-        Collar(model,w,d,body,rear,h,inside);
+        Shell(model,w,d,0,body,body,rear,bodyNames.Select(n=>materials[n]).ToArray(),
+            Tones(bodyNames,.94),Tones(bodyNames,1.25),Tones(bodyNames,.64),
+            materials["Bottom"],inside,materials["Interior"],rim,false,_moldings.IsChecked==true);
+        Collar(model,w,d,body,rear,h,collar,inside,rim);
         var top=new Model3DGroup();
-        Shell(top,w,d,body+gap,h+gap,body+gap,rear+gap,
-            new[]{materials["Lid front"],materials["Lid back"],materials["Lid left"],materials["Lid right"]},
-            materials["Top"],inside,materials["Interior"],true);
+        Shell(top,w,d,body+gap,h+gap,body+gap,rear+gap,lidNames.Select(n=>materials[n]).ToArray(),
+            Tones(lidNames,.94),Tones(lidNames,1.25),Tones(lidNames,.64),
+            materials["Top"],inside,materials["Interior"],rim,true,_moldings.IsChecked==true);
         if(orientation=="Open")
             top.Transform=new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0),-_angle.Value),
                 0,rear+gap,-d/2);
         model.Children.Add(top);
         // Reference Normal and Open show the left face; Reverse shows the right.
         double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
-        double pitch=_pitch.Value*Math.PI/180;
+        double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?12:0))*Math.PI/180;
         double radius=10,targetY=h*(orientation=="Open"?.72:.50);
         var target=P(0,targetY,0);
         var offset=new Vector3D(radius*Math.Sin(yaw)*Math.Cos(pitch),radius*Math.Sin(pitch),
@@ -476,7 +555,7 @@ internal sealed class DeckCaseStudioWindow : Window
         double minX=points.Min(p=>Vector3D.DotProduct(p-origin,right)),maxX=points.Max(p=>Vector3D.DotProduct(p-origin,right));
         double minY=points.Min(p=>Vector3D.DotProduct(p-origin,up)),maxY=points.Max(p=>Vector3D.DotProduct(p-origin,up));
         target=origin+right*((minX+maxX)/2)+up*((minY+maxY)/2);
-        double span=Math.Max(maxX-minX,maxY-minY)*1.09/_framing.Value;
+        double span=Math.Max(maxX-minX,maxY-minY)*1.045/_framing.Value;
         view.Camera=new OrthographicCamera(target+offset,-offset,new Vector3D(0,1,0),span);
         view.Children.Clear();view.Children.Add(new ModelVisual3D{Content=model});
     }
@@ -540,6 +619,21 @@ internal sealed class DeckCaseStudioWindow : Window
                 brush.ViewportUnits != BrushMappingMode.Absolute ||
                 brush.Viewport != new Rect(0,0,1,1) || brush.TileMode != TileMode.None)
                 throw new InvalidDataException("Deck case texture must use absolute, non-repeating UV mapping.");
+            // Each material with a DrawingBrush belongs to a single polygon,
+            // including the artwork on the inside of the lid.
+            var testView=new Viewport3D();
+            studio.Scene(testView,"Open");
+            var textured=new List<GeometryModel3D>();
+            void CollectTextured(Model3DGroup group)
+            {
+                foreach(var child in group.Children)
+                    if(child is Model3DGroup nested)CollectTextured(nested);
+                    else if(child is GeometryModel3D geo && geo.Material is DiffuseMaterial dm && dm.Brush is DrawingBrush)
+                        textured.Add(geo);
+            }
+            CollectTextured((Model3DGroup)((ModelVisual3D)testView.Children[0]).Content);
+            if(textured.Count!=Faces.Length || textured.GroupBy(g=>g.Material).Any(g=>g.Count()!=1))
+                throw new InvalidDataException("Expected exactly one artwork mesh per surface.");
             var normal = studio.Render("Normal", 256);
             var reverse = studio.Render("Reverse", 256);
             var open = studio.Render("Open", 256);
@@ -624,7 +718,7 @@ internal sealed class DeckCaseStudioWindow : Window
                 if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
             var state=new StudioSettings(1,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
                 _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
-                    f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray());
+                    f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true);
             File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
                 new JsonSerializerOptions{WriteIndented=true}));
         });
@@ -661,6 +755,7 @@ internal sealed class DeckCaseStudioWindow : Window
         {
             foreach(var f in staged)_faces[f.Key]=f.Value;
             foreach(var p in pairs)p.Slider.Value=p.Value;
+            _moldings.IsChecked=s.Moldings;
         }
         finally{_loading=false;}
         SyncFace(); _status.Text="Loaded project: "+parent;
