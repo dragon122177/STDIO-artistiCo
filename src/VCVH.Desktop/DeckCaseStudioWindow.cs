@@ -60,8 +60,8 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly TextBox _color = new(), _text = new();
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
-        _width = Slider(.8, 2, 1.25), _height = Slider(1, 2.5, 1.65), _depth = Slider(.35, 1.5, .68),
-        _lid = Slider(.18, .45, .31), _yaw = Slider(0, 65, 27), _pitch = Slider(5, 45, 15),
+        _width = Slider(.8, 2, 1.25), _height = Slider(1, 2.5, 1.85), _depth = Slider(.35, 1.5, .82),
+        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 27), _pitch = Slider(5, 45, 16),
         _angle = Slider(0, 160, 105), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
@@ -125,7 +125,7 @@ internal sealed class DeckCaseStudioWindow : Window
         _view.SelectedIndex = 0;
         Field(header, "Preview / Vista previa", _view);
         header.Children.Add(new TextBlock { Text = "One shared model. Flat unlit artwork. Transparent PNG export.\n" +
-            "Angles and framing are adjustable; native sprite alignment is not yet game-calibrated.",
+            "Beveled shell, sloped lid seam and raised inner collar. Native sprite alignment remains approximate.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         DockPanel.SetDock(header, Dock.Top); right.Children.Add(header);
         right.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(104, 104, 111)),
@@ -266,85 +266,200 @@ internal sealed class DeckCaseStudioWindow : Window
     {
         var material = new DiffuseMaterial(brush); material.Freeze(); return material;
     }
-    private static GeometryModel3D Quad(Material material, Point3D a, Point3D b, Point3D c, Point3D d)
+    private static Point3D P(double x, double y, double z) => new(x, y, z);
+
+    private static void Polygon(Model3DGroup model, Material material, Point3D[] points,
+        Point[] uv, bool twoSided = false)
     {
         var mesh = new MeshGeometry3D
         {
-            Positions = new Point3DCollection { a, b, c, d },
-            TextureCoordinates = new PointCollection { new(0, 1), new(1, 1), new(1, 0), new(0, 0) },
-            TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 }
+            Positions = new Point3DCollection(points),
+            TextureCoordinates = new PointCollection(uv)
         };
-        mesh.Freeze();
-        return new GeometryModel3D(mesh, material);
-    }
-    private static Point3D P(double x, double y, double z) => new(x, y, z);
-    // x is screen-right when viewed from +Z; each outer face has outward winding.
-    private static void Shell(Model3DGroup model, double w, double d, double lo, double hi,
-        Material front, Material back, Material left, Material right, Material cap,
-        Material inside, bool lid, Material interiorCap)
-    {
-        double x = w / 2, z = d / 2, t = Math.Min(.045, Math.Min(w, d) / 10);
-        double xi = x - t, zi = z - t;
-        void Q(Material m, Point3D a, Point3D b, Point3D c, Point3D e) => model.Children.Add(Quad(m, a, b, c, e));
-        // Exterior, texture orientation independent of camera.
-        Q(front, P(-x,lo,z),P(x,lo,z),P(x,hi,z),P(-x,hi,z));
-        Q(back, P(x,lo,-z),P(-x,lo,-z),P(-x,hi,-z),P(x,hi,-z));
-        Q(left, P(-x,lo,-z),P(-x,lo,z),P(-x,hi,z),P(-x,hi,-z));
-        Q(right, P(x,lo,z),P(x,lo,-z),P(x,hi,-z),P(x,hi,z));
-        double open = lid ? lo : hi, inner = lid ? hi-t : lo+t;
-        double outer = lid ? hi : lo;
-        if (lid)
+        for (int i = 1; i + 1 < points.Length; i++)
         {
-            Q(cap,P(-x,outer,z),P(x,outer,z),P(x,outer,-z),P(-x,outer,-z));
-            Q(interiorCap,P(-xi,inner,-zi),P(xi,inner,-zi),P(xi,inner,zi),P(-xi,inner,zi));
+            mesh.TriangleIndices.Add(0);
+            mesh.TriangleIndices.Add(i);
+            mesh.TriangleIndices.Add(i + 1);
+        }
+        mesh.Freeze();
+        var face = new GeometryModel3D(mesh, material);
+        if (twoSided) face.BackMaterial = material;
+        model.Children.Add(face);
+    }
+
+    // Eight-sided rectangular outline; chamfers remain narrow rather than turning
+    // the case into a rounded cylinder. Front is +Z, hinge is on -Z.
+    private static Point3D[] Ring(double w, double d, double bevel, Func<double,double> height)
+    {
+        double x = w / 2, z = d / 2;
+        double b = Math.Clamp(bevel, 0, Math.Min(x,z) * .45);
+        return new[] { P(-x+b,height(z),z), P(x-b,height(z),z),
+            P(x,height(z-b),z-b), P(x,height(-z+b),-z+b),
+            P(x-b,height(-z),-z), P(-x+b,height(-z),-z),
+            P(-x,height(-z+b),-z+b), P(-x,height(z-b),z-b) };
+    }
+
+    // Map the bevels to the adjacent artwork, not to another complete image.
+    // The vertical coordinate uses the actual height so the sloped lid seam does
+    // not stretch the side image independently at each corner.
+    private static void Band(Model3DGroup model, Point3D[] lower, Point3D[] upper,
+        Material[] materials, double w, double d, double minY, double maxY, bool inward = false)
+    {
+        int[] faceIndex = { 0, 0, 3, 3, 1, 1, 2, 2 };
+        Point UV(Point3D p, int face)
+        {
+            double u = face switch { 0 => .5+p.X/w, 1 => .5-p.X/w,
+                2 => .5+p.Z/d, _ => .5-p.Z/d };
+            return new Point(Math.Clamp(u,0,1), Math.Clamp((maxY-p.Y)/Math.Max(.001,maxY-minY),0,1));
+        }
+        for (int i=0;i<8;i++)
+        {
+            int j=(i+1)%8, face=faceIndex[i];
+            var pts = new[] { lower[i],lower[j],upper[j],upper[i] };
+            if (inward) Array.Reverse(pts);
+            Polygon(model,materials[face],pts,pts.Select(p=>UV(p,face)).ToArray());
+        }
+    }
+
+    private static void Cap(Model3DGroup model, Material material, Point3D[] ring,
+        double w, double d, bool up)
+    {
+        var pts=(Point3D[])ring.Clone();
+        if(!up) Array.Reverse(pts);
+        Polygon(model,material,pts,pts.Select(p=>new Point(.5+p.X/w,.5-p.Z/d)).ToArray());
+    }
+
+    private static void Rim(Model3DGroup model, Material material, Point3D[] outer, Point3D[] inner)
+    {
+        for(int i=0;i<8;i++)
+        {
+            int j=(i+1)%8;
+            Polygon(model,material,new[]{outer[i],outer[j],inner[j],inner[i]},
+                new Point[]{new(0,1),new(1,1),new(1,0),new(0,0)},true);
+        }
+    }
+
+    private static void Shell(Model3DGroup model, double w, double d, double low, double high,
+        double seamFront, double seamBack, Material[] outer, Material cap, Material inside, bool lid)
+    {
+        double t=Math.Min(.045,Math.Min(w,d)*.065);
+        double bevel=Math.Min(.065,Math.Min(w,d)*.075);
+        double edge=Math.Min(.04,Math.Min(w,d)*.045);
+        double Seam(double z)=>seamFront+(seamBack-seamFront)*(.5-z/d);
+        var seam=Ring(w,d,bevel,Seam);
+        var innerSeam=Ring(w-2*t,d-2*t,Math.Max(.008,bevel-t),Seam);
+        var insideFaces=new[]{inside,inside,inside,inside};
+        double capY=lid?high:low;
+        var shoulder=Ring(w,d,bevel,_=>lid?high-edge:low+edge);
+        var capRing=Ring(w-2*edge,d-2*edge,Math.Max(.008,bevel-edge/2),_=>capY);
+        var innerCap=Ring(w-2*t,d-2*t,Math.Max(.008,bevel-t),_=>lid?high-t:low+t);
+        if(lid)
+        {
+            Band(model,seam,shoulder,outer,w,d,seamFront,high);
+            Band(model,shoulder,capRing,outer,w,d,seamFront,high);
+            Band(model,innerSeam,innerCap,insideFaces,w,d,seamFront,high,true);
         }
         else
         {
-            Q(cap,P(-x,outer,-z),P(x,outer,-z),P(x,outer,z),P(-x,outer,z));
-            Q(inside,P(-xi,inner,zi),P(xi,inner,zi),P(xi,inner,-zi),P(-xi,inner,-zi));
+            Band(model,capRing,shoulder,outer,w,d,low,seamBack);
+            Band(model,shoulder,seam,outer,w,d,low,seamBack);
+            Band(model,innerCap,innerSeam,insideFaces,w,d,low,seamBack,true);
         }
-        double low = Math.Min(open, inner), high = Math.Max(open, inner);
-        Q(inside,P(xi,low,zi),P(-xi,low,zi),P(-xi,high,zi),P(xi,high,zi));
-        Q(inside,P(-xi,low,-zi),P(xi,low,-zi),P(xi,high,-zi),P(-xi,high,-zi));
-        Q(inside,P(-xi,low,zi),P(-xi,low,-zi),P(-xi,high,-zi),P(-xi,high,zi));
-        Q(inside,P(xi,low,-zi),P(xi,low,zi),P(xi,high,zi),P(xi,high,-zi));
-        // Rim quads need to be visible from either side at the moving seam.
-        void Rim(Point3D a,Point3D b,Point3D c,Point3D e)
+        Cap(model,cap,capRing,w,d,lid);
+        Cap(model,inside,innerCap,w,d,!lid);
+        Rim(model,inside,seam,innerSeam);
+    }
+
+    // Raised inner collar remains part of the body when the lid opens. A
+    // lowered central front lip leaves access to the cards; the lid covers it
+    // when closed. Build separate front segments instead of a solid top face.
+    private static void Collar(Model3DGroup model,double w,double d,double seamFront,double seamBack,
+        double h,Material material)
+    {
+        double t=Math.Min(.045,Math.Min(w,d)*.065);
+        double x=w/2-t*1.65,z=d/2-t*1.65;
+        double b=Math.Min(.035,Math.Min(x,z)*.12);
+        double rise=Math.Min(Math.Min(h*.115,Math.Min(w,d)*.19),Math.Max(.005,(h-seamBack-t)*.72));
+        double wall=Math.Min(.024,t*.55);
+        double Seam(double zz)=>seamFront+(seamBack-seamFront)*(.5-zz/d);
+        var outline=new (double X,double Z,double Rise)[]{
+            (-x+b,z,rise),(-x*.65,z,rise),(-x*.49,z,rise*.18),
+            (x*.49,z,rise*.18),(x*.65,z,rise),(x-b,z,rise),
+            (x,z-b,rise),(x,-z+b,rise*.65),(x-b,-z,rise*.65),
+            (-x+b,-z,rise*.65),(-x,-z+b,rise*.65),(-x,z-b,rise)};
+        var uv=new Point[]{new(0,1),new(1,1),new(1,0),new(0,0)};
+        Point3D A(int i,bool inner,bool top)
         {
-            var q = Quad(inside,a,b,c,e); q.BackMaterial = inside; model.Children.Add(q);
+            var p=outline[i]; double xx=inner?p.X*(x-wall)/x:p.X;
+            double zz=inner?p.Z*(z-wall)/z:p.Z;
+            return P(xx,Seam(p.Z)+(top?p.Rise:-t*.7),zz);
         }
-        Rim(P(-x,open,z),P(x,open,z),P(xi,open,zi),P(-xi,open,zi));
-        Rim(P(x,open,-z),P(-x,open,-z),P(-xi,open,-zi),P(xi,open,-zi));
-        Rim(P(-x,open,-z),P(-x,open,z),P(-xi,open,zi),P(-xi,open,-zi));
-        Rim(P(x,open,z),P(x,open,-z),P(xi,open,-zi),P(xi,open,zi));
+        for(int i=0;i<outline.Length;i++)
+        {
+            int j=(i+1)%outline.Length;
+            Polygon(model,material,new[]{A(i,false,false),A(j,false,false),A(j,false,true),A(i,false,true)},uv);
+            Polygon(model,material,new[]{A(j,true,false),A(i,true,false),A(i,true,true),A(j,true,true)},uv);
+            Polygon(model,material,new[]{A(i,false,true),A(j,false,true),A(j,true,true),A(i,true,true)},uv,true);
+        }
     }
 
     private void Scene(Viewport3D view, string orientation)
     {
-        double w = _width.Value, h = _height.Value, d = _depth.Value, body = h * (1 - _lid.Value);
-        var materials = Faces.ToDictionary(n => n, n => Flat(new DrawingBrush(Surface(n)) { Stretch = Stretch.Fill }));
-        var inside = Flat(new SolidColorBrush(Color.FromRgb(36, 27, 47)));
-        var model = new Model3DGroup();
+        double w=_width.Value,h=_height.Value,d=_depth.Value;
+        double body=h*(1-_lid.Value);
+        double rearRise=Math.Min(h*.12,h*_lid.Value*.35);
+        double rear=body+rearRise;
+        const double gap=.006;
+        var materials=Faces.ToDictionary(n=>n,n=>Flat(new DrawingBrush(Surface(n)){Stretch=Stretch.Fill}));
+        var inside=materials["Interior"];
+        var model=new Model3DGroup();
         model.Children.Add(new AmbientLight(Colors.White));
-        Shell(model,w,d,0,body,materials["Front"],materials["Back"],materials["Left"],materials["Right"],
-            materials["Bottom"],inside,false,materials["Interior"]);
-        var top = new Model3DGroup();
-        Shell(top,w,d,body+.008,h+.008,materials["Lid front"],materials["Lid back"],materials["Lid left"],
-            materials["Lid right"],materials["Top"],inside,true,materials["Interior"]);
-        if (orientation == "Open")
-            top.Transform = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0), -_angle.Value),
-                0,body+.008,-d/2);
+        Shell(model,w,d,0,body,body,rear,
+            new[]{materials["Front"],materials["Back"],materials["Left"],materials["Right"]},
+            materials["Bottom"],inside,false);
+        Collar(model,w,d,body,rear,h,inside);
+        var top=new Model3DGroup();
+        Shell(top,w,d,body+gap,h+gap,body+gap,rear+gap,
+            new[]{materials["Lid front"],materials["Lid back"],materials["Lid left"],materials["Lid right"]},
+            materials["Top"],inside,true);
+        if(orientation=="Open")
+            top.Transform=new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0),-_angle.Value),
+                0,rear+gap,-d/2);
         model.Children.Add(top);
-        // Camera always faces the real front. Reverse changes the yaw, not the image.
-        double yaw = _yaw.Value * Math.PI / 180 * (orientation == "Reverse" ? -1 : 1);
-        double pitch = _pitch.Value * Math.PI / 180;
-        double radius = 10, targetY = h * .60;
-        var target = P(0,targetY,0);
-        var offset = new Vector3D(radius*Math.Sin(yaw)*Math.Cos(pitch),radius*Math.Sin(pitch),
+        // Reference Normal and Open show the left face; Reverse shows the right.
+        double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
+        double pitch=_pitch.Value*Math.PI/180;
+        double radius=10,targetY=h*(orientation=="Open"?.72:.50);
+        var target=P(0,targetY,0);
+        var offset=new Vector3D(radius*Math.Sin(yaw)*Math.Cos(pitch),radius*Math.Sin(pitch),
             radius*Math.Cos(yaw)*Math.Cos(pitch));
-        double span = Math.Max(w+d*.55, h+d*.8)*1.45 / _framing.Value;
-        view.Camera = new OrthographicCamera(target+offset,-offset,new Vector3D(0,1,0),span);
-        view.Children.Clear(); view.Children.Add(new ModelVisual3D { Content = model });
+        // Fit the actual projected geometry (including the opened lid), with a
+        // small margin. Preview and PNG export use exactly the same camera.
+        var forward=-offset; forward.Normalize();
+        var right=Vector3D.CrossProduct(forward,new Vector3D(0,1,0)); right.Normalize();
+        var up=Vector3D.CrossProduct(right,forward); up.Normalize();
+        var points=new List<Point3D>();
+        void Collect(Model3DGroup group,Transform3D? parent)
+        {
+            var transforms=new Transform3DGroup();
+            if(group.Transform!=null)transforms.Children.Add(group.Transform);
+            if(parent!=null)transforms.Children.Add(parent);
+            foreach(var child in group.Children)
+            {
+                if(child is Model3DGroup nested)Collect(nested,transforms);
+                else if(child is GeometryModel3D geo && geo.Geometry is MeshGeometry3D mesh)
+                    foreach(var p in mesh.Positions)points.Add(transforms.Transform(geo.Transform.Transform(p)));
+            }
+        }
+        Collect(model,null);
+        var origin=P(0,0,0);
+        double minX=points.Min(p=>Vector3D.DotProduct(p-origin,right)),maxX=points.Max(p=>Vector3D.DotProduct(p-origin,right));
+        double minY=points.Min(p=>Vector3D.DotProduct(p-origin,up)),maxY=points.Max(p=>Vector3D.DotProduct(p-origin,up));
+        target=origin+right*((minX+maxX)/2)+up*((minY+maxY)/2);
+        double span=Math.Max(maxX-minX,maxY-minY)*1.09/_framing.Value;
+        view.Camera=new OrthographicCamera(target+offset,-offset,new Vector3D(0,1,0),span);
+        view.Children.Clear();view.Children.Add(new ModelVisual3D{Content=model});
     }
     private void Refresh()
     {
