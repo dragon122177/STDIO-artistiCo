@@ -1397,6 +1397,23 @@ LIMIT 1;";
         return cmd.ExecuteNonQuery() > 0;
     }
 
+    public string[] ListCardNamesForBackupCleanup()
+    {
+        using var cmd=_connection.CreateCommand();
+        cmd.CommandText="SELECT DISTINCT name FROM card WHERE name IS NOT NULL";
+        var names=new List<string>();
+        using var reader=cmd.ExecuteReader();
+        while(reader.Read())names.Add(reader.GetString(0));
+        return names.ToArray();
+    }
+
+    public int ClearAllOfEditLayers()
+    {
+        using var cmd=_connection.CreateCommand();
+        cmd.CommandText="DELETE FROM user.of_edit_layer";
+        return cmd.ExecuteNonQuery();
+    }
+
     private static byte[] EncodePng(Image image)
     {
         using var ms = new MemoryStream();

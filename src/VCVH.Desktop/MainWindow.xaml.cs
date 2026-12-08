@@ -2539,7 +2539,7 @@ public partial class MainWindow : Window
             ReportOfActionResult(result, "Success — applied OF", includeRestartHint: true);
             if (result.Success)
             {
-                TrySavePendingAutoOfEditLayer(card);
+                ClearPendingAutoOfEditLayers();
                 _ofReplacementImagePath = null;
                 OfReplacementImage.Source = null;
                 ApplyOfPreviewLayout(hasReplacement: false);
@@ -2782,57 +2782,6 @@ public partial class MainWindow : Window
     {
         _pendingAutoOfEditLayers?.Dispose();
         _pendingAutoOfEditLayers = null;
-    }
-
-    /// <summary>
-    /// Persists Auto OF rembg subject/mask + Cover background into <c>user.db</c>
-    /// so Edit overframe… works after restart.
-    /// </summary>
-    private void TrySavePendingAutoOfEditLayer(CardRecord card)
-    {
-        if (_database is null || _pendingAutoOfEditLayers is null)
-            return;
-
-        try
-        {
-            var layers = _pendingAutoOfEditLayers;
-            var subjectScale = OverFrameAutoArtComposer.OverflowScale;
-            var (bgScale, panX, panY) = OverFrameAutoArtComposer.MatchBackgroundToSubject(
-                subjectScale,
-                subjectOffsetX: 0,
-                subjectOffsetY: 0,
-                layers.FrameStyle,
-                layers.Background.Width,
-                layers.Background.Height);
-
-            var state = new CustomOverframeStageState
-            {
-                FrameStyle = layers.FrameStyle.ToString(),
-                SubjectScale = subjectScale,
-                SubjectOffsetX = 0,
-                SubjectOffsetY = 0,
-                BackgroundScale = bgScale,
-                BackgroundOffsetX = panX,
-                BackgroundOffsetY = panY,
-                BackgroundIsCardArt = true,
-                SubjectIsFromCardArt = true
-            };
-
-            _database.SaveOfEditLayer(
-                card.Id,
-                state,
-                layers.Subject,
-                layers.Mask,
-                layers.Background);
-        }
-        catch
-        {
-            /* best-effort — Auto apply already succeeded */
-        }
-        finally
-        {
-            ClearPendingAutoOfEditLayers();
-        }
     }
 
     private void Cleanup()

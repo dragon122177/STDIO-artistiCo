@@ -201,17 +201,7 @@ public partial class CustomOverframeWindow : Window
                         out var fileMask,
                         out var fileBackground))
                 {
-                    try
-                    {
-                        _database?.SaveOfEditLayer(
-                            cardId, fileState, fileSubject, fileMask, fileBackground);
-                        _overFrameService.Backups.TryDeleteCustomOverframeStage(cardName);
-                    }
-                    catch
-                    {
-                        /* keep in-memory load even if migrate fails */
-                    }
-
+                    // Legacy layers are read in memory only; do not duplicate them into user.db.
                     return (Ok: true, State: (CustomOverframeStageState?)fileState,
                         Subject: fileSubject, Mask: fileMask, Background: fileBackground);
                 }
@@ -310,20 +300,6 @@ public partial class CustomOverframeWindow : Window
                 SubjectAutoRadio.IsChecked = true;
             else if (_subjectSource is not null)
                 SubjectManualRadio.IsChecked = true;
-
-            if (upscaledLegacy512)
-            {
-                try
-                {
-                    // Persist 1024-class layers so reopen skips Real-ESRGAN next time.
-                    _database?.SaveOfEditLayer(
-                        cardId, stage, _subjectSource, _subjectMask, _backgroundSource);
-                }
-                catch
-                {
-                    /* in-memory edit still works if persist fails */
-                }
-            }
 
             if (_subjectSource is not null && _subjectMask is not null)
             {
@@ -1815,15 +1791,6 @@ public partial class CustomOverframeWindow : Window
                 return;
             }
 
-            try
-            {
-                SaveEditableStage();
-            }
-            catch
-            {
-                /* best-effort stage snapshot for reopen-edit */
-            }
-
             DialogResult = true;
             Close();
         }
@@ -1840,51 +1807,6 @@ public partial class CustomOverframeWindow : Window
         finally
         {
             SetBusy(false);
-        }
-    }
-
-    private void SaveEditableStage()
-    {
-        if (_database is null)
-            return;
-
-        var frameStyle = GetSelectedFrameStyle();
-        var state = new CustomOverframeStageState
-        {
-            FrameStyle = frameStyle.ToString(),
-            SubjectScale = _subjectScale,
-            SubjectFit = _subjectFit,
-            SubjectOffsetX = _offsetX,
-            SubjectOffsetY = _offsetY,
-            BackgroundScale = _backgroundScale,
-            BackgroundOffsetX = _backgroundOffsetX,
-            BackgroundOffsetY = _backgroundOffsetY,
-            BackgroundIsCardArt = _backgroundIsCardArt,
-            SubjectIsFromCardArt = _subjectIsFromCardArt,
-            BackgroundStretch = _stretchBackground,
-            CustomLore = _customLore,
-            LoreColor = _loreColor,
-            LoreOpacity = _loreOpacity,
-            LorePng = _lorePng,
-            FrameAppearance = _frameAppearance,
-            FrameTexturePng = _frameTexturePng
-        };
-
-        _database.SaveOfEditLayer(
-            _card.Id,
-            state,
-            _subjectSource,
-            _subjectMask,
-            _backgroundSource);
-
-        // Drop any legacy folder stage so Tools backups stay clean.
-        try
-        {
-            _overFrameService.Backups.TryDeleteCustomOverframeStage(_card.Name);
-        }
-        catch
-        {
-            /* best-effort */
         }
     }
 

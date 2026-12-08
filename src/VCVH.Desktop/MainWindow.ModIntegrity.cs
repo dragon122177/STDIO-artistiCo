@@ -70,15 +70,23 @@ public partial class MainWindow
     private async void ToolsCompactIntegritySources_Click(object sender,RoutedEventArgs e)
     {
         if(_uiBusyDepth!=0||_accessoryEditing||string.IsNullOrWhiteSpace(GamePathBox.Text))return;
-        if(MessageBox.Show(this,"Remove ALL generated copies of applied standard card and accessory artwork, including the latest? Original game backups, installed game files, integrity records and unknown files are preserved. Applied artwork will not be recoverable from this history.",
+        if(MessageBox.Show(this,"Delete generated copies of modified cards, accessories and Overframes, including saved editable layers? Export any artwork you want to keep first. Original backups, themes, manual projects, exports and installed game files remain unchanged. Automatic re-apply after a game patch may no longer be possible.",
             "Keep original backups only",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         string player=GamePathBox.Text;
         SetUiBusy(true);
         try
         {
-            int count=await Task.Run(()=>IntegrityRegistries(player).Sum(r=>r.CompactSavedSources()));
-            Status($"Removed {count:N0} generated artwork copies. Original backups unchanged.");
-            MessageBox.Show(this,$"Removed {count:N0} generated artwork copies. Unknown files and original backups were retained.",
+            var database=_database??throw new InvalidOperationException("Open the card catalog first.");
+            var names=database.ListCardNamesForBackupCleanup();
+            var result=await Task.Run(()=>
+            {
+                int copies=IntegrityRegistries(player).Sum(r=>r.CompactSavedSources());
+                var of=new BackupService(_backupRoot).RemoveGeneratedOverframeCopies(names);
+                return (copies,of.Applied,of.Stages);
+            });
+            int layers=database.ClearAllOfEditLayers();
+            Status($"Removed {result.copies+result.Applied:N0} artwork copies, {result.Stages:N0} stage folders, {layers:N0} database layers.");
+            MessageBox.Show(this,$"Removed {result.copies+result.Applied:N0} artwork copies, {result.Stages:N0} legacy stage folders and {layers:N0} database layers. Original backups and unknown files retained. Database free pages can be reused.",
                 "Saved artwork cleanup",MessageBoxButton.OK,MessageBoxImage.Information);
         }
         catch(Exception ex){MessageBox.Show(this,ex.Message,"Cleanup unavailable",MessageBoxButton.OK,MessageBoxImage.Warning);}

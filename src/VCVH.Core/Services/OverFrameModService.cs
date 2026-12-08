@@ -127,14 +127,11 @@ public sealed class OverFrameModService : IDisposable
                 overframeBaseId: baseArtId,
                 bundleId: card.Bundle);
 
-            try
-            {
-                _backupService.SaveAppliedOverFramePng(card.Name, replacementImagePath);
-            }
-            catch
-            {
-                /* best-effort canvas snapshot for post-patch restore */
-            }
+            // The installed bundle is the only automatic copy of the modification.
+            // Original bundle backups and transaction rollback remain independent.
+            try { database?.ClearOfEditLayer(card.Id); } catch { /* live apply already succeeded */ }
+            _backupService.TryDeleteAppliedOverFrameBackup(card.Name);
+            _backupService.TryDeleteCustomOverframeStage(card.Name);
 
             var msg =
                 $"Applied over-frame for '{card.DisplayName}' ({info.Width}x{info.Height}, RGBA32) and registered gate ({artId},{baseArtId}). " +
@@ -229,7 +226,6 @@ public sealed class OverFrameModService : IDisposable
                 overframeBaseId: baseArtId,
                 bundleId: card.Bundle);
 
-            TrySnapshotLiveAppliedOverFrame(playerDataPath, card);
 
             return OverFrameResult.Ok(
                 $"Enabled over-frame gate for '{card.DisplayName}' ({artId},{baseArtId}) without changing texture. " +
@@ -726,8 +722,7 @@ public sealed class OverFrameModService : IDisposable
                     case OverFrameOrphanDetector.FixKind.VCVHDbInGate:
                         database.SetVCVHOverframe(
                             card.Id, applied: true, overframeBaseId: baseArtId, bundleId: card.Bundle);
-                        TrySnapshotLiveAppliedOverFrame(playerDataPath, card);
-                        fixedCount++;
+                                    fixedCount++;
                         break;
 
                     case OverFrameOrphanDetector.FixKind.GateAndVCVHDb:
@@ -735,8 +730,7 @@ public sealed class OverFrameModService : IDisposable
                         gate.Add(artId, baseArtId);
                         database.SetVCVHOverframe(
                             card.Id, applied: true, overframeBaseId: baseArtId, bundleId: card.Bundle);
-                        TrySnapshotLiveAppliedOverFrame(playerDataPath, card);
-                        gateDirty = true;
+                                    gateDirty = true;
                         gateUpdated++;
                         fixedCount++;
                         // Persist gate after each add so a mid-run crash keeps prior merges.
@@ -904,7 +898,7 @@ public sealed class OverFrameModService : IDisposable
     }
 
     /// <summary>
-    /// Prefer applied OF PNG backup; else OF-sized extract from card bundle backup.
+    /// Legacy applied OF PNG only; original backups are not modified artwork.
     /// Pre-OF <c>*-overframe.png</c> is illustration-only and cannot re-apply OF alone.
     /// </summary>
     private string? ResolveAppliedOverFrameImageForRestore(
@@ -918,49 +912,8 @@ public sealed class OverFrameModService : IDisposable
         if (File.Exists(applied) && IsOverFrameSizedPng(applied))
             return applied;
 
-        var bundleBackup = _backupService.GetBundleBackupPath(card.Bundle);
-        if (File.Exists(bundleBackup))
-        {
-            try
-            {
-                var info = _bundleService.ReadTextureInfo(bundleBackup);
-                if (info.Width == OverFrameConstants.Width && info.Height == OverFrameConstants.Height)
-                {
-                    tempExtractPath = Path.Combine(
-                        VCVH.Core.Data.PortableStorage.TempDirectory,
-                        $"floowan-of-restore-{card.Id}-{Guid.NewGuid():N}.png");
-                    _bundleService.ExtractTexturePng(bundleBackup, tempExtractPath);
-                    if (IsOverFrameSizedPng(tempExtractPath))
-                    {
-                        warning =
-                            $"{card.DisplayName}: reconstructed OF from bundle backup (no applied PNG)";
-                        return tempExtractPath;
-                    }
-
-                    try { File.Delete(tempExtractPath); } catch { /* ignore */ }
-                    tempExtractPath = null;
-                }
-            }
-            catch
-            {
-                if (tempExtractPath is not null)
-                {
-                    try { File.Delete(tempExtractPath); } catch { /* ignore */ }
-                    tempExtractPath = null;
-                }
-            }
-        }
-
-        var originalArt = _backupService.GetOverFrameTextureBackupPath(card.Name);
-        if (File.Exists(originalArt))
-        {
-            warning =
-                $"{card.DisplayName}: only pre-OF *-overframe.png found (not applied canvas); skip. Re-apply OF manually or keep applied-overframe backups.";
-            return null;
-        }
-
-        warning =
-            $"{card.DisplayName}: no applied OF PNG / OF-sized live art / OF-sized bundle backup";
+        // Never confuse an original bundle with the user's modified artwork.
+        warning = $"{card.DisplayName}: no saved applied artwork. Import your exported mod or apply it manually.";
         return null;
     }
 
@@ -974,35 +927,6 @@ public sealed class OverFrameModService : IDisposable
         catch
         {
             return false;
-        }
-    }
-
-    private void TrySnapshotLiveAppliedOverFrame(string playerDataPath, CardRecord card)
-    {
-        if (_backupService.HasAppliedOverFrameBackup(card.Name))
-            return;
-
-        try
-        {
-            var bundlePath = BundlePathResolver.ResolveExistingBundlePath(playerDataPath, card.Bundle);
-            var info = _bundleService.ReadTextureInfo(bundlePath);
-            if (info.Width != OverFrameConstants.Width || info.Height != OverFrameConstants.Height)
-                return;
-
-            var temp = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-of-snap-{Guid.NewGuid():N}.png");
-            try
-            {
-                _bundleService.ExtractTexturePng(bundlePath, temp);
-                _backupService.SaveAppliedOverFramePng(card.Name, temp);
-            }
-            finally
-            {
-                try { if (File.Exists(temp)) File.Delete(temp); } catch { /* ignore */ }
-            }
-        }
-        catch
-        {
-            /* best effort */
         }
     }
 
@@ -1429,11 +1353,11 @@ public sealed class OverFrameModService : IDisposable
             try
             {
                 var bundleBackup = _backupService.GetBundleBackupPath(card.Bundle);
-                // Live first when not OF — bundle backup is often pre–Card Art vanilla.
-                if (!card.IsOverframe)
-                    _bundleService.ExtractTexturePng(liveBundlePath, temp);
-                else if (File.Exists(bundleBackup))
+                // Use the existing original bundle, not an already replaced illustration.
+                if (File.Exists(bundleBackup))
                     _bundleService.ExtractTexturePng(bundleBackup, temp);
+                else if (!card.IsOverframe)
+                    _bundleService.ExtractTexturePng(liveBundlePath, temp);
                 else
                     return;
 

@@ -201,6 +201,8 @@ public sealed class BackupService
             return false;
         try
         {
+            if(!VCVH.Core.Data.StorageInventory.IsSafeDirectory(Path.GetDirectoryName(path)!)||
+                (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return false;
             File.Delete(path);
             return true;
         }
@@ -220,13 +222,36 @@ public sealed class BackupService
             return false;
         try
         {
-            Directory.Delete(dir, recursive: true);
+            if(!VCVH.Core.Data.StorageInventory.IsSafeDirectory(dir))return false;
+            var allowed=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"stage.json","subject.png","subject-mask.png","background.png"};
+            var entries=Directory.GetFileSystemEntries(dir);
+            if(!File.Exists(Path.Combine(dir,"stage.json"))||entries.Any(p=>!File.Exists(p)||
+                (File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0||!allowed.Contains(Path.GetFileName(p))))return false;
+            foreach(var p in entries)File.Delete(p);
+            Directory.Delete(dir);
             return true;
         }
         catch
         {
             return false;
         }
+    }
+
+    public (int Applied,int Stages) RemoveGeneratedOverframeCopies(IEnumerable<string> cardNames)
+    {
+        string cards=Path.Combine(_root,"cards");
+        if(!VCVH.Core.Data.StorageInventory.IsSafeDirectory(cards))return (0,0);
+        var names=cardNames.Distinct(StringComparer.Ordinal).ToArray();
+        var originals=names.SelectMany(n=>new[]{GetTextureBackupPath(n),GetOverFrameTextureBackupPath(n)})
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int applied=0,stages=0;
+        foreach(string name in names)
+        {
+            string path=GetAppliedOverFrameBackupPath(name);
+            if(!originals.Contains(path)&&TryDeleteAppliedOverFrameBackup(name))applied++;
+            if(TryDeleteCustomOverframeStage(name))stages++;
+        }
+        return (applied,stages);
     }
 
     private static void DisposeLoaded(

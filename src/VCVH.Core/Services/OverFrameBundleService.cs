@@ -558,41 +558,7 @@ public sealed class OverFrameBundleService : IDisposable
                 throw new InvalidOperationException(gate.Message);
         }
 
-        if (entry.HasEditLayer && entry.EditLayer is not null)
-            RestoreEditLayer(database, card.Id, entry.EditLayer, extractRoot);
-    }
-
-    private static void RestoreEditLayer(
-        CardDatabase database,
-        int cardId,
-        OverFrameBundleLayerEntry layer,
-        string extractRoot)
-    {
-        Image<Rgba32>? subject = null;
-        Image<L8>? mask = null;
-        Image<Rgba32>? background = null;
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(layer.SubjectPng) && !string.IsNullOrWhiteSpace(layer.SubjectMaskPng))
-            {
-                subject = SafeImage.Load<Rgba32>(ResolvePackPath(extractRoot, layer.SubjectPng));
-                mask = SafeImage.Load<L8>(ResolvePackPath(extractRoot, layer.SubjectMaskPng));
-            }
-
-            if (!string.IsNullOrWhiteSpace(layer.BackgroundPng))
-                background = SafeImage.Load<Rgba32>(ResolvePackPath(extractRoot, layer.BackgroundPng));
-
-            if (subject is null && mask is null && background is null)
-                return;
-
-            database.SaveOfEditLayer(cardId, layer.ToStageState(), subject, mask, background);
-        }
-        finally
-        {
-            subject?.Dispose();
-            mask?.Dispose();
-            background?.Dispose();
-        }
+        // The imported pack remains the user's editable source; do not persist a duplicate layer.
     }
 
     private static string ResolvePackPath(string extractRoot, string relative)

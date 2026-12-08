@@ -92,7 +92,7 @@ public sealed class CardArtModService : IDisposable
                     if (!File.Exists(textureBackup))
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(textureBackup)!);
-                        _bundleService.ExtractTexturePng(bundlePath, textureBackup);
+                        _bundleService.ExtractTexturePng(backupPath ?? bundlePath, textureBackup);
                         backupCreated = true;
                     }
                 }

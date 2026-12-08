@@ -198,7 +198,10 @@ internal sealed class DeckCaseStudioWindow : Window
             Child = new Viewbox { Child = _preview, Stretch = Stretch.Uniform }, Padding = new Thickness(8) });
         root.Children.Add(panel); Content = root;
         _previewTimer.Tick+=(_,_)=>{_previewTimer.Stop();Refresh();};
-        Loaded+=(_,_)=>{_autosaveActive=true;_autosaveTimer.Start();};
+        var autoRecovery=new CheckBox{Content="Automatic recovery / Recuperacion automatica (optional)",IsChecked=false,Margin=new Thickness(0,4,0,4)};
+        bottom.Children.Insert(1,autoRecovery);
+        autoRecovery.Checked+=(_,_)=>{_autosaveActive=true;_needsAutosave=true;_autosaveTimer.Start();};
+        autoRecovery.Unchecked+=(_,_)=>{_autosaveActive=false;_autosaveTimer.Stop();};
         _autosaveTimer.Tick+=(_,_)=>TryAutosave();
         Closing+=(_,e)=>
         {
