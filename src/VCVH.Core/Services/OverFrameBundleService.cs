@@ -233,7 +233,7 @@ public sealed class OverFrameBundleService : IDisposable
         if (cards.Count == 0)
             return OverFrameBundleExportResult.Fail("None of the selected cards were found in the catalog.");
 
-        var staging = Path.Combine(Path.GetTempPath(), "floowan-of-bundle-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, "floowan-of-bundle-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         var exported = 0;
         var skipped = 0;
@@ -371,7 +371,7 @@ public sealed class OverFrameBundleService : IDisposable
         if (selected.Count == 0)
             return OverFrameBundleImportResult.Fail("None of the selected cards are in this bundle.");
 
-        var extractRoot = Path.Combine(Path.GetTempPath(), "floowan-of-import-" + Guid.NewGuid().ToString("N"));
+        var extractRoot = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, "floowan-of-import-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(extractRoot);
         var imported = 0;
         var failed = 0;

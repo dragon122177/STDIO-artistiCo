@@ -114,7 +114,7 @@ public sealed class AccessoryEditService
             ExecuteTargets(playerPath,targets,null,backupRoot,progress);
             return;
         }
-        string stage=Path.Combine(Path.GetTempPath(),"vcvh-case-input-"+Guid.NewGuid().ToString("N"));
+        string stage=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-case-input-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         try
         {

@@ -41,9 +41,7 @@ public sealed class AutoOverFrameArtService : IDisposable
     public AutoOverFrameArtService(string? modelDirectory = null, HttpClient? httpClient = null)
     {
         modelDirectory ??= Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VCVH",
-            "models");
+            AppContext.BaseDirectory, "models");
         _modelPath = Path.Combine(modelDirectory, ModelName);
         _httpClient = httpClient ?? new HttpClient();
         // RemBG weights live in models/; Real-ESRGAN in models/realesrgan/; SAM 3 cutout in models/sam3cutout/.

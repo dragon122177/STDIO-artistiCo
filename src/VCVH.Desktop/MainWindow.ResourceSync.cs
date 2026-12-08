@@ -12,7 +12,7 @@ public partial class MainWindow
     private CancellationTokenSource? _resourceSyncCancel;
     private string _lastSyncReport="No sync performed this session.";
     private void CancelResourceSync_Click(object sender,RoutedEventArgs e){_resourceSyncCancel?.Cancel();CancelResourceSyncButton.IsEnabled=false;Status("Cancelling scan at the next safe checkpoint…");}
-    private static string CardIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","CardCatalogCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
+    private static string CardIndexPath(string player)=>Path.Combine(AppContext.BaseDirectory,"cache","CardCatalogCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
 
     private async void SyncAllResources_Click(object sender,RoutedEventArgs e)
     {

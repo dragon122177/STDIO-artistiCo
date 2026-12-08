@@ -73,8 +73,8 @@ public sealed class TextAssetBundleService : IDisposable
             var dirIndex = FindDirectoryIndex(bundleInst, assetsInst);
             bundleInst.file.BlockAndDirInfo.DirectoryInfos[dirIndex].SetNewData(assetsInst.file);
 
-            tempUncompressed = Path.Combine(Path.GetTempPath(), $"floowan-text-{Guid.NewGuid():N}.bundle");
-            tempPacked = Path.Combine(Path.GetTempPath(), $"floowan-text-{Guid.NewGuid():N}.lz4");
+            tempUncompressed = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-text-{Guid.NewGuid():N}.bundle");
+            tempPacked = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-text-{Guid.NewGuid():N}.lz4");
 
             using (var writer = new AssetsFileWriter(tempUncompressed))
                 bundleInst.file.Write(writer);

@@ -19,7 +19,7 @@ public sealed class BackupService
 
     public BackupService(string? rootDirectory = null)
     {
-        _root = rootDirectory ?? Path.Combine(Directory.GetCurrentDirectory(), "backups");
+        _root = rootDirectory ?? Path.Combine(AppContext.BaseDirectory, "backups");
     }
 
     public string RootDirectory => _root;

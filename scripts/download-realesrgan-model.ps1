@@ -6,7 +6,7 @@
 #   pwsh -File scripts/download-realesrgan-model.ps1 -ModelDirectory "D:\models\floowan-realesrgan"
 
 param(
-    [string]$ModelDirectory = $(Join-Path $env:LOCALAPPDATA "VCVH\models\realesrgan")
+    [string]$ModelDirectory = $(Join-Path (Split-Path -Parent $PSScriptRoot) "models\realesrgan")
 )
 
 $ErrorActionPreference = "Stop"

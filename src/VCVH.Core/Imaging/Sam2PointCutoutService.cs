@@ -75,9 +75,7 @@ public sealed class Sam2PointCutoutService : IDisposable
     public Sam2PointCutoutService(string? modelDirectory = null, HttpClient? httpClient = null)
     {
         modelDirectory ??= Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VCVH",
-            "models",
+            AppContext.BaseDirectory, "models",
             "sam2");
         _modelDirectory = modelDirectory;
         _encoderPath = Path.Combine(_modelDirectory, EncoderFileName);
@@ -85,9 +83,7 @@ public sealed class Sam2PointCutoutService : IDisposable
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         var modelsRoot = Path.GetDirectoryName(_modelDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                          ?? Path.Combine(
-                             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                             "VCVH",
-                             "models");
+                             AppContext.BaseDirectory, "models");
         _artUpscale = new ArtUpscaleService(Path.Combine(modelsRoot, "realesrgan"));
         _edgeMatte = new Sam3CutoutService(Path.Combine(modelsRoot, "sam3cutout"), _httpClient);
     }

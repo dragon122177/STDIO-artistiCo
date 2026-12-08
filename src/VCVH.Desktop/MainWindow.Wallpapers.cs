@@ -40,7 +40,7 @@ public partial class MainWindow
         WallpaperExtractButton.IsEnabled=WallpaperEditButton.IsEnabled=WallpaperZipButton.IsEnabled=WallpaperRestoreButton.IsEnabled=WallpaperQueueButton.IsEnabled=false;
         WallpaperStatus.Text="Find wallpapers in the selected installation.";
     }
-    private string WallpaperIndexPath(string player)=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","WallpaperCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
+    private string WallpaperIndexPath(string player)=>Path.Combine(AppContext.BaseDirectory,"cache","WallpaperCache","v1-"+AccessoryEditService.InstallationKey(player)+".json");
 
     private async Task EnsureWallpaperCatalogAsync()
     {
@@ -169,7 +169,7 @@ public partial class MainWindow
     private static BitmapSource ReadWallpaperPreview(string player,WallpaperTexture item,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        string temp=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-preview-"+Guid.NewGuid().ToString("N")+".png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-wallpaper-preview-"+Guid.NewGuid().ToString("N")+".png");
         try
         {
             WallpaperPack.Extract(player,item,temp);token.ThrowIfCancellationRequested();
@@ -280,7 +280,7 @@ public partial class MainWindow
         var open=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp",CheckFileExists=true};
         if(Directory.Exists(WallpaperExtractionRoot))open.InitialDirectory=WallpaperExtractionRoot;
         if(open.ShowDialog(this)!=true)return;
-        string temp=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-edit-"+Guid.NewGuid().ToString("N")+".png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-wallpaper-edit-"+Guid.NewGuid().ToString("N")+".png");
         try
         {
             using var source=ImageReinterpretation.Load(open.FileName);

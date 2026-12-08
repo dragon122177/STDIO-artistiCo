@@ -309,7 +309,7 @@ public partial class MainWindow
         StopCutinPreview();
         CutinInstallButton.IsEnabled = false;
         var options = new VideoCutinOptions { Start = start, End = end };
-        var workRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VCVH", "cutin-work", "app");
+        var workRoot = Path.Combine(AppContext.BaseDirectory, "cutin-work", "app");
         var workDir = Path.Combine(workRoot, $"{card.Id}-{DateTime.Now:yyyyMMdd-HHmmss}");
         var name = card.DisplayName;
         var progress = new Progress<string>(Status);
@@ -701,7 +701,7 @@ public partial class MainWindow
             var r = await Task.Run(() =>
             {
                 var inst = CreateCutinInstaller(gamePath, encoder);
-                var work = Path.Combine(Path.GetTempPath(), "floowan-cutin-import-" + Guid.NewGuid().ToString("N"));
+                var work = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, "floowan-cutin-import-" + Guid.NewGuid().ToString("N"));
                 try
                 {
                     foreach (var c in selected)

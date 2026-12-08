@@ -20,7 +20,7 @@ public partial class MainWindow
     private BackgroundFileStamp? _backgroundStamp;
     private string? _backgroundLoadedPath;
     private bool _backgroundVerified;
-    private string BackgroundCachePath(string player)=>BackgroundPreviewCache.PathFor(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","BackgroundCache"),player);
+    private string BackgroundCachePath(string player)=>BackgroundPreviewCache.PathFor(Path.Combine(AppContext.BaseDirectory,"cache","BackgroundCache"),player);
 
     private void InvalidateBackground()
     {
@@ -175,7 +175,7 @@ public partial class MainWindow
     {
         if(_backgroundEditing||_backgroundLoading||_uiBusyDepth>0||_background is null||
             (BackgroundLibraryBox.SelectedItem as BackgroundChoice)?.Path is not string path)return;
-        string temp=Path.Combine(Path.GetTempPath(),"vcvh-background-"+Guid.NewGuid().ToString("N")+".png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-background-"+Guid.NewGuid().ToString("N")+".png");
         try
         {
             using var pixels=BackgroundLibrary.Load(path);

@@ -8,6 +8,12 @@ namespace VCVH.Core.Tests;
 public sealed class BackupServiceTests
 {
     [Fact]
+    public void DefaultBackupRootIsBesideExecutable()
+    {
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory,"backups"),new BackupService().RootDirectory);
+    }
+
+    [Fact]
     public void OverFrameTextureBackupPath_UsesDistinctSlug()
     {
         var root = Path.Combine(Path.GetTempPath(), "floowan-backup-tests-" + Guid.NewGuid().ToString("N"));

@@ -6,7 +6,7 @@
 #   pwsh -File scripts/download-sam2-models.ps1 -ModelDirectory "D:\models\floowan-sam2"
 
 param(
-    [string]$ModelDirectory = $(Join-Path $env:LOCALAPPDATA "VCVH\models\sam2")
+    [string]$ModelDirectory = $(Join-Path (Split-Path -Parent $PSScriptRoot) "models\sam2")
 )
 
 $ErrorActionPreference = "Stop"

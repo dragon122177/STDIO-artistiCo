@@ -22,7 +22,7 @@ Commands
   verify                       deep offline checks of the installed bundles
   remove --card ID | --all     uninstall (restores the original game files when nothing is left)
 
-State lives in %LOCALAPPDATA%\\VCVH\\cutins (registry.json, pristine/ backups, content/<id>/).
+State lives in cutins beside the project root (registry.json, pristine/ backups, content/<id>/).
 Every write starts from pristine copies of the two shared game files (CardIndividualData,
 manifest_tcg). If the game changed one of them since we last wrote it (an update), the new file
 becomes the pristine copy before the cut-ins are re-applied. Close the game before running.
@@ -46,7 +46,7 @@ from PIL import Image as _PILImage
 _PILImage.MAX_IMAGE_PIXELS = None   # video cut-in sheets are ~125 MP (11544x10840) on purpose
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA_DIR = os.environ.get("FLOOWAN_CUTIN_DATA") or os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "VCVH", "cutins")
+DATA_DIR = os.environ.get("FLOOWAN_CUTIN_DATA") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "cutins")
 REGISTRY = os.path.join(DATA_DIR, "registry.json")
 
 TABLE_PATH = "Duel/ScriptableObject/CardIndividualData"

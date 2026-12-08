@@ -905,13 +905,13 @@
               <DockPanel>
                 <TextBlock x:Name="ToolsOnnxHeader" DockPanel.Dock="Top" Text="ONNX models" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ToolsOnnxHelpText" DockPanel.Dock="Top"
-                           Text="First-use downloads for rembg (isnet-anime), Real-ESRGAN upscale, and SAM 2 live under %LOCALAPPDATA%\VCVH\models\. Open the folder to inspect or free disk space."
+                           Text="First-use downloads for rembg (isnet-anime), Real-ESRGAN upscale, and SAM 2 live under models/ (program folder). Open the folder to inspect or free disk space."
                            Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
                   <Button x:Name="ToolsOpenModelsDirButton" Content="Open models directory"
                           Click="ToolsOpenModelsDirectory_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
-                          ToolTip="Opens %LOCALAPPDATA%\VCVH\models\ in Explorer (creates it if missing)."/>
+                          ToolTip="Opens models/ (program folder) in Explorer (creates it if missing)."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsModelsStatusText"
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>

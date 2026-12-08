@@ -284,7 +284,7 @@ internal static class BundleIo
     /// <summary>Write a modified bundle uncompressed, then return it packed with LZ4 (like the game's bundles).</summary>
     public static byte[] SavePacked(BundleFileInstance bundle)
     {
-        var unc = Path.Combine(Path.GetTempPath(), $"floowan-cutin-{Guid.NewGuid():N}.bundle");
+        var unc = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-cutin-{Guid.NewGuid():N}.bundle");
         try
         {
             using (var w = new AssetsFileWriter(unc))

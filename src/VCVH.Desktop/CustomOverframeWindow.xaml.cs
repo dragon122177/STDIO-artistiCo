@@ -397,7 +397,7 @@ public partial class CustomOverframeWindow : Window
         try
         {
             temp = Path.Combine(
-                Path.GetTempPath(),
+                VCVH.Core.Data.PortableStorage.TempDirectory,
                 $"floowan-custom-of-current-{Guid.NewGuid():N}.png");
             var gamePath = _gamePath;
             var card = _card;
@@ -907,7 +907,7 @@ public partial class CustomOverframeWindow : Window
         {
             StatusText.Text = loadingStatus;
             liveTemp = Path.Combine(
-                Path.GetTempPath(),
+                VCVH.Core.Data.PortableStorage.TempDirectory,
                 $"floowan-custom-of-bg-{Guid.NewGuid():N}.png");
             var outputPath = liveTemp;
             await ExportIllustrationForEditingAsync(outputPath);
@@ -1034,7 +1034,7 @@ public partial class CustomOverframeWindow : Window
         try
         {
             liveTemp = Path.Combine(
-                Path.GetTempPath(),
+                VCVH.Core.Data.PortableStorage.TempDirectory,
                 $"floowan-custom-of-sam2-{Guid.NewGuid():N}.png");
 
             var selectionMask = ResolveSamExistingSelectionMask(out derivedSelectionMask);
@@ -1373,7 +1373,7 @@ public partial class CustomOverframeWindow : Window
         {
             ResetSubjectPlacement();
             liveTemp = Path.Combine(
-                Path.GetTempPath(),
+                VCVH.Core.Data.PortableStorage.TempDirectory,
                 $"floowan-custom-of-live-{Guid.NewGuid():N}.png");
             StatusText.Text = "Extracting card art…";
             var outputPath = liveTemp;
@@ -1540,7 +1540,7 @@ public partial class CustomOverframeWindow : Window
 
         CleanupComposedTemp();
         _composedTempPath = Path.Combine(
-            Path.GetTempPath(),
+            VCVH.Core.Data.PortableStorage.TempDirectory,
             $"floowan-custom-of-{Guid.NewGuid():N}.png");
 
         var outputPath = _composedTempPath;

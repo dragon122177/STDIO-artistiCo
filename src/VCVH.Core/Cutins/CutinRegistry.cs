@@ -33,7 +33,7 @@ public sealed class CutinRegistry
     public static string DefaultDataDir =>
         Environment.GetEnvironmentVariable("FLOOWAN_CUTIN_DATA") is { Length: > 0 } env
             ? env
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VCVH", "cutins");
+            : Path.Combine(AppContext.BaseDirectory, "cutins");
 
     public string DataDir { get; }
     public string RegistryPath => Path.Combine(DataDir, "registry.json");

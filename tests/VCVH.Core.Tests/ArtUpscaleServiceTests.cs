@@ -74,9 +74,7 @@ public class ArtUpscaleServiceTests
     public void UpscaleRgbToTarget_RunsWhenLocalModelPresent()
     {
         var modelDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VCVH",
-            "models",
+            AppContext.BaseDirectory, "models",
             "realesrgan");
         var modelPath = Path.Combine(modelDir, ArtUpscaleService.ModelName);
         if (!File.Exists(modelPath))

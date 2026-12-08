@@ -8,7 +8,7 @@ internal static class StartupDiagnostic
     {
         try
         {
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VCVH", "logs");
+            var root = Path.Combine(AppContext.BaseDirectory, "logs");
             Directory.CreateDirectory(root);
             var path = Path.Combine(root, "startup-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".log");
             File.WriteAllText(path, DateTimeOffset.UtcNow + "\n" + exception);

@@ -70,7 +70,7 @@ public static class WallpaperPack
             if(image.Frames.Count!=1||image.Width!=item.Width||image.Height!=item.Height)
                 throw new InvalidDataException("Prepared PNG must have the native dimensions.");
         var hash=InstalledModIntegrity.Hash(path);
-        string folder=Path.Combine(Path.GetTempPath(),"vcvh-wallpaper-"+Guid.NewGuid().ToString("N"));
+        string folder=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-wallpaper-"+Guid.NewGuid().ToString("N"));
         string temporary=Path.GetFullPath(output)+"."+Guid.NewGuid().ToString("N")+".tmp";
         Directory.CreateDirectory(folder);
         try

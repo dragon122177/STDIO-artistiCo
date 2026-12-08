@@ -152,8 +152,8 @@ public sealed class CardArtBundleService : IDisposable
             texInfo.SetNewData(baseField);
             bundleInst.file.BlockAndDirInfo.DirectoryInfos[0].SetNewData(assetsInst.file);
 
-            tempUncompressed = Path.Combine(Path.GetTempPath(), $"floowan-{Guid.NewGuid():N}.bundle");
-            tempPacked = Path.Combine(Path.GetTempPath(), $"floowan-{Guid.NewGuid():N}.lz4");
+            tempUncompressed = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-{Guid.NewGuid():N}.bundle");
+            tempPacked = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-{Guid.NewGuid():N}.lz4");
 
             using (var writer = new AssetsFileWriter(tempUncompressed))
                 bundleInst.file.Write(writer);

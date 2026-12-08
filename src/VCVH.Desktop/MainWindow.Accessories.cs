@@ -42,7 +42,7 @@ public partial class MainWindow
     private string AccessoryIndexPath(string path)
     {
         string key=AccessoryEditService.InstallationKey(path);
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","AccessoryCache","v3-"+key+".json");
+        return Path.Combine(AppContext.BaseDirectory,"cache","AccessoryCache","v3-"+key+".json");
     }
 
     private void DisplayAccessoryGroups(IReadOnlyList<AccessoryGroup> groups,string path)
@@ -149,7 +149,7 @@ public partial class MainWindow
         var target=group.Textures.OrderByDescending(x=>x.Width).First();
         using var cts=new CancellationTokenSource();
         _accessoryPreviewCancellation=cts;
-        string temp=Path.Combine(Path.GetTempPath(),$"vcvh-accessory-{Guid.NewGuid():N}.png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,$"vcvh-accessory-{Guid.NewGuid():N}.png");
         bool acquired=false;
         try
         {
@@ -193,7 +193,7 @@ public partial class MainWindow
         if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group)return;
         var dialog=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.webp;*.bmp",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
-        string temp=Path.Combine(Path.GetTempPath(),$"vcvh-framing-{Guid.NewGuid():N}.png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,$"vcvh-framing-{Guid.NewGuid():N}.png");
         try
         {
             var targets=AccessoryEditService.ValidateGroup(group);
@@ -223,7 +223,7 @@ public partial class MainWindow
     {
         string player=GamePathBox.Text;
         string backup=Path.Combine(new VCVH.Core.Backup.BackupService().RootDirectory,"accessories");
-        string folder=Path.Combine(Path.GetTempPath(),"vcvh-case-slots-"+Guid.NewGuid().ToString("N"));
+        string folder=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-case-slots-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var images=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         try
@@ -275,8 +275,8 @@ public partial class MainWindow
     {
         if(_accessoryEditing||_accessoryScan is not null||AccessoryList.SelectedItem is not AccessoryGroup group||
             !group.Category.StartsWith("Sleeve ",StringComparison.Ordinal))return;
-        string temp=Path.Combine(Path.GetTempPath(),$"vcvh-sleeve-frame-{Guid.NewGuid():N}.png");
-        string raw=Path.Combine(Path.GetTempPath(),$"vcvh-sleeve-source-{Guid.NewGuid():N}.png");
+        string temp=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,$"vcvh-sleeve-frame-{Guid.NewGuid():N}.png");
+        string raw=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,$"vcvh-sleeve-source-{Guid.NewGuid():N}.png");
         try
         {
             var target=AccessoryEditService.ValidateGroup(group).Single();
@@ -332,13 +332,13 @@ public partial class MainWindow
         var catalog=_accessories.ToArray();
         try{CardCaseExtractionService.Plan(group,catalog);}
         catch(Exception ex){AccessoryStatusText.Text="Full extraction unavailable: "+ex.Message;return;}
-        var dialog=new OpenFolderDialog{Title="Choose destination for the full card case set",Multiselect=false};
-        if(dialog.ShowDialog(this)!=true)return;
+        string destination=Path.Combine(AppContext.BaseDirectory,"exports","original-deck-cases");
+        Directory.CreateDirectory(destination);
         SetUiBusy(true);
         try
         {
             var progress=new Progress<string>(s=>{AccessoryStatusText.Text=s;Status(s);});
-            string folder=await Task.Run(()=>CardCaseExtractionService.Extract(player,group,catalog,dialog.FolderName,progress));
+            string folder=await Task.Run(()=>CardCaseExtractionService.Extract(player,group,catalog,destination,progress));
             AccessoryStatusText.Text="Extracted 7 native PNGs, README and template information: "+folder;
             Status(AccessoryStatusText.Text);
             if(MessageBox.Show(this,"All seven textures extracted.\nOpen the folder now?\n\n"+folder,"Studio Art",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes)

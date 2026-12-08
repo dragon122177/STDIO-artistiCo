@@ -14,7 +14,7 @@ namespace VCVH.Desktop;
 
 public sealed class PersonalThemeVisuals
 {
-    internal static string Root=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","Appearance");
+    internal static string Root=>Path.Combine(AppContext.BaseDirectory, "Appearance");
     internal static string LibraryPath=>Path.Combine(Root,"themes.json");
     internal static string Assets=>Path.Combine(Root,"theme-assets");
     private readonly Dictionary<string,BitmapSource> _images=new(StringComparer.Ordinal);

@@ -15,7 +15,7 @@ public partial class CustomOverframeWindow
             "Recover the visible illustration as one movable layer? A finished composition cannot restore its separate original layers. Outside-frame artwork and pixels hidden by the frame or lore cannot be reconstructed. The installed file stays unchanged until Apply.",
             "Recover artwork", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         SetBusy(true);
-        var temp = Path.Combine(Path.GetTempPath(), $"vcvh-recover-{Guid.NewGuid():N}.png");
+        var temp = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"vcvh-recover-{Guid.NewGuid():N}.png");
         try
         {
             var style = GetSelectedFrameStyle();
@@ -56,7 +56,7 @@ public partial class CustomOverframeWindow
             "Reset the editable draft and use the original illustration backup, if available? This does not restore or change any installed files. Your saved composition remains until Apply.",
             "Reset editor", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         SetBusy(true);
-        var temp = Path.Combine(Path.GetTempPath(), $"vcvh-reset-{Guid.NewGuid():N}.png");
+        var temp = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"vcvh-reset-{Guid.NewGuid():N}.png");
         try
         {
             // This resolver requires clean illustration art and does not fall back to a flattened canvas.

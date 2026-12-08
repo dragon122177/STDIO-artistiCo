@@ -85,7 +85,7 @@ public sealed class OverFrameModService : IDisposable
                 database,
                 out cardBackup);
 
-            liveRollback = Path.Combine(Path.GetTempPath(), $"vcvh-apply-{Guid.NewGuid():N}.bundle");
+            liveRollback = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"vcvh-apply-{Guid.NewGuid():N}.bundle");
             File.Copy(cardBundlePath, liveRollback, overwrite: false);
 
             // Per-apply rollback snapshot of the live gate (includes all prior OF registrations).
@@ -360,7 +360,7 @@ public sealed class OverFrameModService : IDisposable
             removed |= TryRemoveLegacyPkGateEntry(gate, card.Id, artId, database);
 
             // Preserve the exact live files before any writes, not an old shared gate.
-            recovery = Path.Combine(Path.GetTempPath(), $"vcvh-restore-{Guid.NewGuid():N}");
+            recovery = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"vcvh-restore-{Guid.NewGuid():N}");
             Directory.CreateDirectory(recovery);
             File.Copy(cardPath, Path.Combine(recovery, "card.bundle"));
             File.Copy(gatePath, Path.Combine(recovery, "registration.bundle"));
@@ -927,7 +927,7 @@ public sealed class OverFrameModService : IDisposable
                 if (info.Width == OverFrameConstants.Width && info.Height == OverFrameConstants.Height)
                 {
                     tempExtractPath = Path.Combine(
-                        Path.GetTempPath(),
+                        VCVH.Core.Data.PortableStorage.TempDirectory,
                         $"floowan-of-restore-{card.Id}-{Guid.NewGuid():N}.png");
                     _bundleService.ExtractTexturePng(bundleBackup, tempExtractPath);
                     if (IsOverFrameSizedPng(tempExtractPath))
@@ -989,7 +989,7 @@ public sealed class OverFrameModService : IDisposable
             if (info.Width != OverFrameConstants.Width || info.Height != OverFrameConstants.Height)
                 return;
 
-            var temp = Path.Combine(Path.GetTempPath(), $"floowan-of-snap-{Guid.NewGuid():N}.png");
+            var temp = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, $"floowan-of-snap-{Guid.NewGuid():N}.png");
             try
             {
                 _bundleService.ExtractTexturePng(bundlePath, temp);

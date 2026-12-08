@@ -76,9 +76,7 @@ public sealed class Sam3CutoutService : IDisposable
     public Sam3CutoutService(string? modelDirectory = null, HttpClient? httpClient = null)
     {
         _modelDirectory = modelDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VCVH",
-            "models",
+            AppContext.BaseDirectory, "models",
             "sam3cutout");
         _ownsHttpClient = httpClient is null;
         _httpClient = httpClient ?? new HttpClient();

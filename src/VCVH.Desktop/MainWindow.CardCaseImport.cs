@@ -26,7 +26,7 @@ public partial class MainWindow
             var plan=CardCaseExtractionService.Plan(group,catalog);
             if(!restore)
             {
-                var dialog=new OpenFolderDialog{Title="Select the edited card case folder",Multiselect=false};
+                var dialog=new OpenFolderDialog{Title="Select the edited card case folder",Multiselect=false,InitialDirectory=Path.Combine(AppContext.BaseDirectory,"exports","deck-cases")};
                 if(dialog.ShowDialog(this)!=true)return;
                 folder=dialog.FolderName;
                 var paths=CardCaseImportService.Validate(plan,folder);

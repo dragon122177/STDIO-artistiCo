@@ -1,0 +1,5 @@
+# Portable storage (0.5.31.12)
+
+Application-owned backups, models, caches, appearance, cutins, logs and temporary working files are rooted beside the executable. Deck case projects and exports are written to fixed local directories. Existing external projects can still be opened explicitly. User-selected exports in other modules and explicitly configured paths remain under user control. The game installation is separate.
+
+Existing files in `%LOCALAPPDATA%/VCVH` and accidental backup directories are not automatically moved or deleted. Close the app before importing them. Copy missing files only into the corresponding folders beside the executable (cache folders go under `cache`, models under `models`, Appearance under `Appearance`, cutins under `cutins`, original backup trees under `backups`). Do not overwrite any existing original backup. If duplicate paths have different content, retain both copies for review rather than assuming either one is pristine. This also avoids copying large model weights unexpectedly during startup.

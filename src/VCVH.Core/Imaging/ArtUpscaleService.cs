@@ -62,9 +62,7 @@ public sealed class ArtUpscaleService : IDisposable
     public ArtUpscaleService(string? modelDirectory = null, HttpClient? httpClient = null, bool preferGpu = false)
     {
         modelDirectory ??= Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VCVH",
-            "models",
+            AppContext.BaseDirectory, "models",
             "realesrgan");
         _modelPath = Path.Combine(modelDirectory, ModelName);
         _preferGpu = preferGpu;

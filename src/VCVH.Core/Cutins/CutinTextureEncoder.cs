@@ -24,7 +24,7 @@ public sealed class TexconvBc7Encoder : ICutinTextureEncoder
 
     public EncodedTexture EncodeBc7(string pngPath, CancellationToken cancellationToken = default)
     {
-        var tmp = Path.Combine(Path.GetTempPath(), "floowan-texconv-" + Guid.NewGuid().ToString("N"));
+        var tmp = Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory, "floowan-texconv-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
         try
         {
@@ -83,7 +83,7 @@ public static class TexconvProvider
     public const string Sha256 = "dcfdec10244e02cf5037fba089c55fb7e1326b1c8181742d77d15fa5cb5eef06";
 
     public static string DownloadPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VCVH", "tools", $"texconv-{Version}.exe");
+        AppContext.BaseDirectory, "tools", $"texconv-{Version}.exe");
 
     /// <summary>tools\texconv.exe beside the app (if shipped), else the downloaded copy.</summary>
     public static string? FindExisting()

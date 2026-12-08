@@ -13,7 +13,7 @@ namespace VCVH.Desktop;
 public partial class MainWindow
 {
     private bool _applicationBackgroundBusy;
-    private static string ApplicationBackgroundPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VCVH","Appearance","background.png");
+    private static string ApplicationBackgroundPath=>Path.Combine(AppContext.BaseDirectory, "Appearance","background.png");
     private static BitmapSource ReadApplicationBackground(string path)
     {
         var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;

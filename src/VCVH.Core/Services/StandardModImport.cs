@@ -54,7 +54,7 @@ public sealed class StandardModImport : IDisposable
         string cardBackupRoot,string accessoryBackupRoot,string wallpaperBackupRoot,IProgress<string>? progress=null)
     {
         if(!GamePathLocator.IsValidGamePath(player,out var error))throw new InvalidDataException(error);
-        string stage=Path.Combine(Path.GetTempPath(),"vcvh-standard-import-"+Guid.NewGuid().ToString("N"));
+        string stage=Path.Combine(VCVH.Core.Data.PortableStorage.TempDirectory,"vcvh-standard-import-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         var plan=new StandardModImport(player,stage);
         try

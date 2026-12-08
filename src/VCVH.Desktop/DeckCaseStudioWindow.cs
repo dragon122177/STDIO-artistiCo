@@ -61,8 +61,8 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly CheckBox _moldings = new() { Content = "Molded borders / Molduras", IsChecked = true };
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
-        _width = Slider(.8, 2, 1.25), _height = Slider(1, 2.5, 1.86), _depth = Slider(.35, 1.5, .74),
-        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 31), _pitch = Slider(5, 45, 17),
+        _width = Slider(.8, 2, 1.40), _height = Slider(1, 2.5, 1.80), _depth = Slider(.35, 1.5, 1.10),
+        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 31), _pitch = Slider(5, 45, 13),
         _angle = Slider(0, 160, 105), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
@@ -79,7 +79,7 @@ internal sealed class DeckCaseStudioWindow : Window
         Background = owner.Background; Foreground = owner.Foreground;
         foreach (var face in _faces.Values) face.Color = "#612B86";
         _faces["Lid front"].Text = "DUELIST\nCARD CASE"; _faces["Lid front"].TextSize = .28;
-        _faces["Interior"].Color = "#473054";
+        _faces["Interior"].Color = "#473054"; _faces["Interior"].Fit = 1;
         var root = new DockPanel { Margin = new Thickness(12) };
         var bottom = new StackPanel();
         var actions = new WrapPanel();
@@ -87,6 +87,7 @@ internal sealed class DeckCaseStudioWindow : Window
         AddButton(actions, "Export surface PNGs…", ExportFaces);
         AddButton(actions, "Save project…", SaveProject);
         AddButton(actions, "Open project…", OpenProject);
+        AddButton(actions, "Open storage / Archivos", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppContext.BaseDirectory){UseShellExecute=true}));
         if (_plan != null) AddButton(actions, "Export 7 native PNGs…", () => Export(true));
         bottom.Children.Add(actions); bottom.Children.Add(_status);
         DockPanel.SetDock(bottom, Dock.Bottom); root.Children.Add(bottom);
@@ -156,8 +157,8 @@ internal sealed class DeckCaseStudioWindow : Window
         _loading=true;
         try
         {
-            _width.Value=1.25; _height.Value=1.86; _depth.Value=.74;
-            _lid.Value=.40; _yaw.Value=31; _pitch.Value=17;
+            _width.Value=1.40; _height.Value=1.80; _depth.Value=1.10;
+            _lid.Value=.40; _yaw.Value=31; _pitch.Value=13;
             _angle.Value=105; _framing.Value=1; _moldings.IsChecked=true;
         }
         finally { _loading=false; }
@@ -390,6 +391,32 @@ internal sealed class DeckCaseStudioWindow : Window
         }
     }
 
+    // One continuous atlas for the concave inner lid. Its perimeter
+    // folds down the four walls; its center covers the main panel.
+    private static void InteriorLid(Model3DGroup model,Material artwork,Point3D[] opening,Point3D[] cap)
+    {
+        double x=opening.Max(p=>Math.Abs(p.X)),z=opening.Max(p=>Math.Abs(p.Z));
+        var mesh=new MeshGeometry3D();
+        Point UV(Point3D p,double inset)=>new(.5+(1-2*inset)*p.X/(2*x),.5-(1-2*inset)*p.Z/(2*z));
+        void Add(Point3D[] pts,Point[] uv)
+        {
+            int offset=mesh.Positions.Count;
+            for(int i=0;i<pts.Length;i++){mesh.Positions.Add(pts[i]);mesh.TextureCoordinates.Add(uv[i]);}
+            for(int i=1;i+1<pts.Length;i++){mesh.TriangleIndices.Add(offset);mesh.TriangleIndices.Add(offset+i);mesh.TriangleIndices.Add(offset+i+1);}
+        }
+        const double inset=.10;
+        var reversed=cap.Reverse().ToArray();
+        Add(reversed,reversed.Select(p=>UV(p,inset)).ToArray());
+        for(int i=0;i<opening.Length;i++)
+        {
+            int j=(i+1)%opening.Length;
+            Add(new[]{opening[j],opening[i],cap[i],cap[j]},
+                new[]{UV(opening[j],0),UV(opening[i],0),UV(cap[i],inset),UV(cap[j],inset)});
+        }
+        mesh.Freeze();
+        model.Children.Add(new GeometryModel3D(mesh,artwork));
+    }
+
     // A small raised frame follows the actual sloped face. Its four strips
     // leave the center clear for artwork; the inner ridge provides depth.
     private static void PanelFrame(Model3DGroup model,Point3D[] lo,Point3D[] hi,
@@ -426,9 +453,9 @@ internal sealed class DeckCaseStudioWindow : Window
         Material[] edgeDark,Material cap,Material inside,Material interiorArtwork,Material rim,
         bool lid,bool moldings)
     {
-        double t=Math.Min(.055,Math.Min(w,d)*.075);
-        double radius=Math.Min(.10,Math.Min(w,d)*.115);
-        double roll=Math.Min(.065,Math.Min(w,d)*.075);
+        double t=Math.Min(.075,Math.Min(w,d)*.085);
+        double radius=Math.Min(.078,Math.Min(w,d)*.095);
+        double roll=Math.Min(.052,Math.Min(w,d)*.060);
         double Seam(double z)=>seamFront+(seamBack-seamFront)*(.5-z/d);
         double capY=lid?high:low,sign=lid?1:-1;
         // Thick rounded top/bottom transition. The main panel is exactly one
@@ -452,9 +479,12 @@ internal sealed class DeckCaseStudioWindow : Window
             previous=next;
         }
         Cap(model,cap,previous,w,d,lid);
-        if(lid)Band(model,insideSeam,insideCap,plain,plain,true);
-        else Band(model,insideCap,insideSeam,plain,plain,true);
-        Cap(model,lid?interiorArtwork:inside,insideCap,w,d,!lid);
+        if(lid)InteriorLid(model,interiorArtwork,insideSeam,insideCap);
+        else
+        {
+            Band(model,insideCap,insideSeam,plain,plain,true);
+            Cap(model,inside,insideCap,w,d,true);
+        }
         Rim(model,rim,seam,insideSeam);
         if(moldings)
         {
@@ -468,11 +498,11 @@ internal sealed class DeckCaseStudioWindow : Window
     private static void Collar(Model3DGroup model,double w,double d,double seamFront,double seamBack,
         double h,Material outside,Material inside,Material rim)
     {
-        double t=Math.Min(.055,Math.Min(w,d)*.075);
+        double t=Math.Min(.075,Math.Min(w,d)*.085);
         double x=w/2-t*1.12,z=d/2-t*1.12;
         double b=Math.Min(.06,Math.Min(x,z)*.20);
         double rise=Math.Min(Math.Min(h*.17,Math.Min(w,d)*.27),Math.Max(.005,(h-seamBack-t)*.80));
-        double wall=Math.Min(.032,t*.65);
+        double wall=Math.Min(.044,t*.65);
         double Seam(double zz)=>seamFront+(seamBack-seamFront)*(.5-zz/d);
         var outline=new (double X,double Z,double Rise)[]{
             (-x+b,z,rise),(-x*.69,z,rise),(-x*.56,z,rise*.22),
@@ -505,7 +535,7 @@ internal sealed class DeckCaseStudioWindow : Window
         // Only the lid's inside panel carries the Interior artwork. Narrow
         // rims, collar segments and inner walls use its base color, not
         // independent copies of the artwork.
-        var inside=Tone(_faces["Interior"].Color,.80);
+        var inside=Tone(_faces["Interior"].Color,.61);
         var rim=Tone(_faces["Interior"].Color,1.22);
         var collar=Tone(_faces["Interior"].Color,1.02);
         Material[] Tones(string[] names,double factor)=>names.Select(n=>Tone(_faces[n].Color,factor)).ToArray();
@@ -527,7 +557,7 @@ internal sealed class DeckCaseStudioWindow : Window
         model.Children.Add(top);
         // Reference Normal and Open show the left face; Reverse shows the right.
         double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
-        double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?12:0))*Math.PI/180;
+        double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?7:0))*Math.PI/180;
         double radius=10,targetY=h*(orientation=="Open"?.72:.50);
         var target=P(0,targetY,0);
         var offset=new Vector3D(radius*Math.Sin(yaw)*Math.Cos(pitch),radius*Math.Sin(pitch),
@@ -634,6 +664,8 @@ internal sealed class DeckCaseStudioWindow : Window
             CollectTextured((Model3DGroup)((ModelVisual3D)testView.Children[0]).Content);
             if(textured.Count!=Faces.Length || textured.GroupBy(g=>g.Material).Any(g=>g.Count()!=1))
                 throw new InvalidDataException("Expected exactly one artwork mesh per surface.");
+            if(textured.All(g=>g.Geometry is not MeshGeometry3D mesh || mesh.Positions.Count<=ArcLength*4))
+                throw new InvalidDataException("Interior artwork must cover the lid panel and walls in one atlas.");
             var normal = studio.Render("Normal", 256);
             var reverse = studio.Render("Reverse", 256);
             var open = studio.Render("Open", 256);
@@ -651,9 +683,15 @@ internal sealed class DeckCaseStudioWindow : Window
         using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap)); encoder.Save(output);
     }
+    private static string LocalFolder(string group,string category)
+    {
+        string path=Path.Combine(AppContext.BaseDirectory,group,category);
+        Directory.CreateDirectory(path);
+        return path;
+    }
     private string? Parent(string title)
     {
-        var dialog = new OpenFolderDialog { Title=title, Multiselect=false };
+        var dialog = new OpenFolderDialog { Title=title, Multiselect=false, InitialDirectory=LocalFolder("projects","deck-cases") };
         return dialog.ShowDialog(this)==true ? dialog.FolderName : null;
     }
     private static string NewPath(string parent, string name)
@@ -672,8 +710,7 @@ internal sealed class DeckCaseStudioWindow : Window
     }
     private void Export(bool native)
     {
-        var parent=Parent("Choose a folder for new PNGs");
-        if(parent is null)return;
+        var parent=LocalFolder("exports", "deck-cases");
         if(native && _plan is null)throw new InvalidOperationException("Select a complete native case first.");
         int size=(int)(_resolution.SelectedItem??1024);
         WriteFolder(parent,native?"CardCase_Studio_"+_plan!.Id:"DeckCase_PNGs",stage=>
@@ -702,7 +739,7 @@ internal sealed class DeckCaseStudioWindow : Window
     }
     private void ExportFaces()
     {
-        var parent=Parent("Choose a folder for surface artwork"); if(parent is null)return;
+        var parent=LocalFolder("exports", "deck-cases");
         int size=(int)(_resolution.SelectedItem??1024);
         WriteFolder(parent,"DeckCase_Surfaces",stage=>
         {
@@ -711,12 +748,12 @@ internal sealed class DeckCaseStudioWindow : Window
     }
     private void SaveProject()
     {
-        var parent=Parent("Choose a folder for a new editable project"); if(parent is null)return;
+        var parent=LocalFolder("projects", "deck-cases");
         WriteFolder(parent,"DeckCase_Project",stage=>
         {
             foreach(string name in Faces)
                 if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-            var state=new StudioSettings(1,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+            var state=new StudioSettings(2,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
                 _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
                     f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true);
             File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
@@ -734,7 +771,7 @@ internal sealed class DeckCaseStudioWindow : Window
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
-        if(s is null||s.Version!=1||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
+        if(s is null||s.Version is not (1 or 2)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
         var staged=new Dictionary<string,Face>();
         foreach(string n in Faces)
         {
