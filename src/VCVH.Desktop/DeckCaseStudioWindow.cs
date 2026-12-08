@@ -50,7 +50,22 @@ internal sealed class DeckCaseStudioWindow : Window
     public sealed record FaceSettings(string Name, string Color, string Text, int Fit, double Zoom,
         double X, double Y, double TextSize, double TextY, bool HasImage);
     public sealed record StudioSettings(int Version, double Width, double Height, double Depth,
-        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true);
+        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null);
+    public sealed record LightingSettings(bool Enabled, int ShellFinish, int ArtworkFinish,
+        double Intensity, double Ambient, double Azimuth, double Elevation, double Fill, double Rim,
+        double Gloss, double Grain, bool ExportNativeLit);
+    private sealed record Finish(string Name,double Specular,double Power,double Grain,int Pattern,bool Metallic=false);
+    private static readonly Finish[] Finishes =
+    {
+        new("Matte plastic / Plastico mate",.07,18,.20,0),
+        new("Satin plastic / Satinado",.23,35,.12,0),
+        new("Glossy lacquer / Lacado brillante",.65,105,.03,0),
+        new("Polished metal / Metal pulido",.80,150,.02,0,true),
+        new("Brushed metal / Metal cepillado",.43,52,.65,1,true),
+        new("Leather / Cuero",.10,12,.85,2),
+        new("Fine fabric / Tela fina",.04,10,.90,3),
+        new("Ceramic / Ceramica",.40,78,.08,0)
+    };
 
     private readonly Dictionary<string, Face> _faces = Faces.ToDictionary(x => x, _ => new Face());
     private readonly CardCaseExtractionPlan? _plan;
@@ -59,6 +74,12 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly ComboBox _face = new(), _fit = new(), _view = new(), _resolution = new();
     private readonly TextBox _color = new(), _text = new();
     private readonly CheckBox _moldings = new() { Content = "Molded borders / Molduras", IsChecked = true };
+    private readonly CheckBox _lighting = new() { Content = "Studio lighting / Iluminacion 3D", IsChecked = false },
+        _nativeLit = new() { Content = "Use lighting in 7 native PNGs / Exportar con luz", IsChecked = true };
+    private readonly ComboBox _shellFinish=new(),_artFinish=new();
+    private readonly Slider _lightIntensity=Slider(0,1.5,.75),_ambient=Slider(.10,1,.62),
+        _lightAzimuth=Slider(-180,180,-35),_lightElevation=Slider(5,85,45),
+        _fill=Slider(0,.8,.20),_rim=Slider(0,.8,.18),_gloss=Slider(0,1,.55),_grain=Slider(0,1,0);
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
         _width = Slider(.8, 2, 1.40), _height = Slider(1, 2.5, 1.80), _depth = Slider(.35, 1.5, 1.10),
@@ -115,6 +136,24 @@ internal sealed class DeckCaseStudioWindow : Window
         Field(settings, "Text size", _textSize); Field(settings, "Text vertical position", _textY);
         settings.Children.Add(new Separator());
         settings.Children.Add(_moldings);
+        var lightingPanel=new StackPanel();
+        lightingPanel.Children.Add(_lighting);
+        foreach(var finish in Finishes){_shellFinish.Items.Add(finish.Name);_artFinish.Items.Add(finish.Name);}
+        _shellFinish.SelectedIndex=1;_artFinish.SelectedIndex=0;
+        Field(lightingPanel,"Shell material / Carcasa",_shellFinish);
+        Field(lightingPanel,"Artwork finish / Ilustraciones",_artFinish);
+        Field(lightingPanel,"Key intensity / Intensidad",_lightIntensity);
+        Field(lightingPanel,"Ambient / Ambiente",_ambient);
+        Field(lightingPanel,"Light direction / Direccion",_lightAzimuth);
+        Field(lightingPanel,"Light height / Altura",_lightElevation);
+        Field(lightingPanel,"Fill / Relleno",_fill);
+        Field(lightingPanel,"Rim / Contraluz",_rim);
+        Field(lightingPanel,"Gloss / Brillo",_gloss);
+        Field(lightingPanel,"Microtexture / Microtextura",_grain);
+        lightingPanel.Children.Add(_nativeLit);
+        AddButton(lightingPanel,"Reset light / Restablecer luz",ResetLighting);
+        settings.Children.Add(new Expander{Header="Lighting & materials / Luz y materiales",Content=lightingPanel,IsExpanded=true});
+        settings.Children.Add(new Separator());
         AddButton(settings, "Reference proportions / Proporciones", ResetGeometry);
         Field(settings, "Box width", _width); Field(settings, "Box height", _height);
         Field(settings, "Box depth", _depth); Field(settings, "Lid height", _lid);
@@ -128,7 +167,7 @@ internal sealed class DeckCaseStudioWindow : Window
         foreach (var s in new[] { "Normal", "Reverse", "Open" }) _view.Items.Add(s);
         _view.SelectedIndex = 0;
         Field(header, "Preview / Vista previa", _view);
-        header.Children.Add(new TextBlock { Text = "One shared model. Flat unlit artwork. Transparent PNG export.\n" +
+        header.Children.Add(new TextBlock { Text = "One shared model. Optional studio lighting and materials. Transparent PNG export.\n" +
             "Rounded molded shell, recessed panels and deep hollow lid. Reference-inspired cameras; native alignment remains approximate.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         DockPanel.SetDock(header, Dock.Top); right.Children.Add(header);
@@ -140,6 +179,10 @@ internal sealed class DeckCaseStudioWindow : Window
         _view.SelectionChanged += (_, _) => Refresh();
         _moldings.Checked += (_, _) => Refresh();
         _moldings.Unchecked += (_, _) => Refresh();
+        _lighting.Checked+=(_,_)=>Refresh();_lighting.Unchecked+=(_,_)=>Refresh();
+        _shellFinish.SelectionChanged+=(_,_)=>Refresh();_artFinish.SelectionChanged+=(_,_)=>Refresh();
+        foreach(var slider in new[]{_lightIntensity,_ambient,_lightAzimuth,_lightElevation,_fill,_rim,_gloss,_grain})
+            slider.ValueChanged+=(_,_)=>Refresh();
         _color.TextChanged += (_, _) => EditFace();
         _text.TextChanged += (_, _) => EditFace();
         foreach (var slider in new[] { _zoom, _x, _y, _textSize, _textY })
@@ -162,6 +205,33 @@ internal sealed class DeckCaseStudioWindow : Window
             _angle.Value=105; _framing.Value=1; _moldings.IsChecked=true;
         }
         finally { _loading=false; }
+        Refresh();
+    }
+
+    private LightingSettings CaptureLighting()=>new(_lighting.IsChecked==true,Math.Max(0,_shellFinish.SelectedIndex),
+        Math.Max(0,_artFinish.SelectedIndex),_lightIntensity.Value,_ambient.Value,_lightAzimuth.Value,
+        _lightElevation.Value,_fill.Value,_rim.Value,_gloss.Value,_grain.Value,_nativeLit.IsChecked==true);
+    private static LightingSettings DefaultLighting()=>new(false,1,0,.75,.62,-35,45,.20,.18,.55,0,true);
+    private void ValidateLighting(LightingSettings l)
+    {
+        if(l.ShellFinish<0||l.ShellFinish>=Finishes.Length||l.ArtworkFinish<0||l.ArtworkFinish>=Finishes.Length)
+            throw new InvalidDataException("Unknown material preset.");
+        foreach(var p in new[]{(_lightIntensity,l.Intensity),(_ambient,l.Ambient),(_lightAzimuth,l.Azimuth),
+            (_lightElevation,l.Elevation),(_fill,l.Fill),(_rim,l.Rim),(_gloss,l.Gloss),(_grain,l.Grain)})
+            Bounded(p.Item2,p.Item1);
+    }
+    private void ApplyLighting(LightingSettings l)
+    {
+        _lighting.IsChecked=l.Enabled;_shellFinish.SelectedIndex=l.ShellFinish;_artFinish.SelectedIndex=l.ArtworkFinish;
+        _lightIntensity.Value=l.Intensity;_ambient.Value=l.Ambient;_lightAzimuth.Value=l.Azimuth;
+        _lightElevation.Value=l.Elevation;_fill.Value=l.Fill;_rim.Value=l.Rim;_gloss.Value=l.Gloss;
+        _grain.Value=l.Grain;_nativeLit.IsChecked=l.ExportNativeLit;
+    }
+    private void ResetLighting()
+    {
+        _loading=true;
+        try{ApplyLighting(DefaultLighting() with { Enabled=true });}
+        finally{_loading=false;}
         Refresh();
     }
 
@@ -524,7 +594,102 @@ internal sealed class DeckCaseStudioWindow : Window
         }
     }
 
-    private void Scene(Viewport3D view, string orientation)
+    // These are WPF diffuse/specular approximations, not a PBR shader.
+    // A single material group per surface keeps UV mapping and artwork intact.
+    private static DrawingBrush Microtexture(Finish finish,double strength)
+    {
+        var tile=new DrawingGroup();
+        using(var dc=tile.Open())
+        {
+            dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,48,48));
+            var random=new Random(781);
+            double alpha=Math.Clamp(strength*finish.Grain,0,1)*.18;
+            var dark=new SolidColorBrush(Color.FromArgb((byte)(alpha*255),0,0,0));
+            var light=new SolidColorBrush(Color.FromArgb((byte)(alpha*160),255,255,255));
+            if(finish.Pattern==1)
+            {
+                for(int i=0;i<24;i++)
+                {
+                    double y=i*2;
+                    dc.DrawLine(new Pen(i%3==0?light:dark,.38),new Point(0,y),new Point(48,y));
+                }
+            }
+            else if(finish.Pattern==3)
+            {
+                for(int i=0;i<12;i++)
+                {
+                    double p=i*4;
+                    dc.DrawLine(new Pen(dark,.65),new Point(p,0),new Point(p,48));
+                    dc.DrawLine(new Pen(light,.55),new Point(0,p),new Point(48,p));
+                }
+            }
+            else
+            {
+                for(int i=0;i<(finish.Pattern==2?160:95);i++)
+                {
+                    double x=random.NextDouble()*48,y=random.NextDouble()*48;
+                    double radius=finish.Pattern==2?.65+random.NextDouble()*.7:.25+random.NextDouble()*.30;
+                    dc.DrawEllipse(i%3==0?light:dark,null,new Point(x,y),radius,radius*.75);
+                }
+            }
+        }
+        tile.Freeze();
+        var brush=new DrawingBrush(tile){TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,
+            Viewport=new Rect(0,0,.12,.12),Stretch=Stretch.Fill};
+        brush.Freeze();return brush;
+    }
+    private static Material Finished(Material original,Finish finish,LightingSettings settings)
+    {
+        if(original is not DiffuseMaterial diffuse)return original;
+        var group=new MaterialGroup();
+        group.Children.Add(diffuse);
+        // Overlay is diffuse, low-opacity, deterministic and does not alter source pixels.
+        if(settings.Grain>0&&finish.Grain>0)
+            group.Children.Add(new DiffuseMaterial(Microtexture(finish,settings.Grain)));
+        double amount=Math.Clamp(finish.Specular*settings.Gloss*1.35,0,.85);
+        if(amount>0)
+        {
+            var tint=finish.Metallic&&diffuse.Brush is SolidColorBrush solid
+                ? Color.FromRgb((byte)((solid.Color.R+255)/2),(byte)((solid.Color.G+255)/2),(byte)((solid.Color.B+255)/2))
+                : Colors.White;
+            var highlight=new SolidColorBrush(tint){Opacity=amount};
+            group.Children.Add(new SpecularMaterial(highlight,finish.Power));
+        }
+        group.Freeze();return group;
+    }
+    private static Color LightColor(double amount)
+    {
+        float n=(float)Math.Clamp(amount,0,1);
+        return Color.FromScRgb(1,n,n,n);
+    }
+    private static void Illuminate(Model3DGroup model,LightingSettings l)
+    {
+        model.Children.Add(new AmbientLight(LightColor(l.Ambient)));
+        double a=l.Azimuth*Math.PI/180,e=l.Elevation*Math.PI/180;
+        var key=new Vector3D(-Math.Sin(a)*Math.Cos(e),-Math.Sin(e),-Math.Cos(a)*Math.Cos(e));
+        model.Children.Add(new DirectionalLight(LightColor(l.Intensity/1.5),key));
+        model.Children.Add(new DirectionalLight(LightColor(l.Fill),new Vector3D(-key.X,-.35,-.80)));
+        model.Children.Add(new DirectionalLight(LightColor(l.Rim),new Vector3D(.45,-.6,.85)));
+        var cache=new Dictionary<Material,Material>();
+        Material Convert(Material m)
+        {
+            if(cache.TryGetValue(m,out var finished))return finished;
+            int index=m is DiffuseMaterial dm&&dm.Brush is DrawingBrush?l.ArtworkFinish:l.ShellFinish;
+            finished=Finished(m,Finishes[index],l);cache[m]=finished;return finished;
+        }
+        void Visit(Model3DGroup group)
+        {
+            foreach(var child in group.Children)
+                if(child is Model3DGroup nested)Visit(nested);
+                else if(child is GeometryModel3D geo)
+                {
+                    if(geo.Material!=null)geo.Material=Convert(geo.Material);
+                    if(geo.BackMaterial!=null)geo.BackMaterial=Convert(geo.BackMaterial);
+                }
+        }
+        Visit(model);
+    }
+    private void Scene(Viewport3D view, string orientation, bool? lightingOverride=null)
     {
         double w=_width.Value,h=_height.Value,d=_depth.Value;
         double body=h*(1-_lid.Value);
@@ -542,7 +707,9 @@ internal sealed class DeckCaseStudioWindow : Window
         var bodyNames=new[]{"Front","Back","Left","Right"};
         var lidNames=new[]{"Lid front","Lid back","Lid left","Lid right"};
         var model=new Model3DGroup();
-        model.Children.Add(new AmbientLight(Colors.White));
+        var lighting=CaptureLighting();
+        bool lit=lightingOverride??lighting.Enabled;
+        if(!lit)model.Children.Add(new AmbientLight(Colors.White));
         Shell(model,w,d,0,body,body,rear,bodyNames.Select(n=>materials[n]).ToArray(),
             Tones(bodyNames,.94),Tones(bodyNames,1.25),Tones(bodyNames,.64),
             materials["Bottom"],inside,materials["Interior"],rim,false,_moldings.IsChecked==true);
@@ -555,6 +722,7 @@ internal sealed class DeckCaseStudioWindow : Window
             top.Transform=new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0),-_angle.Value),
                 0,rear+gap,-d/2);
         model.Children.Add(top);
+        if(lit)Illuminate(model,lighting);
         // Reference Normal and Open show the left face; Reverse shows the right.
         double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
         double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?7:0))*Math.PI/180;
@@ -614,10 +782,10 @@ internal sealed class DeckCaseStudioWindow : Window
         var bmp = new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bmp.Render(visual); bmp.Freeze(); return bmp;
     }
-    private BitmapSource Render(string orientation, int size)
+    private BitmapSource Render(string orientation, int size, bool? lightingOverride=null)
     {
         var viewport = new Viewport3D { Width = size, Height = size, ClipToBounds = true };
-        Scene(viewport, orientation);
+        Scene(viewport, orientation, lightingOverride);
         viewport.Measure(new Size(size,size)); viewport.Arrange(new Rect(0,0,size,size)); viewport.UpdateLayout();
         var bitmap = new RenderTargetBitmap(size,size,96,96,PixelFormats.Pbgra32);
         bitmap.Render(viewport);
@@ -652,7 +820,7 @@ internal sealed class DeckCaseStudioWindow : Window
             // Each material with a DrawingBrush belongs to a single polygon,
             // including the artwork on the inside of the lid.
             var testView=new Viewport3D();
-            studio.Scene(testView,"Open");
+            studio.Scene(testView,"Open",false);
             var textured=new List<GeometryModel3D>();
             void CollectTextured(Model3DGroup group)
             {
@@ -666,13 +834,22 @@ internal sealed class DeckCaseStudioWindow : Window
                 throw new InvalidDataException("Expected exactly one artwork mesh per surface.");
             if(textured.All(g=>g.Geometry is not MeshGeometry3D mesh || mesh.Positions.Count<=ArcLength*4))
                 throw new InvalidDataException("Interior artwork must cover the lid panel and walls in one atlas.");
-            var normal = studio.Render("Normal", 256);
-            var reverse = studio.Render("Reverse", 256);
-            var open = studio.Render("Open", 256);
+            var normal = studio.Render("Normal", 256,false);
+            var reverse = studio.Render("Reverse", 256,false);
+            var open = studio.Render("Open", 256,false);
             var a = new byte[256*256*4]; var b = new byte[a.Length]; var c = new byte[a.Length];
             normal.CopyPixels(a,1024,0); reverse.CopyPixels(b,1024,0); open.CopyPixels(c,1024,0);
             if(a.SequenceEqual(b)||a.SequenceEqual(c)||b.SequenceEqual(c))
                 throw new InvalidDataException("Deck case views are not distinct.");
+            foreach(var finish in Finishes)
+                if(Finished(material,finish,DefaultLighting() with { Grain=.4 }) is not MaterialGroup group||group.Children.Count<2)
+                    throw new InvalidDataException("Invalid studio finish.");
+            studio._loading=true;
+            studio.ApplyLighting(DefaultLighting() with { Enabled=true, ShellFinish=3,ArtworkFinish=2, Grain=.25 });
+            studio._loading=false;
+            var lit=studio.Render("Normal",256,true);
+            var litBytes=new byte[a.Length];lit.CopyPixels(litBytes,1024,0);
+            if(a.SequenceEqual(litBytes))throw new InvalidDataException("Lighting does not change the rendered image.");
         }
         finally { studio.Close(); }
     }
@@ -725,7 +902,7 @@ internal sealed class DeckCaseStudioWindow : Window
                 foreach(var file in _plan!.Files)
                 {
                     string path=Path.Combine(stage,file.RelativePath);
-                    Png(Render(file.Orientation,file.Width),path);
+                    Png(Render(file.Orientation,file.Width,_lighting.IsChecked==true&&_nativeLit.IsChecked==true),path);
                     CardCaseImportService.ValidatePng(file,path);
                 }
                 File.WriteAllText(Path.Combine(stage,"cardcase_info.json"),JsonSerializer.Serialize(
@@ -753,9 +930,9 @@ internal sealed class DeckCaseStudioWindow : Window
         {
             foreach(string name in Faces)
                 if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-            var state=new StudioSettings(2,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+            var state=new StudioSettings(3,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
                 _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
-                    f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true);
+                    f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting());
             File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
                 new JsonSerializerOptions{WriteIndented=true}));
         });
@@ -771,7 +948,7 @@ internal sealed class DeckCaseStudioWindow : Window
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
-        if(s is null||s.Version is not (1 or 2)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
+        if(s is null||s.Version is not (1 or 2 or 3)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
         var staged=new Dictionary<string,Face>();
         foreach(string n in Faces)
         {
@@ -787,12 +964,14 @@ internal sealed class DeckCaseStudioWindow : Window
         var pairs=new (Slider Slider,double Value)[]{(_width,s.Width),(_height,s.Height),(_depth,s.Depth),
             (_lid,s.LidFraction),(_yaw,s.Yaw),(_pitch,s.Pitch),(_angle,s.OpenAngle),(_framing,s.Framing)};
         foreach(var p in pairs)Bounded(p.Value,p.Slider);
+        var lighting=s.Lighting??DefaultLighting();ValidateLighting(lighting);
         _loading=true;
         try
         {
             foreach(var f in staged)_faces[f.Key]=f.Value;
             foreach(var p in pairs)p.Slider.Value=p.Value;
             _moldings.IsChecked=s.Moldings;
+            ApplyLighting(lighting);
         }
         finally{_loading=false;}
         SyncFace(); _status.Text="Loaded project: "+parent;

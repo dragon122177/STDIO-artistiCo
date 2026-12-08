@@ -16,3 +16,7 @@ The first candidate supports one imported image plus an editable base color and 
 No automatic artwork backups, game writes or periodic jobs are introduced. Exports are staged in a new folder and published only when complete.
 
 Version 0.5.31.12: reference width 1.40, height 1.80, depth 1.10 (previously 1.25, 1.86, .74). Existing projects retain custom geometry; use Reference proportions to apply new defaults without losing art. Visual calibration remains approximate.
+
+## Lighting and materials (0.5.31.13)
+
+The Lighting & materials panel toggles studio lighting. Shell and artwork can use independent presets: matte plastic, satin plastic, glossy lacquer, polished metal, brushed metal, leather, fine fabric or ceramic. Adjust key intensity, ambient, direction, elevation, fill, rim, gloss and optional microtexture. Flat mode preserves the previous rendering. Standalone three-view exports match the preview; the native seven-PNG set can independently opt out of lighting. Surface artwork exports remain unlit and unchanged. Project format 3 saves settings; versions 1 and 2 load with flat defaults. This uses WPF diffuse/specular lighting and procedural overlays, not physically based shaders, environment reflections, normal maps or cast shadows. No external texture dependencies.
