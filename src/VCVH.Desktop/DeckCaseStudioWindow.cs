@@ -1046,7 +1046,12 @@ internal sealed class DeckCaseStudioWindow : Window
             foreach(string name in Faces) Png(RasterSurface(name,size),Path.Combine(stage,name.Replace(' ','_')+".png"));
         });
     }
-    private string RecoveryRoot()=>LocalFolder("projects","deck-cases","recovery");
+    private string RecoveryRoot()
+    {
+        string root=Path.Combine(LocalFolder("projects","deck-cases"),"recovery");
+        Directory.CreateDirectory(root);
+        return root;
+    }
     private string RecoverySession()=>Path.Combine(RecoveryRoot(),_recoverySession);
     private static string[] ProjectFiles=>Faces.Select(n=>n.Replace(' ','_')+".png").Append("deckcase_project.json").ToArray();
 
