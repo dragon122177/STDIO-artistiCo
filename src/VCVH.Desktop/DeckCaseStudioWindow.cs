@@ -34,7 +34,7 @@ public partial class MainWindow
 
 // One geometry and one set of materials are shared by every camera. No external
 // renderer, game resource writes, background jobs, or additional packages.
-internal sealed class DeckCaseStudioWindow : Window
+internal sealed partial class DeckCaseStudioWindow : Window
 {
     private static readonly string[] Faces = { "Front", "Back", "Left", "Right", "Lid front", "Lid back",
         "Lid left", "Lid right", "Top", "Bottom", "Interior" };
@@ -50,7 +50,7 @@ internal sealed class DeckCaseStudioWindow : Window
     public sealed record FaceSettings(string Name, string Color, string Text, int Fit, double Zoom,
         double X, double Y, double TextSize, double TextY, bool HasImage);
     public sealed record StudioSettings(int Version, double Width, double Height, double Depth,
-        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null);
+        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null, ReliefSettings? Relief = null);
     public sealed record LightingSettings(bool Enabled, int ShellFinish, int ArtworkFinish,
         double Intensity, double Ambient, double Azimuth, double Elevation, double Fill, double Rim,
         double Gloss, double Grain, bool ExportNativeLit, int InteriorFinish = 8);
@@ -115,7 +115,6 @@ internal sealed class DeckCaseStudioWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = owner.Background; Foreground = owner.Foreground;
         foreach (var face in _faces.Values) face.Color = "#612B86";
-        _faces["Lid front"].Text = "DUELIST\nCARD CASE"; _faces["Lid front"].TextSize = .28;
         _faces["Interior"].Color = "#473054"; _faces["Interior"].Fit = 1;
         var root = new DockPanel { Margin = new Thickness(12) };
         var bottom = new StackPanel();
@@ -153,6 +152,7 @@ internal sealed class DeckCaseStudioWindow : Window
         Field(settings, "Text size", _textSize); Field(settings, "Text vertical position", _textY);
         settings.Children.Add(new Separator());
         settings.Children.Add(_moldings);
+        AddReliefControls(settings);
         var lightingPanel=new StackPanel();
         lightingPanel.Children.Add(_lighting);
         foreach(var finish in Finishes)
@@ -803,6 +803,7 @@ internal sealed class DeckCaseStudioWindow : Window
                 0,rear+gap,-d/2);
         model.Children.Add(top);
         Illuminate(model,lighting,lit,new HashSet<Material>{inside,rim,collar,materials["Interior"]});
+        AddLidRelief(top,w,d,body+gap,h+gap,lighting,lit);
         // Reference Normal and Open show the left face; Reverse shows the right.
         double yaw=_yaw.Value*(orientation=="Open"?23.0/26.0:1)*Math.PI/180*(orientation=="Reverse"?1:-1);
         double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?7:0))*Math.PI/180;
@@ -907,6 +908,7 @@ internal sealed class DeckCaseStudioWindow : Window
                 throw new InvalidDataException("Deck case texture must use absolute, non-repeating UV mapping.");
             // Each material with a DrawingBrush belongs to a single polygon,
             // including the artwork on the inside of the lid.
+            studio._loading=true;studio.ApplyRelief(DefaultRelief() with { Enabled=false });studio._loading=false;
             var testView=new Viewport3D();
             studio.Scene(testView,"Open",false);
             var textured=new List<GeometryModel3D>();
@@ -927,6 +929,7 @@ internal sealed class DeckCaseStudioWindow : Window
             var open = studio.Render("Open", 256,false);
             var a = new byte[256*256*4]; var b = new byte[a.Length]; var c = new byte[a.Length];
             normal.CopyPixels(a,1024,0); reverse.CopyPixels(b,1024,0); open.CopyPixels(c,1024,0);
+            studio.VerifyRelief(a);
             if(a.SequenceEqual(b)||a.SequenceEqual(c)||b.SequenceEqual(c))
                 throw new InvalidDataException("Deck case views are not distinct.");
             // Compare solid-alpha bounding boxes at native preview size.
@@ -1062,9 +1065,9 @@ internal sealed class DeckCaseStudioWindow : Window
     {
         foreach(string name in Faces)
             if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-        var state=new StudioSettings(4,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+        var state=new StudioSettings(5,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
             _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
-                f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting());
+                f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting(),CaptureRelief());
         File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
             new JsonSerializerOptions{WriteIndented=true}));
     }
@@ -1109,7 +1112,7 @@ internal sealed class DeckCaseStudioWindow : Window
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
-        if(s is null||s.Version is not (1 or 2 or 3 or 4)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
+        if(s is null||s.Version is not (1 or 2 or 3 or 4 or 5)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
         var staged=new Dictionary<string,Face>();
         foreach(string n in Faces)
         {
@@ -1129,6 +1132,12 @@ internal sealed class DeckCaseStudioWindow : Window
         if(s.Version<4&& !lighting.Enabled)
             lighting=lighting with { ShellFinish=NormalFinish,ArtworkFinish=InheritFinish,InteriorFinish=NormalFinish };
         ValidateLighting(lighting);
+        // Preserve legacy custom text; only migrate the exact factory overlay.
+        var relief=s.Relief??DefaultRelief() with { Enabled=false };
+        var legacy=staged["Lid front"];
+        if(s.Version<5&&legacy.Text=="DUELIST\nCARD CASE"&&Math.Abs(legacy.TextSize-.28)<.0001&&Math.Abs(legacy.TextY-.5)<.0001)
+        { legacy.Text=""; relief=DefaultRelief(); }
+        ValidateRelief(relief);
         _loading=true;
         try
         {
@@ -1136,6 +1145,7 @@ internal sealed class DeckCaseStudioWindow : Window
             foreach(var p in pairs)p.Slider.Value=p.Value;
             _moldings.IsChecked=s.Moldings;
             ApplyLighting(lighting);
+            ApplyRelief(relief);
         }
         finally{_loading=false;}
         SyncFace(); _recoverySession=Guid.NewGuid().ToString("N");_needsAutosave=false; _status.Text="Loaded project: "+parent;
