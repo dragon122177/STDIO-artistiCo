@@ -53,7 +53,7 @@ internal sealed class DeckCaseStudioWindow : Window
         double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null);
     public sealed record LightingSettings(bool Enabled, int ShellFinish, int ArtworkFinish,
         double Intensity, double Ambient, double Azimuth, double Elevation, double Fill, double Rim,
-        double Gloss, double Grain, bool ExportNativeLit);
+        double Gloss, double Grain, bool ExportNativeLit, int InteriorFinish = 8);
     private sealed record Finish(string Name,double Specular,double Power,double Grain,int Pattern,bool Metallic=false);
     private static readonly Finish[] Finishes =
     {
@@ -64,9 +64,16 @@ internal sealed class DeckCaseStudioWindow : Window
         new("Brushed metal / Metal cepillado",.43,52,.65,1,true),
         new("Leather / Cuero",.10,12,.85,2),
         new("Fine fabric / Tela fina",.04,10,.90,3),
-        new("Ceramic / Ceramica",.40,78,.08,0)
+        new("Ceramic / Ceramica",.40,78,.08,0),
+        new("Normal / Original",0,1,0,0),
+        new("Wood / Madera",.16,24,.88,4),
+        new("Cardboard / Carton",.025,9,.95,5),
+        new("Rubber / Goma",.035,12,.75,2),
+        new("Velvet / Terciopelo",.045,8,.95,6)
     };
 
+    private const int NormalFinish=8;
+    private static int InheritFinish=>Finishes.Length;
     private readonly Dictionary<string, Face> _faces = Faces.ToDictionary(x => x, _ => new Face());
     private readonly CardCaseExtractionPlan? _plan;
     private readonly Viewport3D _preview = new() { ClipToBounds = true, Width = 600, Height = 600 };
@@ -76,10 +83,10 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly CheckBox _moldings = new() { Content = "Molded borders / Molduras", IsChecked = true };
     private readonly CheckBox _lighting = new() { Content = "Studio lighting / Iluminacion 3D", IsChecked = false },
         _nativeLit = new() { Content = "Use lighting in 7 native PNGs / Exportar con luz", IsChecked = true };
-    private readonly ComboBox _shellFinish=new(),_artFinish=new();
+    private readonly ComboBox _shellFinish=new(),_artFinish=new(),_interiorFinish=new();
     private readonly Slider _lightIntensity=Slider(0,1.5,.75),_ambient=Slider(.10,1,.62),
         _lightAzimuth=Slider(-180,180,-35),_lightElevation=Slider(5,85,45),
-        _fill=Slider(0,.8,.20),_rim=Slider(0,.8,.18),_gloss=Slider(0,1,.55),_grain=Slider(0,1,0);
+        _fill=Slider(0,.8,.20),_rim=Slider(0,.8,.18),_gloss=Slider(0,1,.55),_grain=Slider(0,1,.65);
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
         _width = Slider(.8, 2, 1.40), _height = Slider(1, 2.5, 1.80), _depth = Slider(.35, 1.5, 1.10),
@@ -138,10 +145,16 @@ internal sealed class DeckCaseStudioWindow : Window
         settings.Children.Add(_moldings);
         var lightingPanel=new StackPanel();
         lightingPanel.Children.Add(_lighting);
-        foreach(var finish in Finishes){_shellFinish.Items.Add(finish.Name);_artFinish.Items.Add(finish.Name);}
-        _shellFinish.SelectedIndex=1;_artFinish.SelectedIndex=0;
-        Field(lightingPanel,"Shell material / Carcasa",_shellFinish);
-        Field(lightingPanel,"Artwork finish / Ilustraciones",_artFinish);
+        foreach(var finish in Finishes)
+        {
+            _shellFinish.Items.Add(finish.Name);_artFinish.Items.Add(finish.Name);_interiorFinish.Items.Add(finish.Name);
+        }
+        _artFinish.Items.Add("Same as shell / Igual que carcasa");
+        _shellFinish.SelectedIndex=NormalFinish;_artFinish.SelectedIndex=InheritFinish;_interiorFinish.SelectedIndex=NormalFinish;
+        Field(lightingPanel,"Exterior construction / Material exterior",_shellFinish);
+        Field(lightingPanel,"Printed surface / Material bajo el arte",_artFinish);
+        Field(lightingPanel,"Interior lining / Revestimiento interior",_interiorFinish);
+        lightingPanel.Children.Add(new TextBlock{Text="Materials work with or without studio lights. Normal preserves the original surface.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,4)});
         Field(lightingPanel,"Key intensity / Intensidad",_lightIntensity);
         Field(lightingPanel,"Ambient / Ambiente",_ambient);
         Field(lightingPanel,"Light direction / Direccion",_lightAzimuth);
@@ -180,7 +193,7 @@ internal sealed class DeckCaseStudioWindow : Window
         _moldings.Checked += (_, _) => Refresh();
         _moldings.Unchecked += (_, _) => Refresh();
         _lighting.Checked+=(_,_)=>Refresh();_lighting.Unchecked+=(_,_)=>Refresh();
-        _shellFinish.SelectionChanged+=(_,_)=>Refresh();_artFinish.SelectionChanged+=(_,_)=>Refresh();
+        _shellFinish.SelectionChanged+=(_,_)=>Refresh();_artFinish.SelectionChanged+=(_,_)=>Refresh();_interiorFinish.SelectionChanged+=(_,_)=>Refresh();
         foreach(var slider in new[]{_lightIntensity,_ambient,_lightAzimuth,_lightElevation,_fill,_rim,_gloss,_grain})
             slider.ValueChanged+=(_,_)=>Refresh();
         _color.TextChanged += (_, _) => EditFace();
@@ -210,11 +223,11 @@ internal sealed class DeckCaseStudioWindow : Window
 
     private LightingSettings CaptureLighting()=>new(_lighting.IsChecked==true,Math.Max(0,_shellFinish.SelectedIndex),
         Math.Max(0,_artFinish.SelectedIndex),_lightIntensity.Value,_ambient.Value,_lightAzimuth.Value,
-        _lightElevation.Value,_fill.Value,_rim.Value,_gloss.Value,_grain.Value,_nativeLit.IsChecked==true);
-    private static LightingSettings DefaultLighting()=>new(false,1,0,.75,.62,-35,45,.20,.18,.55,0,true);
+        _lightElevation.Value,_fill.Value,_rim.Value,_gloss.Value,_grain.Value,_nativeLit.IsChecked==true,Math.Max(0,_interiorFinish.SelectedIndex));
+    private static LightingSettings DefaultLighting()=>new(false,NormalFinish,InheritFinish,.75,.62,-35,45,.20,.18,.55,.65,true,NormalFinish);
     private void ValidateLighting(LightingSettings l)
     {
-        if(l.ShellFinish<0||l.ShellFinish>=Finishes.Length||l.ArtworkFinish<0||l.ArtworkFinish>=Finishes.Length)
+        if(l.ShellFinish<0||l.ShellFinish>=Finishes.Length||l.ArtworkFinish<0||l.ArtworkFinish>InheritFinish||l.InteriorFinish<0||l.InteriorFinish>=Finishes.Length)
             throw new InvalidDataException("Unknown material preset.");
         foreach(var p in new[]{(_lightIntensity,l.Intensity),(_ambient,l.Ambient),(_lightAzimuth,l.Azimuth),
             (_lightElevation,l.Elevation),(_fill,l.Fill),(_rim,l.Rim),(_gloss,l.Gloss),(_grain,l.Grain)})
@@ -222,7 +235,7 @@ internal sealed class DeckCaseStudioWindow : Window
     }
     private void ApplyLighting(LightingSettings l)
     {
-        _lighting.IsChecked=l.Enabled;_shellFinish.SelectedIndex=l.ShellFinish;_artFinish.SelectedIndex=l.ArtworkFinish;
+        _lighting.IsChecked=l.Enabled;_shellFinish.SelectedIndex=l.ShellFinish;_artFinish.SelectedIndex=l.ArtworkFinish;_interiorFinish.SelectedIndex=l.InteriorFinish;
         _lightIntensity.Value=l.Intensity;_ambient.Value=l.Ambient;_lightAzimuth.Value=l.Azimuth;
         _lightElevation.Value=l.Elevation;_fill.Value=l.Fill;_rim.Value=l.Rim;_gloss.Value=l.Gloss;
         _grain.Value=l.Grain;_nativeLit.IsChecked=l.ExportNativeLit;
@@ -230,7 +243,7 @@ internal sealed class DeckCaseStudioWindow : Window
     private void ResetLighting()
     {
         _loading=true;
-        try{ApplyLighting(DefaultLighting() with { Enabled=true });}
+        try{var l=DefaultLighting();_lighting.IsChecked=true;_lightIntensity.Value=l.Intensity;_ambient.Value=l.Ambient;_lightAzimuth.Value=l.Azimuth;_lightElevation.Value=l.Elevation;_fill.Value=l.Fill;_rim.Value=l.Rim;_gloss.Value=l.Gloss;}
         finally{_loading=false;}
         Refresh();
     }
@@ -603,7 +616,7 @@ internal sealed class DeckCaseStudioWindow : Window
         {
             dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,48,48));
             var random=new Random(781);
-            double alpha=Math.Clamp(strength*finish.Grain,0,1)*.18;
+            double alpha=Math.Clamp(strength*finish.Grain,0,1)*(finish.Pattern>=2?.36:.24);
             var dark=new SolidColorBrush(Color.FromArgb((byte)(alpha*255),0,0,0));
             var light=new SolidColorBrush(Color.FromArgb((byte)(alpha*160),255,255,255));
             if(finish.Pattern==1)
@@ -612,6 +625,30 @@ internal sealed class DeckCaseStudioWindow : Window
                 {
                     double y=i*2;
                     dc.DrawLine(new Pen(i%3==0?light:dark,.38),new Point(0,y),new Point(48,y));
+                }
+            }
+            else if(finish.Pattern==4)
+            {
+                for(int i=0;i<14;i++)
+                {
+                    double y=i*3.5;
+                    var geometry=new StreamGeometry();
+                    using(var g=geometry.Open())
+                    {
+                        g.BeginFigure(new Point(0,y),false,false);
+                        g.BezierTo(new Point(12,y+4*Math.Sin(i)),new Point(35,y-3*Math.Cos(i)),new Point(48,y),true,false);
+                    }
+                    dc.DrawGeometry(null,new Pen(i%3==0?light:dark,i%3==0?1.1:.55),geometry);
+                }
+            }
+            else if(finish.Pattern==5||finish.Pattern==6)
+            {
+                for(int i=0;i<180;i++)
+                {
+                    double x=random.NextDouble()*48,y=random.NextDouble()*48;
+                    double length=finish.Pattern==5?1.8+random.NextDouble()*2:.7+random.NextDouble();
+                    dc.DrawLine(new Pen(i%3==0?light:dark,finish.Pattern==5?.55:.8),new Point(x,y),
+                        new Point(x+length,y+(finish.Pattern==5?.5:1.3)));
                 }
             }
             else if(finish.Pattern==3)
@@ -638,23 +675,34 @@ internal sealed class DeckCaseStudioWindow : Window
             Viewport=new Rect(0,0,.12,.12),Stretch=Stretch.Fill};
         brush.Freeze();return brush;
     }
-    private static Material Finished(Material original,Finish finish,LightingSettings settings)
+    private static Material Finished(Material original,Finish finish,LightingSettings settings,bool lit=true)
     {
-        if(original is not DiffuseMaterial diffuse)return original;
-        var group=new MaterialGroup();
-        group.Children.Add(diffuse);
-        // Overlay is diffuse, low-opacity, deterministic and does not alter source pixels.
+        if(original is not DiffuseMaterial diffuse||finish==Finishes[NormalFinish])return original;
+        Material baseMaterial=diffuse;
+        // Composite the material grain over the original albedo in unit UV
+        // space. This preserves imported colors and texture placement without
+        // stacking additional diffuse lighting or mutating source images.
         if(settings.Grain>0&&finish.Grain>0)
-            group.Children.Add(new DiffuseMaterial(Microtexture(finish,settings.Grain)));
-        double amount=Math.Clamp(finish.Specular*settings.Gloss*1.35,0,.85);
-        if(amount>0)
         {
-            var tint=finish.Metallic&&diffuse.Brush is SolidColorBrush solid
-                ? Color.FromRgb((byte)((solid.Color.R+255)/2),(byte)((solid.Color.G+255)/2),(byte)((solid.Color.B+255)/2))
-                : Colors.White;
-            var highlight=new SolidColorBrush(tint){Opacity=amount};
-            group.Children.Add(new SpecularMaterial(highlight,finish.Power));
+            var drawing=new DrawingGroup();
+            using(var dc=drawing.Open())
+            {
+                var bounds=new Rect(0,0,1,1);
+                dc.DrawRectangle(diffuse.Brush,null,bounds);
+                dc.DrawRectangle(Microtexture(finish,settings.Grain),null,bounds);
+            }
+            drawing.Freeze();
+            baseMaterial=SurfaceMaterial(drawing);
         }
+        double amount=lit?Math.Clamp(finish.Specular*settings.Gloss*1.35,0,.85):0;
+        if(amount<=0)return baseMaterial;
+        var group=new MaterialGroup();
+        group.Children.Add(baseMaterial);
+        var tint=finish.Metallic&&diffuse.Brush is SolidColorBrush solid
+            ? Color.FromRgb((byte)((solid.Color.R+255)/2),(byte)((solid.Color.G+255)/2),(byte)((solid.Color.B+255)/2))
+            : Colors.White;
+        var highlight=new SolidColorBrush(tint){Opacity=amount};
+        group.Children.Add(new SpecularMaterial(highlight,finish.Power));
         group.Freeze();return group;
     }
     private static Color LightColor(double amount)
@@ -662,20 +710,25 @@ internal sealed class DeckCaseStudioWindow : Window
         float n=(float)Math.Clamp(amount,0,1);
         return Color.FromScRgb(1,n,n,n);
     }
-    private static void Illuminate(Model3DGroup model,LightingSettings l)
+    private static void Illuminate(Model3DGroup model,LightingSettings l,bool lit,HashSet<Material> interior)
     {
+        if(lit)
+        {
         model.Children.Add(new AmbientLight(LightColor(l.Ambient)));
         double a=l.Azimuth*Math.PI/180,e=l.Elevation*Math.PI/180;
         var key=new Vector3D(-Math.Sin(a)*Math.Cos(e),-Math.Sin(e),-Math.Cos(a)*Math.Cos(e));
         model.Children.Add(new DirectionalLight(LightColor(l.Intensity/1.5),key));
         model.Children.Add(new DirectionalLight(LightColor(l.Fill),new Vector3D(-key.X,-.35,-.80)));
         model.Children.Add(new DirectionalLight(LightColor(l.Rim),new Vector3D(.45,-.6,.85)));
+        }
         var cache=new Dictionary<Material,Material>();
         Material Convert(Material m)
         {
             if(cache.TryGetValue(m,out var finished))return finished;
-            int index=m is DiffuseMaterial dm&&dm.Brush is DrawingBrush?l.ArtworkFinish:l.ShellFinish;
-            finished=Finished(m,Finishes[index],l);cache[m]=finished;return finished;
+            int index=interior.Contains(m)?l.InteriorFinish:
+                m is DiffuseMaterial dm&&dm.Brush is DrawingBrush?l.ArtworkFinish:l.ShellFinish;
+            if(index==InheritFinish)index=l.ShellFinish;
+            finished=Finished(m,Finishes[index],l,lit);cache[m]=finished;return finished;
         }
         void Visit(Model3DGroup group)
         {
@@ -722,7 +775,7 @@ internal sealed class DeckCaseStudioWindow : Window
             top.Transform=new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1,0,0),-_angle.Value),
                 0,rear+gap,-d/2);
         model.Children.Add(top);
-        if(lit)Illuminate(model,lighting);
+        Illuminate(model,lighting,lit,new HashSet<Material>{inside,rim,collar,materials["Interior"]});
         // Reference Normal and Open show the left face; Reverse shows the right.
         double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
         double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?7:0))*Math.PI/180;
@@ -841,9 +894,24 @@ internal sealed class DeckCaseStudioWindow : Window
             normal.CopyPixels(a,1024,0); reverse.CopyPixels(b,1024,0); open.CopyPixels(c,1024,0);
             if(a.SequenceEqual(b)||a.SequenceEqual(c)||b.SequenceEqual(c))
                 throw new InvalidDataException("Deck case views are not distinct.");
-            foreach(var finish in Finishes)
+            foreach(var finish in Finishes.Where(x=>x!=Finishes[NormalFinish]))
                 if(Finished(material,finish,DefaultLighting() with { Grain=.4 }) is not MaterialGroup group||group.Children.Count<2)
                     throw new InvalidDataException("Invalid studio finish.");
+            if(!ReferenceEquals(Finished(material,Finishes[NormalFinish],DefaultLighting(),false),material))
+                throw new InvalidDataException("Normal material changed source artwork.");
+            studio._loading=true;
+            studio.ApplyLighting(DefaultLighting() with { Enabled=false,InteriorFinish=12,Grain=.85 });
+            studio._loading=false;
+            var lined=studio.Render("Open",256,false);
+            var linedBytes=new byte[c.Length];lined.CopyPixels(linedBytes,1024,0);
+            if(c.SequenceEqual(linedBytes))throw new InvalidDataException("Interior lining did not affect unlit render.");
+            var closed=studio.Render("Normal",256,false);
+            var closedBytes=new byte[a.Length];closed.CopyPixels(closedBytes,1024,0);
+            // Exterior stays unchanged when only the lining is selected (the
+            // visible seam can include interior material, so compare a center pixel).
+            int mid=(128*256+128)*4;
+            if(!a.Skip(mid).Take(4).SequenceEqual(closedBytes.Skip(mid).Take(4)))
+                throw new InvalidDataException("Interior material changed exterior panel.");
             studio._loading=true;
             studio.ApplyLighting(DefaultLighting() with { Enabled=true, ShellFinish=3,ArtworkFinish=2, Grain=.25 });
             studio._loading=false;
@@ -930,7 +998,7 @@ internal sealed class DeckCaseStudioWindow : Window
         {
             foreach(string name in Faces)
                 if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-            var state=new StudioSettings(3,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+            var state=new StudioSettings(4,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
                 _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
                     f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting());
             File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
@@ -948,7 +1016,7 @@ internal sealed class DeckCaseStudioWindow : Window
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
-        if(s is null||s.Version is not (1 or 2 or 3)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
+        if(s is null||s.Version is not (1 or 2 or 3 or 4)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
         var staged=new Dictionary<string,Face>();
         foreach(string n in Faces)
         {
@@ -964,7 +1032,10 @@ internal sealed class DeckCaseStudioWindow : Window
         var pairs=new (Slider Slider,double Value)[]{(_width,s.Width),(_height,s.Height),(_depth,s.Depth),
             (_lid,s.LidFraction),(_yaw,s.Yaw),(_pitch,s.Pitch),(_angle,s.OpenAngle),(_framing,s.Framing)};
         foreach(var p in pairs)Bounded(p.Value,p.Slider);
-        var lighting=s.Lighting??DefaultLighting();ValidateLighting(lighting);
+        var lighting=s.Lighting??DefaultLighting();
+        if(s.Version<4&& !lighting.Enabled)
+            lighting=lighting with { ShellFinish=NormalFinish,ArtworkFinish=InheritFinish,InteriorFinish=NormalFinish };
+        ValidateLighting(lighting);
         _loading=true;
         try
         {
