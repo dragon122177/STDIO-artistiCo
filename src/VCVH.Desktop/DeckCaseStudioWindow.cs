@@ -87,11 +87,16 @@ internal sealed class DeckCaseStudioWindow : Window
     private readonly Slider _lightIntensity=Slider(0,1.5,.75),_ambient=Slider(.10,1,.62),
         _lightAzimuth=Slider(-180,180,-35),_lightElevation=Slider(5,85,45),
         _fill=Slider(0,.8,.20),_rim=Slider(0,.8,.18),_gloss=Slider(0,1,.55),_grain=Slider(0,1,.65);
+    // Reference sprites measured at alpha > 127: closed 417x510 / 416x508,
+    // open 328x484 (512px canvas). These are projected target proportions,
+    // not recovered measurements of Konami's source mesh.
+    private const double ReferenceWidth=1.40,ReferenceHeight=1.78,ReferenceDepth=1.12,
+        ReferenceLid=.42,ReferenceYaw=26,ReferencePitch=13,ReferenceOpenAngle=95;
     private readonly Slider _zoom = Slider(0.25, 3, 1), _x = Slider(-1, 1, 0), _y = Slider(-1, 1, 0),
         _textSize = Slider(.035, .35, .12), _textY = Slider(.05, .95, .5),
-        _width = Slider(.8, 2, 1.40), _height = Slider(1, 2.5, 1.80), _depth = Slider(.35, 1.5, 1.10),
-        _lid = Slider(.18, .45, .40), _yaw = Slider(0, 65, 31), _pitch = Slider(5, 45, 13),
-        _angle = Slider(0, 160, 105), _framing = Slider(.65, 1.35, 1);
+        _width = Slider(.8, 2, ReferenceWidth), _height = Slider(1, 2.5, ReferenceHeight), _depth = Slider(.35, 1.5, ReferenceDepth),
+        _lid = Slider(.18, .45, ReferenceLid), _yaw = Slider(0, 65, ReferenceYaw), _pitch = Slider(5, 45, ReferencePitch),
+        _angle = Slider(0, 160, ReferenceOpenAngle), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
     private static Slider Slider(double min, double max, double value) =>
@@ -213,9 +218,9 @@ internal sealed class DeckCaseStudioWindow : Window
         _loading=true;
         try
         {
-            _width.Value=1.40; _height.Value=1.80; _depth.Value=1.10;
-            _lid.Value=.40; _yaw.Value=31; _pitch.Value=13;
-            _angle.Value=105; _framing.Value=1; _moldings.IsChecked=true;
+            _width.Value=ReferenceWidth; _height.Value=ReferenceHeight; _depth.Value=ReferenceDepth;
+            _lid.Value=ReferenceLid; _yaw.Value=ReferenceYaw; _pitch.Value=ReferencePitch;
+            _angle.Value=ReferenceOpenAngle; _framing.Value=1; // leave moldings, artwork and materials untouched
         }
         finally { _loading=false; }
         Refresh();
@@ -536,7 +541,9 @@ internal sealed class DeckCaseStudioWindow : Window
         Material[] edgeDark,Material cap,Material inside,Material interiorArtwork,Material rim,
         bool lid,bool moldings)
     {
-        double t=Math.Min(.075,Math.Min(w,d)*.085);
+        double t=Math.Min(lid?.079:.075,Math.Min(w,d)*(lid?.089:.085));
+        // The body floor may be thinner than the side walls to preserve usable cavity depth.
+        double capThickness=lid?t:t*.84;
         double radius=Math.Min(.078,Math.Min(w,d)*.095);
         double roll=Math.Min(.052,Math.Min(w,d)*.060);
         double Seam(double z)=>seamFront+(seamBack-seamFront)*(.5-z/d);
@@ -546,7 +553,7 @@ internal sealed class DeckCaseStudioWindow : Window
         var seam=Ring(w,d,radius,Seam);
         var shoulder=Ring(w,d,radius,_=>capY-sign*roll);
         var insideSeam=Ring(w-2*t,d-2*t,Math.Max(.006,radius-t),Seam);
-        var insideCap=Ring(w-2*t,d-2*t,Math.Max(.006,radius-t),_=>capY-sign*t);
+        var insideCap=Ring(w-2*t,d-2*t,Math.Max(.006,radius-t),_=>capY-sign*capThickness);
         var previous=shoulder;
         var plain=new[]{inside,inside,inside,inside};
         if(lid)Band(model,seam,shoulder,art,colors);
@@ -585,11 +592,11 @@ internal sealed class DeckCaseStudioWindow : Window
         double x=w/2-t*1.12,z=d/2-t*1.12;
         double b=Math.Min(.06,Math.Min(x,z)*.20);
         double rise=Math.Min(Math.Min(h*.17,Math.Min(w,d)*.27),Math.Max(.005,(h-seamBack-t)*.80));
-        double wall=Math.Min(.044,t*.65);
+        double wall=Math.Min(.0475,t*.65);
         double Seam(double zz)=>seamFront+(seamBack-seamFront)*(.5-zz/d);
         var outline=new (double X,double Z,double Rise)[]{
-            (-x+b,z,rise),(-x*.69,z,rise),(-x*.56,z,rise*.22),
-            (x*.56,z,rise*.22),(x*.69,z,rise),(x-b,z,rise),
+            (-x+b,z,rise),(-x*.69,z,rise),(-x*.56,z,rise*.18),
+            (x*.56,z,rise*.18),(x*.69,z,rise),(x-b,z,rise),
             (x,z-b,rise),(x,-z+b,rise*.65),(x-b,-z,rise*.65),
             (-x+b,-z,rise*.65),(-x,-z+b,rise*.65),(-x,z-b,rise)};
         Point3D A(int i,bool inner,bool top)
@@ -777,7 +784,7 @@ internal sealed class DeckCaseStudioWindow : Window
         model.Children.Add(top);
         Illuminate(model,lighting,lit,new HashSet<Material>{inside,rim,collar,materials["Interior"]});
         // Reference Normal and Open show the left face; Reverse shows the right.
-        double yaw=_yaw.Value*Math.PI/180*(orientation=="Reverse"?1:-1);
+        double yaw=_yaw.Value*(orientation=="Open"?23.0/26.0:1)*Math.PI/180*(orientation=="Reverse"?1:-1);
         double pitch=Math.Min(60,_pitch.Value+(orientation=="Open"?7:0))*Math.PI/180;
         double radius=10,targetY=h*(orientation=="Open"?.72:.50);
         var target=P(0,targetY,0);
@@ -806,7 +813,7 @@ internal sealed class DeckCaseStudioWindow : Window
         double minX=points.Min(p=>Vector3D.DotProduct(p-origin,right)),maxX=points.Max(p=>Vector3D.DotProduct(p-origin,right));
         double minY=points.Min(p=>Vector3D.DotProduct(p-origin,up)),maxY=points.Max(p=>Vector3D.DotProduct(p-origin,up));
         target=origin+right*((minX+maxX)/2)+up*((minY+maxY)/2);
-        double span=Math.Max(maxX-minX,maxY-minY)*1.045/_framing.Value;
+        double span=Math.Max(maxX-minX,maxY-minY)*(orientation=="Open"?1.055:1.015)/_framing.Value;
         view.Camera=new OrthographicCamera(target+offset,-offset,new Vector3D(0,1,0),span);
         view.Children.Clear();view.Children.Add(new ModelVisual3D{Content=model});
     }
@@ -894,6 +901,29 @@ internal sealed class DeckCaseStudioWindow : Window
             normal.CopyPixels(a,1024,0); reverse.CopyPixels(b,1024,0); open.CopyPixels(c,1024,0);
             if(a.SequenceEqual(b)||a.SequenceEqual(c)||b.SequenceEqual(c))
                 throw new InvalidDataException("Deck case views are not distinct.");
+            // Compare solid-alpha bounding boxes at native preview size.
+            // Allow rounding and rasterization variation, but catch major
+            // silhouette regressions such as the old narrow upright case.
+            static double Aspect(byte[] pixels)
+            {
+                int minX=256,minY=256,maxX=-1,maxY=-1;
+                for(int y=0;y<256;y++)for(int x=0;x<256;x++)
+                    if(pixels[(y*256+x)*4+3]>127)
+                    { minX=Math.Min(minX,x);minY=Math.Min(minY,y);maxX=Math.Max(maxX,x);maxY=Math.Max(maxY,y); }
+                if(maxX<minX||maxY<minY)throw new InvalidDataException("Missing solid case silhouette.");
+                return (maxX-minX+1.0)/(maxY-minY+1.0);
+            }
+            if(Math.Abs(Aspect(a)-417.0/510)>.075||Math.Abs(Aspect(b)-416.0/508)>.075||
+                Math.Abs(Aspect(c)-328.0/484)>.085)
+                throw new InvalidDataException("Deck case proportions outside reference tolerance.");
+            studio._loading=true;
+            studio._moldings.IsChecked=false;
+            studio._loading=false;
+            var before=studio.CaptureLighting();
+            studio.ResetGeometry();
+            if(studio._moldings.IsChecked!=false||studio.CaptureLighting()!=before||studio._faces["Front"].Text!="FRONT")
+                throw new InvalidDataException("Reference proportions changed customization.");
+            studio._loading=true;studio._moldings.IsChecked=true;studio._loading=false;
             foreach(var finish in Finishes.Where(x=>x!=Finishes[NormalFinish]))
                 if(Finished(material,finish,DefaultLighting() with { Grain=.4 }) is not MaterialGroup group||group.Children.Count<2)
                     throw new InvalidDataException("Invalid studio finish.");
