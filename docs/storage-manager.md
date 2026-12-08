@@ -1,0 +1,5 @@
+# Storage Manager (0.5.31.21)
+
+Tools > Performance monitor > Storage Manager / Almacenamiento opens a read-only inventory of the portable directory. It lists real top-level folders and root files, logical byte size, file counts, skipped entries, free drive space and estimated eligible preview cleanup. The scan runs on a background task and is cancelled when the dialog closes. It never follows symbolic links or junctions, reads no model contents and does not enumerate game LocalData or AppData. Missing/inaccessible paths are reported as partial measurements; files may change during a scan. Use Open folder or Open program to inspect the location manually.
+
+Cleanup requires confirmation and uses the same strict known preview filename and seven-day expiry rules as 0.5.31.20. Only the top-level temp directory is eligible; no backups, model files, user projects, runtime cache, index, update recovery or unknown files can be deleted through this dialog. Reported eligible space is an estimate; locked files may be skipped. No additional dependencies or packaged sidecars are introduced. Windows integration and real-installation timing remain to be validated.

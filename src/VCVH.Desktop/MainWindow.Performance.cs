@@ -6,6 +6,11 @@ public partial class MainWindow
 {
     private bool MaintenanceBusy=>_uiBusyDepth>0||_resourceSyncRunning||_accessoryScan is not null||_accessoryEditing||
         _wallpaperScan is not null||_wallpaperWorking||_backgroundLoading||_backgroundEditing||_cardSymbolLoading;
+    private void OpenStorageManager_Click(object sender,RoutedEventArgs e)
+    {
+        if(MaintenanceBusy){Status("Finish the current operation first.");return;}
+        new StorageManagerWindow(this,AppContext.BaseDirectory,()=>!MaintenanceBusy).ShowDialog();
+    }
     private void RepairCardsIndex_Click(object sender,RoutedEventArgs e)
     {
         if(MaintenanceBusy){Status("Finish the current operation first.");return;}
