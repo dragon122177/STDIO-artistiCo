@@ -24,7 +24,7 @@ public partial class MainWindow
         }
         if(!TryGetToolsGamePath(true,out var database,out var gamePath))return;
         if(MessageBox.Show(this,
-            "Refresh all game resource catalogs and check installed mods? This reads game assets and updates local indexes. It does not install or restore mods. Wait until the game update has finished.",
+            "Check new, changed or unindexed game resources and installed mods? Existing valid indexes are reused. This reads game assets and updates local indexes. It does not install or restore mods. Wait until the game update has finished.",
             "Sync all game resources",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
 
         _resourceSyncRunning=true;
@@ -51,7 +51,7 @@ public partial class MainWindow
                 var progress=new Progress<string>(Status);
                 unified=await Task.Run(()=>CardCatalogExtractor.ScanUnified(gamePath,CardIndexPath(gamePath),AccessoryIndexPath(gamePath),WallpaperIndexPath(gamePath),progress,cancellation.Token),cancellation.Token);
                 _thumbnailCache.Clear();
-                return $"{unified.Scanned:N0} bundles opened, {unified.Cached:N0} reused, {unified.Skipped:N0} unreadable.";
+                return $"{unified.Scanned:N0} bundles opened, {unified.Cached:N0} reused, {unified.Skipped:N0} unreadable. Index entries refreshed: cards {unified.CardEntriesRefreshed:N0}, accessories {unified.AccessoryEntriesRefreshed:N0}, wallpapers {unified.WallpaperEntriesRefreshed:N0}.";
             });
             // Once the index is committed, finish the remaining catalog updates.
             CancelResourceSyncButton.Visibility=Visibility.Collapsed;

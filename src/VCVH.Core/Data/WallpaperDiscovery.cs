@@ -35,18 +35,8 @@ public sealed partial class CardCatalogExtractor
             .DistinctBy(p=>Path.GetFileName(p).ToLowerInvariant()).ToArray();
         if(files.Length==0)throw new InvalidDataException("No local resource bundles found.");
         var rows=new ConcurrentBag<WallpaperTexture>();
-        var old=new Dictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase);
-        if(!fullScan&&cachePath is not null&&File.Exists(cachePath))
-        {
-            try
-            {
-                var saved=JsonSerializer.Deserialize<Dictionary<string,WallpaperCacheEntry>>(File.ReadAllText(cachePath));
-                if(saved is not null)old=new(saved,StringComparer.OrdinalIgnoreCase);
-            }
-            catch(JsonException){}
-            catch(IOException){}
-            catch(UnauthorizedAccessException){}
-        }
+        var old=cachePath is null?new Dictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase):
+            ResourceIndexStorage.Load<WallpaperCacheEntry>(cachePath)??new(StringComparer.OrdinalIgnoreCase);
         var next=new ConcurrentDictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase);
         int scanned=0,skipped=0,done=0,cached=0;
         string classData=ClassDataLocator.FindClassDataPath();
@@ -57,7 +47,7 @@ public sealed partial class CardCatalogExtractor
                 {
                     var stamp=new FileInfo(path);
                     long length=stamp.Length,ticks=stamp.LastWriteTimeUtc.Ticks;
-                    if(old.TryGetValue(path,out var prior)&&CacheMatches(prior,path,length,ticks))
+                    if(!fullScan&&old.TryGetValue(path,out var prior)&&CacheMatches(prior,path,length,ticks))
                     {
                         next[path]=prior;
                         foreach(var item in prior.Rows)rows.Add(item);
@@ -73,7 +63,12 @@ public sealed partial class CardCatalogExtractor
                         Interlocked.Increment(ref scanned);
                     }
                 }
-                catch(Exception ex) when(ex is not OperationCanceledException){Interlocked.Increment(ref skipped);}
+                catch(Exception ex) when(ex is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    Interlocked.Increment(ref skipped);
+                    if(old.TryGetValue(path,out var previous)&&previous is not null&&previous.Rows is not null)
+                    {next[path]=previous;foreach(var item in previous.Rows)rows.Add(item);}
+                }
                 int n=Interlocked.Increment(ref done);
                 if(n%250==0||n==files.Length)progress?.Report($"Checking wallpaper metadata: {n:N0}/{files.Length:N0}");
                 return worker;
@@ -99,9 +94,9 @@ public sealed partial class CardCatalogExtractor
     // Saved metadata only; no enumeration of the installation or asset reads.
     public static WallpaperTexture[]? LoadWallpaperCatalog(string cachePath)
     {
-        if(!File.Exists(cachePath))return null;
-        var saved=JsonSerializer.Deserialize<Dictionary<string,WallpaperCacheEntry>>(File.ReadAllText(cachePath));
-        if(saved is null||saved.Values.Any(e=>e is null||e.Rows is null))throw new InvalidDataException("Invalid wallpaper index. Refresh manually.");
+        var saved=ResourceIndexStorage.Load<WallpaperCacheEntry>(cachePath);
+        if(saved is null)return null;
+        if(saved.Values.Any(e=>e is null||e.Rows is null))throw new InvalidDataException("Invalid wallpaper index. Refresh manually.");
         return saved.Where(pair=>CacheMatches(pair.Value,pair.Key,pair.Value.Length,pair.Value.Modified))
             .SelectMany(pair=>pair.Value.Rows).Distinct().OrderBy(t=>t.Id).ThenBy(t=>t.Region).ThenBy(t=>t.Name).ThenBy(t=>t.Bundle).ToArray();
     }

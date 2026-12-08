@@ -10,23 +10,8 @@ public static class CardBundleIndex
     public static bool Matches(CardBundleIndexEntry? entry,long length,long modified)=>
         entry is not null&&entry.Length==length&&entry.Modified==modified&&entry.ArtIds is not null&&
         entry.ArtIds.All(id=>id>0);
-    public static Dictionary<string,CardBundleIndexEntry> Load(string path)
-    {
-        try
-        {
-            if(File.Exists(path))
-            {
-                using var stream=File.OpenRead(path);
-                if(stream.Length>256L*1024*1024)throw new InvalidDataException("Card index exceeds limit.");
-                var saved=JsonSerializer.Deserialize<Dictionary<string,CardBundleIndexEntry>>(stream);
-                if(saved is not null)return new(saved,StringComparer.OrdinalIgnoreCase);
-            }
-        }
-        catch(IOException){}
-        catch(JsonException){}
-        catch(UnauthorizedAccessException){}
-        return new(StringComparer.OrdinalIgnoreCase);
-    }
+    public static Dictionary<string,CardBundleIndexEntry> Load(string path) =>
+        ResourceIndexStorage.Load<CardBundleIndexEntry>(path) ?? new(StringComparer.OrdinalIgnoreCase);
     public static void Save(string path,Dictionary<string,CardBundleIndexEntry> entries)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
@@ -60,7 +45,11 @@ public sealed partial class CardCatalogExtractor
                         var payload=new CardDataPayloads();
                         var arts=new ConcurrentDictionary<int,string>();var artPaths=new ConcurrentDictionary<int,string>();
                         bool data=IsCardDataSizeCandidate(length),illust=IsIllustrationSizeCandidate(length);
-                        if(data||illust)TryCollectFromBundle(worker,path,data,illust,payload,arts,artPaths,null);
+                        if(data||illust)
+                        {
+                            try{TryCollectFromBundle(worker,path,data,illust,payload,arts,artPaths,null,strict:true);}
+                            finally{worker.Manager.UnloadAll(unloadClassData:false);}
+                        }
                         stamp.Refresh();
                         if(stamp.Length!=length||stamp.LastWriteTimeUtc.Ticks!=modified)throw new IOException("Bundle changed during inspection.");
                         next[path]=new(length,modified,arts.Keys.Order().ToArray(),payload.Indx,payload.Name,payload.Desc,payload.Prop);

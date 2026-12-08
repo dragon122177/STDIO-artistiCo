@@ -9,7 +9,7 @@ namespace VCVH.Core.Data;
 
 public sealed record UnifiedResourceScan(Dictionary<string,CardBundleIndexEntry> Cards,
     AccessoryGroup[] Accessories,WallpaperTexture[] Wallpapers,int Scanned,int Cached,int Skipped,
-    bool CardDataReadFailed);
+    bool CardDataReadFailed,int CardEntriesRefreshed=0,int AccessoryEntriesRefreshed=0,int WallpaperEntriesRefreshed=0);
 
 public sealed partial class CardCatalogExtractor
 {
@@ -29,7 +29,7 @@ public sealed partial class CardCatalogExtractor
         var cards=new ConcurrentDictionary<string,CardBundleIndexEntry>(StringComparer.OrdinalIgnoreCase);
         var accessories=new ConcurrentDictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
         var wallpapers=new ConcurrentDictionary<string,WallpaperCacheEntry>(StringComparer.OrdinalIgnoreCase);
-        int scanned=0,cached=0,skipped=0,done=0,cardDataFailed=0;
+        int scanned=0,cached=0,skipped=0,done=0,cardDataFailed=0,cardReads=0,accessoryReads=0,wallpaperReads=0;
         string classData=ClassDataLocator.FindClassDataPath();
         Parallel.ForEach(files,new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount/2,1,4)},
             ()=>new ScanWorker(classData),(path,_,worker)=>
@@ -42,7 +42,7 @@ public sealed partial class CardCatalogExtractor
                 {
                     var stamp=new FileInfo(path);long length=stamp.Length,modified=stamp.LastWriteTimeUtc.Ticks;
                     bool needCard=!CardBundleIndex.Matches(pc,length,modified);
-                    bool needAccessory=active&&!(pa is not null&&pa.Length==length&&pa.Modified==modified&&pa.Textures is not null);
+                    bool needAccessory=active&&!(AccessoryCacheMatches(pa,path,length,modified));
                     bool needWallpaper=active&&!(pw is not null&&CacheMatches(pw,path,length,modified));
                     if(!needCard)cards[path]=pc!;
                     if(active&&!needAccessory)accessories[path]=pa!;
@@ -95,9 +95,9 @@ public sealed partial class CardCatalogExtractor
                         }
                         stamp.Refresh();
                         if(stamp.Length!=length||stamp.LastWriteTimeUtc.Ticks!=modified)throw new IOException("Bundle changed during sync.");
-                        if(needCard)cards[path]=new(length,modified,arts.Keys.Order().ToArray(),payload.Indx,payload.Name,payload.Desc,payload.Prop);
-                        if(needAccessory)accessories[path]=new(length,modified,textures.Distinct().ToArray(),names.ToArray());
-                        if(needWallpaper)wallpapers[path]=new(length,modified,layers.Distinct().ToArray());
+                        if(needCard){cards[path]=new(length,modified,arts.Keys.Order().ToArray(),payload.Indx,payload.Name,payload.Desc,payload.Prop);Interlocked.Increment(ref cardReads);}
+                        if(needAccessory){accessories[path]=new(length,modified,textures.Distinct().ToArray(),names.ToArray());Interlocked.Increment(ref accessoryReads);}
+                        if(needWallpaper){wallpapers[path]=new(length,modified,layers.Distinct().ToArray());Interlocked.Increment(ref wallpaperReads);}
                     }
                 }
                 catch(Exception ex) when(ex is not OperationCanceledException and not OutOfMemoryException)
@@ -122,26 +122,11 @@ public sealed partial class CardCatalogExtractor
         SaveFamily(accessoryCache,accessories);
         SaveFamily(wallpaperCache,wallpapers);
         // Card index is committed only after successful decryption/catalog construction.
-        return new(new(cards,StringComparer.OrdinalIgnoreCase),grouped,rows,scanned,cached,skipped,cardDataFailed!=0);
+        return new(new(cards,StringComparer.OrdinalIgnoreCase),grouped,rows,scanned,cached,skipped,cardDataFailed!=0,cardReads,accessoryReads,wallpaperReads);
     }
 
-    private static Dictionary<string,T> LoadFamily<T>(string path) where T:class
-    {
-        try
-        {
-            if(File.Exists(path))
-            {
-                using var stream=File.OpenRead(path);
-                if(stream.Length<=256L*1024*1024)
-                {
-                    var saved=JsonSerializer.Deserialize<Dictionary<string,T>>(stream);
-                    if(saved is not null)return new(saved,StringComparer.OrdinalIgnoreCase);
-                }
-            }
-        }
-        catch(IOException){}catch(JsonException){}catch(UnauthorizedAccessException){}
-        return new(StringComparer.OrdinalIgnoreCase);
-    }
+    private static Dictionary<string,T> LoadFamily<T>(string path) where T:class =>
+        ResourceIndexStorage.Load<T>(path) ?? new(StringComparer.OrdinalIgnoreCase);
     private static void SaveFamily<T>(string path,ConcurrentDictionary<string,T> entries)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

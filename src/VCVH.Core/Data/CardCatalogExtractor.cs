@@ -453,7 +453,7 @@ public sealed partial class CardCatalogExtractor
         CardDataPayloads payloads,
         ConcurrentDictionary<int, string> artToBundle,
         ConcurrentDictionary<int, string> artBundlePaths,
-        IProgress<string>? progress)
+        IProgress<string>? progress, bool strict=false)
     {
         IReadOnlyList<BundleSerializedFile> files;
         try
@@ -464,14 +464,15 @@ public sealed partial class CardCatalogExtractor
         {
             TryCollectFromUnpackedBundle(
                 worker, bundlePath, collectCardData, collectIllusts,
-                payloads, artToBundle, artBundlePaths, progress);
+                payloads, artToBundle, artBundlePaths, progress,strict);
             return;
         }
 
         var bundleId = Path.GetFileName(bundlePath);
         foreach (var file in files)
         {
-            var assetsInst = new AssetsFileInstance(file.OpenRead(), bundlePath + "/" + file.Name);
+            using var stream=file.OpenRead();
+            var assetsInst = new AssetsFileInstance(stream, bundlePath + "/" + file.Name);
             CollectFromAssetsFile(
                 worker, assetsInst, bundleId, bundlePath, collectCardData, collectIllusts,
                 payloads, artToBundle, artBundlePaths);
@@ -490,7 +491,7 @@ public sealed partial class CardCatalogExtractor
         CardDataPayloads payloads,
         ConcurrentDictionary<int, string> artToBundle,
         ConcurrentDictionary<int, string> artBundlePaths,
-        IProgress<string>? progress)
+        IProgress<string>? progress, bool strict=false)
     {
         var am = worker.Manager;
         try
@@ -498,6 +499,7 @@ public sealed partial class CardCatalogExtractor
             var bundleInst = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
             if (bundleInst?.file is null)
             {
+                if(strict)throw new InvalidDataException("Unreadable card bundle.");
                 progress?.Report($"Skipping unloadable bundle {Path.GetFileName(bundlePath)}");
                 return;
             }
@@ -517,13 +519,16 @@ public sealed partial class CardCatalogExtractor
                 {
                     assetsInst = am.LoadAssetsFileFromBundle(bundleInst, i, false);
                 }
-                catch
+                catch when(!strict)
                 {
                     continue;
                 }
 
                 if (assetsInst?.file is null)
+                {
+                    if(strict)throw new InvalidDataException("Unreadable card asset.");
                     continue;
+                }
 
                 CollectFromAssetsFile(
                     worker, assetsInst, bundleId, bundlePath, collectCardData, collectIllusts,

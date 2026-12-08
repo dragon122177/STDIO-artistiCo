@@ -77,18 +77,9 @@ public sealed partial class CardCatalogExtractor
         var files=EnumerateBundleFiles(playerPath)
             .Where(p=>Regex.IsMatch(Path.GetFileName(p),@"^[0-9a-fA-F]{8}$"))
             .DistinctBy(p=>Path.GetFileName(p).ToLowerInvariant()).ToArray(); // local before base
-        var old=new Dictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
-        bool hadBaseline=false;
-        try
-        {
-            if(File.Exists(cachePath))
-            {
-                var saved=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath));
-                if(saved is not null){old=saved;hadBaseline=true;}
-            }
-        }
-        catch(JsonException) { }
-        catch(IOException) { }
+        var saved=ResourceIndexStorage.Load<AccessoryCacheEntry>(cachePath);
+        bool hadBaseline=saved is not null;
+        var old=saved??new(StringComparer.OrdinalIgnoreCase);
         var next=new ConcurrentDictionary<string,AccessoryCacheEntry>(StringComparer.OrdinalIgnoreCase);
         int scanned=0,cached=0,skipped=0,done=0;
         var classData=ClassDataLocator.FindClassDataPath();
@@ -100,7 +91,7 @@ public sealed partial class CardCatalogExtractor
                 {
                     var fi=new FileInfo(path);
                     long length=fi.Length,modified=fi.LastWriteTimeUtc.Ticks;
-                    if(!fullScan&&old.TryGetValue(path,out var prior)&&prior.Length==length&&prior.Modified==modified)
+                    if(!fullScan&&old.TryGetValue(path,out var prior)&&AccessoryCacheMatches(prior,path,length,modified))
                     { next[path]=prior; Interlocked.Increment(ref cached); }
                     else
                     {
@@ -150,15 +141,21 @@ public sealed partial class CardCatalogExtractor
     // Reads only the saved JSON index. Never enumerates or opens game bundles.
     public static IReadOnlyList<AccessoryGroup>? LoadAccessoryCatalog(string playerPath,string cachePath)
     {
-        if(!File.Exists(cachePath))return null;
-        var saved=JsonSerializer.Deserialize<Dictionary<string,AccessoryCacheEntry>>(File.ReadAllText(cachePath));
-        if(saved is null||saved.Values.Any(e=>e is null||e.Textures is null))
+        var saved=ResourceIndexStorage.Load<AccessoryCacheEntry>(cachePath);
+        if(saved is null)return null;
+        if(saved.Values.Any(e=>e is null||e.Textures is null))
             throw new InvalidDataException("Invalid accessory index. Run Find new resources.");
         string local=Path.GetFullPath(BundlePathResolver.GetLocalDataRoot(playerPath)).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
         var order=saved.Keys.OrderBy(k=>k.StartsWith(local,StringComparison.OrdinalIgnoreCase)?0:1)
             .ThenBy(k=>k,StringComparer.OrdinalIgnoreCase);
         return BuildAccessoryGroups(saved,order);
     }
+
+    public static bool AccessoryCacheMatches(AccessoryCacheEntry? entry,string path,long length,long modified) =>
+        entry is not null&&entry.Length==length&&entry.Modified==modified&&entry.Textures is not null&&
+        entry.Textures.All(t=>t is not null&&string.Equals(t.Path,path,StringComparison.OrdinalIgnoreCase)&&
+            string.Equals(t.Bundle,Path.GetFileName(path),StringComparison.OrdinalIgnoreCase)&&
+            t.Width>0&&t.Height>0&&!string.IsNullOrWhiteSpace(t.Name)&&!string.IsNullOrWhiteSpace(t.Id));
 
     private static AccessoryGroup[] BuildAccessoryGroups(IReadOnlyDictionary<string,AccessoryCacheEntry> entries,IEnumerable<string> orderedPaths)
     {

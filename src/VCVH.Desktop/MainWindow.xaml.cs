@@ -939,7 +939,7 @@ public partial class MainWindow : Window
     /// Rescans the game and replaces the master catalog, reporting into the card-database
     /// status line. Returns null when an exception was already shown to the user.
     /// </summary>
-    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath,bool incremental=false,UnifiedResourceScan? unified=null)
+    private async Task<CardCatalogUpdateResult?> RunCatalogUpdateAsync(CardDatabase database, string gamePath,bool incremental=true,UnifiedResourceScan? unified=null)
     {
         ToolsUpdateDbStatusText.Text = Loc.T("app.starting");
         Status(Loc.T("tools.update_db_starting"));

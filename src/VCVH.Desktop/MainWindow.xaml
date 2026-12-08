@@ -470,7 +470,8 @@
             <TextBox x:Name="AccessorySearchBox" Width="220" Margin="6,0" TextChanged="AccessoryFilter_Changed" ToolTip="Search official item name in any detected language, ID or bundle"/>
             <ComboBox x:Name="AccessoryLanguageBox" Width="100" Margin="0,0,6,0" SelectionChanged="AccessoryFilter_Changed" ToolTip="Name language (English fallback)"/>
             <Button Content="Sync all resources" Click="SyncAllResources_Click" ToolTip="Refresh all game catalogs"/>
-            <Button Content="Full rescan" Click="AccessoryFullScan_Click" ToolTip="Read every bundle again without deleting the previous cache first"/>
+            <Button Content="Find new / Buscar nuevos" Click="AccessoryRefresh_Click" ToolTip="Only new, changed or unindexed bundles"/>
+            <Button Content="Full rescan / Reconstruir" Click="AccessoryFullScan_Click" ToolTip="Force a complete scan for repair only"/>
             <Button Content="Cancel scan" Click="AccessoryCancel_Click"/>
           </WrapPanel>
           <Grid Grid.Row="2">
@@ -545,7 +546,8 @@
             <TextBlock Text="Browse named wallpaper groups. Expand a region to inspect its individual resources. Select a region for the available assembled preview; effects and motion are not reproduced. Edit isolated layers individually." TextWrapping="Wrap" Margin="0,4,0,8"/>
             <WrapPanel Margin="0,0,0,8">
               <Button Content="Sync all resources" Click="SyncAllResources_Click"/>
-              <Button Content="Full rescan" Click="WallpaperFullScan_Click"/>
+              <Button Content="Find new / Buscar nuevos" Click="WallpaperScan_Click"/>
+              <Button Content="Full rescan / Reconstruir" Click="WallpaperFullScan_Click"/>
               <Button Content="Cancel scan" Click="WallpaperCancel_Click"/>
               <TextBox x:Name="WallpaperSearch" Width="210" TextChanged="WallpaperSearch_Changed" ToolTip="Wallpaper name, ID, region, texture or bundle code"/>
               <Button x:Name="WallpaperExtractButton" Content="Extract native PNG" Click="WallpaperExtract_Click" IsEnabled="False"/>
@@ -833,7 +835,7 @@
                   <Button x:Name="ToolsUpdateDbButton" Content="Update DB"
                           Click="ToolsUpdateDatabase_Click"
                           Padding="12,4" Margin="0,0,8,0"
-                          ToolTip="Rescan the game and replace the master card catalog. User favorites and mods in user.db are kept."/>
+                          ToolTip="Check new, changed or unindexed card bundles; reuse the saved index. User favorites and mods are kept."/>
                 </StackPanel>
                 <TextBlock x:Name="ToolsUpdateDbStatusText"
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
