@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using VCVH.Core.Services;
+using VCVH.Core.Data;
 
 namespace VCVH.Desktop;
 
@@ -79,7 +80,7 @@ internal static class StudioUpdater
             await Task.Run(() =>
             {
                 UpdateFiles.Extract(zip, stage, candidate.Hash);
-                Check(stage, Path.Combine(folder, "candidate.txt"));
+                Check(stage, Path.Combine(folder, "candidate.txt"),AppContext.BaseDirectory);
                 var v = FileVersionInfo.GetVersionInfo(Path.Combine(stage, UpdateFiles.Exe));
                 if (v.FileMajorPart != candidate.Version.Major || v.FileMinorPart != candidate.Version.Minor || v.FileBuildPart != candidate.Version.Build || v.FilePrivatePart != candidate.Version.Revision)
                     throw new InvalidDataException("Unexpected executable version.");
@@ -90,9 +91,10 @@ internal static class StudioUpdater
         catch { try { Directory.Delete(folder, true); } catch { } throw; }
     }
 
-    internal static void Check(string root, string log)
+    internal static void Check(string root, string log,string? storageRoot=null)
     {
-        var start = new ProcessStartInfo(Path.Combine(root, UpdateFiles.Exe)) { UseShellExecute = false };
+        var start = new ProcessStartInfo(Path.Combine(root, UpdateFiles.Exe)) { UseShellExecute = false,WorkingDirectory=root };
+        foreach(var pair in PortableStorage.ChildEnvironment(storageRoot??root))start.Environment[pair.Key]=pair.Value;
         start.ArgumentList.Add("--package-check"); start.ArgumentList.Add(log);
         using var process = Process.Start(start) ?? throw new IOException("Cannot launch validation.");
         if (!process.WaitForExit(60000)) { process.Kill(); process.WaitForExit(); throw new IOException("Validation timed out."); }
@@ -104,7 +106,8 @@ internal static class StudioUpdater
     {
         var folder = Path.Combine(AppContext.BaseDirectory, ".vcvh-updates", id);
         using var parent = Process.GetCurrentProcess();
-        var start = new ProcessStartInfo(Path.Combine(folder, "package", UpdateFiles.Exe)) { UseShellExecute = false };
+        var start = new ProcessStartInfo(Path.Combine(folder, "package", UpdateFiles.Exe)) { UseShellExecute = false,WorkingDirectory=AppContext.BaseDirectory };
+        foreach(var pair in PortableStorage.ChildEnvironment(AppContext.BaseDirectory))start.Environment[pair.Key]=pair.Value;
         start.ArgumentList.Add("--install-update"); start.ArgumentList.Add(parent.Id.ToString());
         start.ArgumentList.Add(parent.StartTime.ToUniversalTime().Ticks.ToString());
         using var process = Process.Start(start) ?? throw new IOException("Cannot launch installer.");
@@ -137,7 +140,9 @@ internal static class StudioUpdater
             }
             using (Lock(root))
                 UpdateFiles.Apply(root, work.Name, () => Check(root, Path.Combine(work.FullName, "installed.txt")));
-            Process.Start(new ProcessStartInfo(Path.Combine(root, UpdateFiles.Exe)) { UseShellExecute = true });
+            var restart=new ProcessStartInfo(Path.Combine(root, UpdateFiles.Exe)){UseShellExecute=false,WorkingDirectory=root};
+            foreach(var pair in PortableStorage.ChildEnvironment(root))restart.Environment[pair.Key]=pair.Value;
+            Process.Start(restart);
             return 0;
         }
         catch (Exception ex)

@@ -62,7 +62,10 @@ jobs:
         run: ./scripts/verify-source.ps1
       - name: Restore
         if: steps.reuse.outputs.reused != 'true'
-        run: dotnet restore VCVH.sln -p:NuGetAudit=true
+        run: dotnet restore VCVH.sln -p:NuGetAudit=true -p:NuGetAuditMode=all
+      - name: Dependency inventory (including transitive)
+        if: steps.reuse.outputs.reused != 'true'
+        run: dotnet list VCVH.sln package --include-transitive --no-restore
       - name: Build
         if: steps.reuse.outputs.reused != 'true'
         run: dotnet build VCVH.sln -c Release --no-restore
@@ -79,6 +82,9 @@ jobs:
         run: |
           $exe = (Resolve-Path artifacts/VCVH-Native-Windows/VCVH-Studio-Art.exe).Path
           $log = Join-Path $env:RUNNER_TEMP "vcvh-package-health.txt"
+          # The validation host must not put extracted DLLs into the package
+          # or default Windows temp. CI uses a separate ephemeral runner folder.
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = Join-Path $env:RUNNER_TEMP "vcvh-native-check-runtime"
           $p = Start-Process -FilePath $exe -ArgumentList @("--package-check", ('"' + $log + '"')) -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); throw "Package check timed out" }
           if (Test-Path $log) { Get-Content $log }

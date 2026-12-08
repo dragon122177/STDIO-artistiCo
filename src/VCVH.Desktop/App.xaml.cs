@@ -63,6 +63,10 @@ public partial class App : Application
         {
             _session = StudioUpdater.Lock(AppContext.BaseDirectory);
             StudioUpdater.Recover(AppContext.BaseDirectory);
+            PortableStorage.InitializeProcess(AppContext.BaseDirectory);
+            try{PortableStorage.EnsureLauncher(AppContext.BaseDirectory);}
+            catch(IOException ex){StartupDiagnostic.Save(ex,"portable");}
+            catch(UnauthorizedAccessException ex){StartupDiagnostic.Save(ex,"portable");}
             PackageHealth.CheckRequiredFiles(AppContext.BaseDirectory);
             Localization.Loc.Initialize(Localization.Loc.CreateDefault());
             MainWindow = new MainWindow();
