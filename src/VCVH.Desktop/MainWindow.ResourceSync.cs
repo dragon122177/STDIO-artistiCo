@@ -78,7 +78,7 @@ public partial class MainWindow
             await Run("Accessories",()=>{
                 if(unified is null)throw new InvalidOperationException("Unified index unavailable.");
                 DisplayAccessoryGroups(unified.Accessories,gamePath);
-                AccessoryStatusText.Text=$"{unified.Accessories.Length:N0} groups · shared index.";
+                AccessoryStatusText.Text=$"{unified.Accessories.Length:N0} groups · {unified.Accessories.Count(g=>g.Category==CoinVariants.Category):N0} coins · shared index.";
                 return Task.FromResult(AccessoryStatusText.Text);
             });
             await Run("Wallpapers",async ()=>{

@@ -42,7 +42,7 @@ public partial class MainWindow
     private string AccessoryIndexPath(string path)
     {
         string key=AccessoryEditService.InstallationKey(path);
-        return Path.Combine(AppContext.BaseDirectory,"cache","AccessoryCache","v3-"+key+".json");
+        return Path.Combine(AppContext.BaseDirectory,"cache","AccessoryCache","v4-"+key+".json");
     }
 
     private void DisplayAccessoryGroups(IReadOnlyList<AccessoryGroup> groups,string path)
@@ -97,7 +97,7 @@ public partial class MainWindow
             if(cts.IsCancellationRequested || !string.Equals(path,GamePathBox.Text,StringComparison.OrdinalIgnoreCase))return;
             DisplayAccessoryGroups(result.Groups,path);
             string delta=result.HadBaseline
-                ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • +{result.NewCardCases:N0} card cases • {result.Removed:N0} removed"
+                ? $"+{result.NewSleeves:N0} sleeves • +{result.NewIcons:N0} profile icons • +{result.NewCardCases:N0} card cases • +{result.NewCoins:N0} coins • {result.Removed:N0} removed"
                 : "Initial catalog";
             AccessoryStatusText.Text=$"{delta} | {result.Groups.Count:N0} resources • {result.Groups.Count(g=>g.Names.Count>0):N0} named • {result.Scanned:N0} scanned • {result.Cached:N0} cached • {result.Skipped:N0} unreadable. Checked {DateTime.Now:g}.";
             if(result.Skipped>0)AccessoryStatusText.Text+=" Unreadable files may require another scan.";
@@ -124,7 +124,7 @@ public partial class MainWindow
         int type=AccessoryTypeBox.SelectedIndex;
         string language=AccessoryLanguageBox?.SelectedItem as string ?? "en-us";
         AccessoryList.ItemsSource=_accessories.Where(x=>
-            (type==0 || (type==1 && x.Category.StartsWith("Sleeve")) || (type==2 && x.Category=="Profile icon") || (type==3 && CardCaseVariants.IsCardCase(x.Category)))
+            (type==0 || (type==1 && x.Category.StartsWith("Sleeve")) || (type==2 && x.Category=="Profile icon") || (type==3 && CardCaseVariants.IsCardCase(x.Category)) || (type==4 && x.Category==CoinVariants.Category))
             && x.Matches(query)).Select(x=>x.InLanguage(language))
             .OrderBy(x=>x.Label,StringComparer.CurrentCultureIgnoreCase).ToArray();
     }

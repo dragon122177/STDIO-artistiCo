@@ -17,6 +17,26 @@ public class AccessoryDiscoveryTests
         Assert.Equal(id,result.Id);
     }
 
+    [Theory]
+    [InlineData(64)]
+    [InlineData(128)]
+    [InlineData(512)]
+    public void IdentifiesCoinTexture(int size)
+    {
+        var result=CardCatalogExtractor.IdentifyAccessory("assets/resourcesassetbundle/images/cointoss/example","CoinTossIcon_1090001","12345678","test",size,size);
+        Assert.NotNull(result);
+        Assert.Equal(CoinVariants.Category,result.Category);
+        Assert.Equal("1090001",result.Id);
+    }
+    [Fact]
+    public void RejectsUnrelatedAndNonNativeCoinTextures()
+    {
+        Assert.Null(CardCatalogExtractor.IdentifyAccessory("assets/images/cointoss/a.fbx","CoinTossIcon_1090001","12345678","test",512,512));
+        Assert.Null(CardCatalogExtractor.IdentifyAccessory("assets/images/cointoss/a","CoinTossIcon_1090001","12345678","test",256,256));
+        Assert.Null(CardCatalogExtractor.IdentifyAccessory("assets/images/cointoss/a","CoinTossIcon_1090001","12345678","test",64,128));
+        Assert.Null(CardCatalogExtractor.IdentifyAccessory("assets/images/other/a","CoinTossIcon_1090001","12345678","test",512,512));
+        Assert.Null(CardCatalogExtractor.IdentifyAccessory("assets/images/cointoss/a","CoinTossIcon_shadow","12345678","test",512,512));
+    }
     [Fact]
     public void DoesNotClassifyUnrelatedImages()
     {

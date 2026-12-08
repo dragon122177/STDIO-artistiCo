@@ -1,0 +1,5 @@
+# Duel coin icons
+
+In Accessories, choose Coins / Monedas, then Sync all resources or Full rescan. The accessory index filename advances to v4, retaining older indexes and forcing a one-time read for previously unseen coin textures. Discovery requires a cointoss container (not FBX) and numeric CoinTossIcon texture identity, with square sizes 64, 128, or 512. Official localized labels are resolved from IDS_ITEM using the numeric texture ID. Partial/ambiguous groups remain visible but are not editable. Existing accessory replacement and verified per-bundle backups handle complete groups of three distinct native sizes. Backups are stored beside the executable. Extraction/preview use the largest selected texture, as with profile icons. This feature modifies cosmetic images only; no toss outcomes, odds, game logic or currency. Actual local game bundles have not been inspected in this development session.
+
+Resource format reference: https://github.com/Nauder/floowandereeze-and-modding-etl (etl/services/game_service.py and etl/util.py).

@@ -29,11 +29,12 @@ public sealed record AccessoryGroup(string Category, string Id, IReadOnlyList<Ac
         Names.Values.Any(n=>n.Contains(query,StringComparison.OrdinalIgnoreCase));
     public string Status => CardCaseVariants.IsCardCase(Category)
         ? (CardCaseVariants.Complete(Category,Id,Textures.Select(t=>(t.Name,t.Width,t.Height)))?"Complete":"Partial")
+        : Category == CoinVariants.Category ? (CoinVariants.Complete(Id,Textures) ? "3 sizes" : "Partial")
         : Category == "Profile icon" ? 
         (new[] {128,256,512}.All(n => Textures.Any(t=>t.Width==n && t.Height==n)) ? "3 sizes" : "Partial") : "Detected";
 }
 public sealed record AccessoryDiscoveryResult(IReadOnlyList<AccessoryGroup> Groups, int Scanned, int Cached, int Skipped,
-    int NewSleeves = 0, int NewIcons = 0, int Removed = 0, bool HadBaseline = false, int NewCardCases = 0);
+    int NewSleeves = 0, int NewIcons = 0, int Removed = 0, bool HadBaseline = false, int NewCardCases = 0, int NewCoins = 0);
 public sealed record AccessoryNameTable(string Locale, Dictionary<string,string> Items);
 public sealed record AccessoryCacheEntry(long Length, long Modified, AccessoryTexture[] Textures, AccessoryNameTable[]? Names = null);
 
@@ -55,6 +56,8 @@ public sealed partial class CardCatalogExtractor
         }
         if (key.Contains("assets/resourcesassetbundle/images/deckcase"))
             return CardCaseVariants.Identify(name,bundle,path,width,height);
+        if (CoinVariants.IsContainer(key))
+            return CoinVariants.Identify(name,bundle,path,width,height);
         if (key.Contains("images/profileicon/") && width==height)
         {
             var m=Regex.Match(name,@"^ProfileIcon[_-]?(?<id>[0-9]{7})(?![0-9])",RegexOptions.IgnoreCase);
@@ -140,7 +143,8 @@ public sealed partial class CardCatalogExtractor
         return new(groups,scanned,cached,skipped,
             delta.Added.Count(x=>x.Category.StartsWith("Sleeve ",StringComparison.Ordinal)),
             delta.Added.Count(x=>x.Category=="Profile icon"),delta.Removed.Count,hadBaseline,
-            delta.Added.Where(x=>CardCaseVariants.IsCardCase(x.Category)).Select(x=>x.Id).Distinct().Except(old.Values.SelectMany(e=>e.Textures).Where(t=>CardCaseVariants.IsCardCase(t.Category)).Select(t=>t.Id)).Count());
+            delta.Added.Where(x=>CardCaseVariants.IsCardCase(x.Category)).Select(x=>x.Id).Distinct().Except(old.Values.SelectMany(e=>e.Textures).Where(t=>CardCaseVariants.IsCardCase(t.Category)).Select(t=>t.Id)).Count(),
+            delta.Added.Count(x=>x.Category==CoinVariants.Category));
     }
 
     // Reads only the saved JSON index. Never enumerates or opens game bundles.
@@ -228,7 +232,7 @@ public sealed partial class CardCatalogExtractor
                 var lower=key.Replace('\\','/').ToLowerInvariant();
                 var locale=Regex.Match(lower, @"/texts/(?<lang>[a-z]{2}(?:-[a-z]{2})?)/ids_item\.bytes$");
                 if(locale.Success)locales.Add(locale.Groups["lang"].Value);
-                if(lower.Contains("/protector/")||lower.Contains("images/profileicon/")||lower.Contains("assets/resourcesassetbundle/images/deckcase")) containers.Add(key);
+                if(lower.Contains("/protector/")||lower.Contains("images/profileicon/")||lower.Contains("assets/resourcesassetbundle/images/deckcase")||CoinVariants.IsContainer(lower)) containers.Add(key);
             }
         }
         if(locales.Count==1)

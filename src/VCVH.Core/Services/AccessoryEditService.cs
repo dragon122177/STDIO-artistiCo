@@ -26,6 +26,11 @@ public sealed class AccessoryEditService
                 targets.Any(t=>t.Width!=t.Height))
                 throw new InvalidDataException("All three unique icon resolutions are required.");
         }
+        else if(group.Category==CoinVariants.Category)
+        {
+            if(!CoinVariants.Complete(group.Id,targets))
+                throw new InvalidDataException("All three uniquely identified coin resolutions (64, 128, 512) are required.");
+        }
         else if(CardCaseVariants.IsCardCase(group.Category))
         {
             if(!CardCaseVariants.Complete(group.Category,group.Id,targets.Select(t=>(t.Name,t.Width,t.Height))))
