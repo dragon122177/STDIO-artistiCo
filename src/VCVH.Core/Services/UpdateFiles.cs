@@ -146,7 +146,7 @@ public static class UpdateFiles
 
     // The normal app holds the exclusive installation lock. Never reuse a
     // populated slot unless its completed transaction was safely reclaimed.
-    public static string ReserveWorkSlot(string root)
+    public static string ReserveWorkSlot(string root, bool retryInterruptedDownload = false)
     {
         if (File.Exists(JournalPath(root)) || File.Exists(JournalPath(root) + ".tmp"))
             throw new IOException("An update recovery is pending. No staging files were overwritten.");
@@ -158,9 +158,29 @@ public static class UpdateFiles
                 throw new IOException("Update storage cannot use links or junctions.");
         var folder = Path.Combine(updates, WorkSlot);
         if (File.Exists(folder) || Directory.Exists(folder))
-            throw new IOException("The update workspace still contains a previous attempt. Preserve it for review: " + folder);
+        {
+            if(!retryInterruptedDownload || !CanArchiveDownload(folder))
+                throw new IOException("The update workspace contains a previous attempt requiring review: " + folder);
+            // Move the whole directory, never recursively delete unverified content.
+            Directory.Move(folder,Path.Combine(updates,"interrupted-"+Guid.NewGuid().ToString("N")));
+        }
         Directory.CreateDirectory(folder);
         return folder;
+    }
+
+    private static bool CanArchiveDownload(string folder)
+    {
+        if(!IsPlainDirectory(folder))return false;
+        foreach(var path in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name=Path.GetFileName(path);
+            if(name is "package.zip" or "candidate.txt")
+            {if(!IsPlainFile(path))return false;}
+            else if(name=="package")
+            {if(!IsPlainDirectory(path)||!KnownUpdateContents(path))return false;}
+            else return false; // ready, previous, installed marker or unknown: do not touch
+        }
+        return true;
     }
 
     private static bool IsPlainDirectory(string path) =>

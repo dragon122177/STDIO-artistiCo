@@ -175,7 +175,7 @@ public partial class MainWindow
             },cts.Token);
             if(cts.IsCancellationRequested||generation!=_accessoryPreviewGeneration)return;
             _accessoryPreviewBytes=result.Bytes;AccessoryPreviewImage.Source=result.Bitmap;
-            AccessoryAddFrameButton.IsEnabled=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
+            if(AccessoryAddFrameButton is not null)AccessoryAddFrameButton.IsEnabled=group.Category.StartsWith("Sleeve ",StringComparison.Ordinal);
             AccessoryDetailText.Text=$"{group.Label}\\n{group.Category}\\nID: {group.Id}\\nNative: {group.Sizes}\\n{group.Bundles}" + (group.Category.StartsWith("Sleeve ")? "\\nCard ratio preview (raw PNG export unchanged)":"");
         }
         catch(OperationCanceledException){}

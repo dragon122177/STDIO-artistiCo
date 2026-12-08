@@ -51,7 +51,7 @@ public class OverFrameBundleServiceTests
         Assert.True(round.Cards[0].HasEditLayer);
         Assert.NotNull(round.Cards[0].EditLayer);
         Assert.Equal(1.25f, round.Cards[0].EditLayer!.SubjectScale);
-        Assert.Equal(10, round.Cards[0].EditLayer.SubjectOffsetX);
+        Assert.Equal(10, round.Cards[0].EditLayer!.SubjectOffsetX);
     }
 
     [Fact]

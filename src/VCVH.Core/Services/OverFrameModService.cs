@@ -1131,43 +1131,10 @@ public sealed class OverFrameModService : IDisposable
         progress?.Report("Resolving Master Duel art ids for gate entries…");
         PopulateArtIdsForGate(playerDataPath, database, gate.ListEntries(), progress, cancellationToken);
 
-        // Remove mistaken Floowandereeze-PK gate rows from older builds
-        // (trigger equals a card PK but is not that card's Texture2D art id).
-        var pruned = false;
-        foreach (var (trigger, _) in gate.ListEntries())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (database.GetByArtId(trigger) is not null)
-                continue;
-            var byPk = database.GetById(trigger);
-            if (byPk is null)
-                continue;
-
-            // Confirm this PK is not secretly the real art id for that row.
-            try
-            {
-                var info = GetTextureInfo(playerDataPath, byPk);
-                if (CardArtId.TryParse(info.Name, out var realArt) && realArt == trigger)
-                {
-                    database.SetArtId(byPk.Id, realArt);
-                    continue;
-                }
-            }
-            catch
-            {
-                // If the bundle is missing, still treat PK-only hits as legacy junk.
-            }
-
-            gate.Remove(trigger);
-            pruned = true;
-        }
-
-        if (pruned)
-        {
-            progress?.Report("Removing invalid Floowandereeze-PK entries from of_card_asset…");
-            _textAssets.WriteTextAssetBytes(gateLocate.BundlePath, gate.ToBytes());
-            gate = OfCardAssetGate.Parse(_textAssets.ReadTextAssetBytes(gateLocate.BundlePath));
-        }
+        // Synchronization never edits the live gate. Unknown or ambiguous
+        // triggers are reported and left intact for explicit repair.
+        int unresolved=gate.ListEntries().Count(entry=>database.GetByArtId(entry.TriggerId) is null);
+        if(unresolved>0)progress?.Report($"{unresolved} gate triggers lack a verified art ID; live resource left unchanged.");
 
         return database.SyncOverframeFromGate(gate.ListEntries());
     }

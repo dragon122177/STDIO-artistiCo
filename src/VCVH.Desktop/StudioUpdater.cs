@@ -21,8 +21,8 @@ internal static class StudioUpdater
     // On startup an interrupted installation is detected, not silently applied while its executable is running.
     internal static void Recover(string root)
     {
-        if (File.Exists(Path.Combine(root, ".vcvh-update-journal.json")))
-            throw new IOException("An update was interrupted. Run the staged recovery helper or restore the previous installation files. No project files have been removed.");
+        if (File.Exists(Path.Combine(root, ".vcvh-update-journal.json")) || File.Exists(Path.Combine(root, ".vcvh-update-journal.json.tmp")))
+            throw new IOException("An installation transaction was interrupted. Do not delete its journal or previous folder. Close Studio and restore the verified previous runtime or contact support. Transaction data: "+Path.Combine(root,".vcvh-updates"));
     }
 
     internal static async Task<Candidate?> Find()
@@ -55,7 +55,7 @@ internal static class StudioUpdater
     internal static async Task<string> Stage(Candidate candidate, IProgress<int> progress)
     {
         var id = UpdateFiles.WorkSlot;
-        var folder = UpdateFiles.ReserveWorkSlot(AppContext.BaseDirectory);
+        var folder = UpdateFiles.ReserveWorkSlot(AppContext.BaseDirectory,retryInterruptedDownload:true);
         var zip = Path.Combine(folder, "package.zip");
         var stage = Path.Combine(folder, "package");
         try
@@ -81,7 +81,7 @@ internal static class StudioUpdater
                 UpdateFiles.Extract(zip, stage, candidate.Hash);
                 Check(stage, Path.Combine(folder, "candidate.txt"));
                 var v = FileVersionInfo.GetVersionInfo(Path.Combine(stage, UpdateFiles.Exe));
-                if (v.FileMajorPart != candidate.Version.Major || v.FileMinorPart != candidate.Version.Minor || v.FileBuildPart != candidate.Version.Build)
+                if (v.FileMajorPart != candidate.Version.Major || v.FileMinorPart != candidate.Version.Minor || v.FileBuildPart != candidate.Version.Build || v.FilePrivatePart != candidate.Version.Revision)
                     throw new InvalidDataException("Unexpected executable version.");
             });
             File.Delete(zip);

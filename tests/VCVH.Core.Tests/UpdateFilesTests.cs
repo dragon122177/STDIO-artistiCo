@@ -100,6 +100,47 @@ public sealed class UpdateFilesTests
     }
 
     [Fact]
+    public void InterruptedDownloadCanRetryWithoutDeletingOriginalAttempt()
+    {
+        string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string slot=UpdateFiles.ReserveWorkSlot(root);
+            File.WriteAllText(Path.Combine(slot,"package.zip"),"partial");
+            Assert.Equal(slot,UpdateFiles.ReserveWorkSlot(root,true));
+            Assert.Empty(Directory.GetFileSystemEntries(slot));
+            string archive=Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(slot)!,"interrupted-*"));
+            Assert.Equal("partial",File.ReadAllText(Path.Combine(archive,"package.zip")));
+            File.WriteAllText(Path.Combine(slot,"ready"),"ready");
+            Assert.Throws<IOException>(()=>UpdateFiles.ReserveWorkSlot(root,true));
+            Assert.Equal("ready",File.ReadAllText(Path.Combine(slot,"ready")));
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
+    [Fact]
+    public void RetryNeverMovesPendingJournalOrUnknownContent()
+    {
+        string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string slot=UpdateFiles.ReserveWorkSlot(root);
+            File.WriteAllText(Path.Combine(slot,"package.zip"),"partial");
+            string marker=Path.Combine(root,".vcvh-update-journal.json.tmp");
+            File.WriteAllText(marker,"pending");
+            Assert.Throws<IOException>(()=>UpdateFiles.ReserveWorkSlot(root,true));
+            Assert.True(File.Exists(Path.Combine(slot,"package.zip")));
+            File.Delete(marker);
+            File.WriteAllText(Path.Combine(slot,"unknown.txt"),"preserve");
+            Assert.Throws<IOException>(()=>UpdateFiles.ReserveWorkSlot(root,true));
+            Assert.Equal("preserve",File.ReadAllText(Path.Combine(slot,"unknown.txt")));
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
+    [Fact]
     public void StableSlotSupportsRollbackAndNoChangeValidation()
     {
         var root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));

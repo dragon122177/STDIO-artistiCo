@@ -99,6 +99,7 @@ internal sealed class DeckCaseStudioWindow : Window
         _angle = Slider(0, 160, ReferenceOpenAngle), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
+    private readonly System.Windows.Threading.DispatcherTimer _previewTimer=new(){Interval=TimeSpan.FromMilliseconds(55)};
     private static Slider Slider(double min, double max, double value) =>
         new() { Minimum = min, Maximum = max, Value = value, Margin = new Thickness(0, 0, 0, 5) };
 
@@ -192,6 +193,8 @@ internal sealed class DeckCaseStudioWindow : Window
         right.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(104, 104, 111)),
             Child = new Viewbox { Child = _preview, Stretch = Stretch.Uniform }, Padding = new Thickness(8) });
         root.Children.Add(panel); Content = root;
+        _previewTimer.Tick+=(_,_)=>{_previewTimer.Stop();Refresh();};
+        Closed+=(_,_)=>{_previewTimer.Stop();_preview.Children.Clear();_texture.Source=null;};
         _face.SelectionChanged += (_, _) => SyncFace();
         _fit.SelectionChanged += (_, _) => EditFace();
         _view.SelectionChanged += (_, _) => Refresh();
@@ -200,13 +203,13 @@ internal sealed class DeckCaseStudioWindow : Window
         _lighting.Checked+=(_,_)=>Refresh();_lighting.Unchecked+=(_,_)=>Refresh();
         _shellFinish.SelectionChanged+=(_,_)=>Refresh();_artFinish.SelectionChanged+=(_,_)=>Refresh();_interiorFinish.SelectionChanged+=(_,_)=>Refresh();
         foreach(var slider in new[]{_lightIntensity,_ambient,_lightAzimuth,_lightElevation,_fill,_rim,_gloss,_grain})
-            slider.ValueChanged+=(_,_)=>Refresh();
+            slider.ValueChanged+=(_,_)=>QueuePreview();
         _color.TextChanged += (_, _) => EditFace();
         _text.TextChanged += (_, _) => EditFace();
         foreach (var slider in new[] { _zoom, _x, _y, _textSize, _textY })
             slider.ValueChanged += (_, _) => EditFace();
         foreach (var slider in new[] { _width, _height, _depth, _lid, _yaw, _pitch, _angle, _framing })
-            slider.ValueChanged += (_, _) => Refresh();
+            slider.ValueChanged += (_, _) => QueuePreview();
         _face.SelectedIndex = 0;
         _loading = false; SyncFace();
         _status.Text = plan == null ? "Standalone mode. Select a complete case in Accessories to export a native set."
@@ -817,8 +820,14 @@ internal sealed class DeckCaseStudioWindow : Window
         view.Camera=new OrthographicCamera(target+offset,-offset,new Vector3D(0,1,0),span);
         view.Children.Clear();view.Children.Add(new ModelVisual3D{Content=model});
     }
+    private void QueuePreview()
+    {
+        if(_loading)return;
+        if(!_previewTimer.IsEnabled)_previewTimer.Start();
+    }
     private void Refresh()
     {
+        _previewTimer.Stop();
         if (_loading || _face.SelectedIndex < 0) return;
         try
         {
@@ -964,7 +973,7 @@ internal sealed class DeckCaseStudioWindow : Window
         Directory.CreateDirectory(path);
         return path;
     }
-    private string? Parent(string title)
+    private string? ChooseProjectFolder(string title)
     {
         var dialog = new OpenFolderDialog { Title=title, Multiselect=false, InitialDirectory=LocalFolder("projects","deck-cases") };
         return dialog.ShowDialog(this)==true ? dialog.FolderName : null;
@@ -1042,7 +1051,7 @@ internal sealed class DeckCaseStudioWindow : Window
     }
     private void OpenProject()
     {
-        var parent=Parent("Choose the saved DeckCase_Project folder"); if(parent is null)return;
+        var parent=ChooseProjectFolder("Choose the saved DeckCase_Project folder"); if(parent is null)return;
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));

@@ -52,6 +52,13 @@ public partial class App : Application
             }
             return;
         }
+        // Log unexpected dispatcher/process failures without marking them handled.
+        // Continuing after an unknown failure could corrupt an active edit.
+        DispatcherUnhandledException+=(_,args)=>StartupDiagnostic.Save(args.Exception,"runtime");
+        AppDomain.CurrentDomain.UnhandledException+=(_,args)=>
+        {
+            if(args.ExceptionObject is Exception ex)StartupDiagnostic.Save(ex,"fatal");
+        };
         try
         {
             _session = StudioUpdater.Lock(AppContext.BaseDirectory);
