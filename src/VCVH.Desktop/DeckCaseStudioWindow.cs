@@ -99,6 +99,9 @@ internal sealed class DeckCaseStudioWindow : Window
         _angle = Slider(0, 160, ReferenceOpenAngle), _framing = Slider(.65, 1.35, 1);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private bool _loading = true;
+    private bool _autosaveActive,_needsAutosave;
+    private string _recoverySession=Guid.NewGuid().ToString("N");
+    private readonly System.Windows.Threading.DispatcherTimer _autosaveTimer=new(){Interval=TimeSpan.FromMinutes(2)};
     private readonly System.Windows.Threading.DispatcherTimer _previewTimer=new(){Interval=TimeSpan.FromMilliseconds(55)};
     private static Slider Slider(double min, double max, double value) =>
         new() { Minimum = min, Maximum = max, Value = value, Margin = new Thickness(0, 0, 0, 5) };
@@ -121,6 +124,7 @@ internal sealed class DeckCaseStudioWindow : Window
         AddButton(actions, "Export surface PNGs…", ExportFaces);
         AddButton(actions, "Save project…", SaveProject);
         AddButton(actions, "Open project…", OpenProject);
+        AddButton(actions, "Recover project / Recuperar", RecoverProject);
         AddButton(actions, "Open storage / Archivos", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppContext.BaseDirectory){UseShellExecute=true}));
         if (_plan != null) AddButton(actions, "Export 7 native PNGs…", () => Export(true));
         bottom.Children.Add(actions); bottom.Children.Add(_status);
@@ -194,13 +198,23 @@ internal sealed class DeckCaseStudioWindow : Window
             Child = new Viewbox { Child = _preview, Stretch = Stretch.Uniform }, Padding = new Thickness(8) });
         root.Children.Add(panel); Content = root;
         _previewTimer.Tick+=(_,_)=>{_previewTimer.Stop();Refresh();};
-        Closed+=(_,_)=>{_previewTimer.Stop();_preview.Children.Clear();_texture.Source=null;};
+        Loaded+=(_,_)=>{_autosaveActive=true;_autosaveTimer.Start();};
+        _autosaveTimer.Tick+=(_,_)=>TryAutosave();
+        Closing+=(_,e)=>
+        {
+            if(_autosaveActive&&!TryAutosave()&&MessageBox.Show(this,
+                "Recovery save failed. Close without a new recovery copy?","Deck Case Studio",
+                MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)e.Cancel=true;
+        };
+        Closed+=(_,_)=>{_autosaveActive=false;_autosaveTimer.Stop();_previewTimer.Stop();_preview.Children.Clear();_texture.Source=null;};
         _face.SelectionChanged += (_, _) => SyncFace();
         _fit.SelectionChanged += (_, _) => EditFace();
         _view.SelectionChanged += (_, _) => Refresh();
         _moldings.Checked += (_, _) => Refresh();
         _moldings.Unchecked += (_, _) => Refresh();
         _lighting.Checked+=(_,_)=>Refresh();_lighting.Unchecked+=(_,_)=>Refresh();
+        _nativeLit.Checked+=(_,_)=>{if(_autosaveActive&&!_loading)_needsAutosave=true;};
+        _nativeLit.Unchecked+=(_,_)=>{if(_autosaveActive&&!_loading)_needsAutosave=true;};
         _shellFinish.SelectionChanged+=(_,_)=>Refresh();_artFinish.SelectionChanged+=(_,_)=>Refresh();_interiorFinish.SelectionChanged+=(_,_)=>Refresh();
         foreach(var slider in new[]{_lightIntensity,_ambient,_lightAzimuth,_lightElevation,_fill,_rim,_gloss,_grain})
             slider.ValueChanged+=(_,_)=>QueuePreview();
@@ -823,12 +837,14 @@ internal sealed class DeckCaseStudioWindow : Window
     private void QueuePreview()
     {
         if(_loading)return;
+        if(_autosaveActive)_needsAutosave=true;
         if(!_previewTimer.IsEnabled)_previewTimer.Start();
     }
     private void Refresh()
     {
         _previewTimer.Stop();
         if (_loading || _face.SelectedIndex < 0) return;
+        if(_autosaveActive)_needsAutosave=true;
         try
         {
             Scene(_preview, _view.SelectedItem as string ?? "Normal");
@@ -1030,19 +1046,44 @@ internal sealed class DeckCaseStudioWindow : Window
             foreach(string name in Faces) Png(RasterSurface(name,size),Path.Combine(stage,name.Replace(' ','_')+".png"));
         });
     }
+    private string RecoveryRoot()=>LocalFolder("projects","deck-cases","recovery");
+    private string RecoverySession()=>Path.Combine(RecoveryRoot(),_recoverySession);
+    private static string[] ProjectFiles=>Faces.Select(n=>n.Replace(' ','_')+".png").Append("deckcase_project.json").ToArray();
+
+    private void WriteProject(string stage)
+    {
+        foreach(string name in Faces)
+            if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
+        var state=new StudioSettings(4,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+            _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
+                f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting());
+        File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
+            new JsonSerializerOptions{WriteIndented=true}));
+    }
+    private bool TryAutosave()
+    {
+        if(!_needsAutosave||!_autosaveActive)return true;
+        try
+        {
+            RecoverySnapshots.Save(RecoverySession(),ProjectFiles,WriteProject);
+            _needsAutosave=false;
+            _status.Text="Recovery copy saved / Recuperacion guardada: "+DateTime.Now.ToString("T");
+            return true;
+        }
+        catch(Exception ex){_status.Text="Recovery save failed: "+ex.Message;return false;}
+    }
     private void SaveProject()
     {
-        var parent=LocalFolder("projects", "deck-cases");
-        WriteFolder(parent,"DeckCase_Project",stage=>
-        {
-            foreach(string name in Faces)
-                if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-            var state=new StudioSettings(4,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
-                _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
-                    f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting());
-            File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
-                new JsonSerializerOptions{WriteIndented=true}));
-        });
+        var parent=LocalFolder("projects","deck-cases");
+        WriteFolder(parent,"DeckCase_Project",WriteProject);
+        _needsAutosave=false;
+        // Only this session's generated copies can be removed after a successful manual save.
+        try{RecoverySnapshots.Prune(RecoverySession(),ProjectFiles,0);}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    private void RecoverProject()
+    {
+        var dialog=new OpenFolderDialog{Title="Select a recovery snapshot folder (contains deckcase_project.json)",Multiselect=false,InitialDirectory=RecoveryRoot()};
+        if(dialog.ShowDialog(this)==true)LoadProjectFolder(dialog.FolderName);
     }
     private static double Bounded(double n,Slider slider)
     {
@@ -1052,6 +1093,11 @@ internal sealed class DeckCaseStudioWindow : Window
     private void OpenProject()
     {
         var parent=ChooseProjectFolder("Choose the saved DeckCase_Project folder"); if(parent is null)return;
+        LoadProjectFolder(parent);
+    }
+    private void LoadProjectFolder(string parent)
+    {
+        if(!TryAutosave())throw new IOException("Save current project before opening another.");
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
@@ -1084,6 +1130,6 @@ internal sealed class DeckCaseStudioWindow : Window
             ApplyLighting(lighting);
         }
         finally{_loading=false;}
-        SyncFace(); _status.Text="Loaded project: "+parent;
+        SyncFace(); _recoverySession=Guid.NewGuid().ToString("N");_needsAutosave=false; _status.Text="Loaded project: "+parent;
     }
 }

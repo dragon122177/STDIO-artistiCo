@@ -109,8 +109,8 @@ public sealed partial class CardCatalogExtractor
                         if(pc.Indx is not null||pc.Name is not null||pc.Desc is not null||pc.Prop is not null)
                             Interlocked.Exchange(ref cardDataFailed,1);
                     }
-                    if(active&&pa is not null&&pa.Textures is not null)accessories.TryAdd(path,pa);
-                    if(active&&pw is not null&&pw.Rows is not null)wallpapers.TryAdd(path,pw);
+                    if(active&&pa is not null&&AccessoryCacheMatches(pa,path,pa.Length,pa.Modified))accessories.TryAdd(path,pa);
+                    if(active&&pw is not null&&CacheMatches(pw,path,pw.Length,pw.Modified))wallpapers.TryAdd(path,pw);
                 }
                 int n=Interlocked.Increment(ref done);
                 if(n%1000==0||n==files.Length)progress?.Report($"Unified index {n:N0}/{files.Length:N0} · opened {scanned:N0} · reused {cached:N0} · unreadable {skipped:N0}");

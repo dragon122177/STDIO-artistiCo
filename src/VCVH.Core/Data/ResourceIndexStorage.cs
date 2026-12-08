@@ -38,8 +38,9 @@ public static class ResourceIndexStorage
             using var stream=File.OpenRead(path);
             if(stream.Length>256L*1024*1024)return null;
             var rows=JsonSerializer.Deserialize<Dictionary<string,T>>(stream);
-            if(rows is null||rows.Values.Any(x=>x is null))return null;
-            return new(rows,StringComparer.OrdinalIgnoreCase);
+            if(rows is null)return null;
+            // Null individual entries are unknown, not proof that the whole index is unusable.
+            return rows.Where(x=>x.Value is not null).ToDictionary(x=>x.Key,x=>x.Value,StringComparer.OrdinalIgnoreCase);
         }
         catch(IOException){}catch(JsonException){}catch(UnauthorizedAccessException){}
         return null;

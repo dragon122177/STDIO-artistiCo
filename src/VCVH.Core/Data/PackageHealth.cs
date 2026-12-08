@@ -38,6 +38,9 @@ public static class PackageHealth
         }.ToString());
         db.Open();
         using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT sqlite_version()";
+        if(!Version.TryParse(Convert.ToString(cmd.ExecuteScalar()),out var sqlite)||sqlite<new Version(3,50,2))
+            throw new InvalidDataException("Native SQLite is older than the required security fix.");
         cmd.CommandText = "PRAGMA quick_check";
         if (!string.Equals(Convert.ToString(cmd.ExecuteScalar()), "ok", StringComparison.Ordinal))
             throw new InvalidDataException("Catalog integrity check failed.");

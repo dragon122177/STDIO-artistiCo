@@ -817,7 +817,9 @@
               <StackPanel>
                 <TextBlock Text="Performance monitor" FontWeight="SemiBold" FontSize="16"/>
                 <TextBlock x:Name="PerformanceMetricsText" Text="Refresh to inspect current memory and cache." TextWrapping="Wrap" Margin="0,6,0,6"/>
-                <WrapPanel><Button Content="Refresh metrics" Click="RefreshPerformance_Click"/><Button Content="Clear thumbnail cache" Click="ClearPerformanceCache_Click"/></WrapPanel>
+                <WrapPanel><Button Content="Refresh metrics" Click="RefreshPerformance_Click"/><Button Content="Clear thumbnail cache" Click="ClearPerformanceCache_Click"/><Button Content="Clean old temporary previews / Limpiar temporales" Click="CleanOldPreviews_Click"/></WrapPanel>
+                <TextBlock Text="Repair one index / Reparar un indice (incremental; no game writes)" TextWrapping="Wrap" Margin="0,8,0,2"/>
+                <WrapPanel><Button Content="Cards / Cartas" Click="RepairCardsIndex_Click"/><Button Content="Accessories / Accesorios" Click="RepairAccessoriesIndex_Click"/><Button Content="Wallpapers" Click="RepairWallpapersIndex_Click"/></WrapPanel>
                 <TextBlock x:Name="PerformanceSyncText" TextWrapping="Wrap" Margin="0,6,0,0"/>
               </StackPanel>
             </Border>

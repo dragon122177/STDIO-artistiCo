@@ -64,6 +64,9 @@ public partial class App : Application
             _session = StudioUpdater.Lock(AppContext.BaseDirectory);
             StudioUpdater.Recover(AppContext.BaseDirectory);
             PortableStorage.InitializeProcess(AppContext.BaseDirectory);
+            try{TemporaryPreviewCleanup.Clean(PortableStorage.TempDirectory,DateTime.UtcNow);}
+            catch(IOException ex){StartupDiagnostic.Save(ex,"cleanup");}
+            catch(UnauthorizedAccessException ex){StartupDiagnostic.Save(ex,"cleanup");}
             try{PortableStorage.EnsureLauncher(AppContext.BaseDirectory);}
             catch(IOException ex){StartupDiagnostic.Save(ex,"portable");}
             catch(UnauthorizedAccessException ex){StartupDiagnostic.Save(ex,"portable");}

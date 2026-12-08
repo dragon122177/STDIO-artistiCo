@@ -108,7 +108,7 @@ public sealed partial class CardCatalogExtractor
                     Interlocked.Increment(ref skipped);
                     // Preserve last successful metadata without stamping the new version;
                     // the next incremental pass retries the unreadable changed bundle.
-                    if(old.TryGetValue(path,out var previous))next[path]=previous;
+                    if(old.TryGetValue(path,out var previous)&&AccessoryCacheMatches(previous,path,previous.Length,previous.Modified))next[path]=previous;
                 }
                 int completed=Interlocked.Increment(ref done);
                 if(completed%250==0 || completed==files.Length)
@@ -129,12 +129,12 @@ public sealed partial class CardCatalogExtractor
         finally { if(File.Exists(temp)) File.Delete(temp); }
         var groups=BuildAccessoryGroups(next,files);
         var delta=ResourceCatalogDelta.Compare(
-            GroupAccessories(old.Values.SelectMany(e=>e.Textures)).Select(g=>(g.Category,g.Id)),
+            GroupAccessories(old.Where(p=>AccessoryCacheMatches(p.Value,p.Key,p.Value.Length,p.Value.Modified)).SelectMany(p=>p.Value.Textures)).Select(g=>(g.Category,g.Id)),
             groups.Select(g=>(g.Category,g.Id)));
         return new(groups,scanned,cached,skipped,
             delta.Added.Count(x=>x.Category.StartsWith("Sleeve ",StringComparison.Ordinal)),
             delta.Added.Count(x=>x.Category=="Profile icon"),delta.Removed.Count,hadBaseline,
-            delta.Added.Where(x=>CardCaseVariants.IsCardCase(x.Category)).Select(x=>x.Id).Distinct().Except(old.Values.SelectMany(e=>e.Textures).Where(t=>CardCaseVariants.IsCardCase(t.Category)).Select(t=>t.Id)).Count(),
+            delta.Added.Where(x=>CardCaseVariants.IsCardCase(x.Category)).Select(x=>x.Id).Distinct().Except(old.Where(p=>AccessoryCacheMatches(p.Value,p.Key,p.Value.Length,p.Value.Modified)).SelectMany(p=>p.Value.Textures).Where(t=>CardCaseVariants.IsCardCase(t.Category)).Select(t=>t.Id)).Count(),
             delta.Added.Count(x=>x.Category==CoinVariants.Category));
     }
 
