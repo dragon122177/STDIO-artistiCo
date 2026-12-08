@@ -142,7 +142,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
         AddButton(imageActions, "Clear image", () => { Current.Image = null; Refresh(); });
         settings.Children.Add(imageActions);
         settings.Children.Add(_texture);
-        Field(settings, "Base color (#RRGGBB)", _color);
+        AddBaseColorControls(settings);
         foreach (var f in new[] { "Fit", "Cover", "Stretch" }) _fit.Items.Add(f);
         Field(settings, "Image placement", _fit);
         Field(settings, "Zoom", _zoom); Field(settings, "Horizontal offset", _x); Field(settings, "Vertical offset", _y);
@@ -302,6 +302,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
         if (_loading || _face.SelectedIndex < 0) return;
         var f = Current;
         if (ValidColor(_color.Text)) f.Color = _color.Text;
+        UpdateBaseColorSwatch(f.Color);
         f.Text = _text.Text; f.Fit = Math.Max(0, _fit.SelectedIndex);
         f.Zoom = _zoom.Value; f.X = _x.Value; f.Y = _y.Value;
         f.TextSize = _textSize.Value; f.TextY = _textY.Value;
@@ -853,6 +854,8 @@ internal sealed partial class DeckCaseStudioWindow : Window
         {
             Scene(_preview, _view.SelectedItem as string ?? "Normal");
             _texture.Source = RasterSurface((string)_face.SelectedItem, 384);
+            UpdateBaseColorSwatch(Current.Color);
+            UpdateDominantPalette(Current.Image);
         }
         catch (Exception ex) { _status.Text = "Preview: " + ex.Message; }
     }
@@ -893,6 +896,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
 
     internal static void VerifyRendering(Window owner)
     {
+        VerifyDominantColors();
         var studio = new DeckCaseStudioWindow(owner, null);
         try
         {
