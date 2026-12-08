@@ -33,14 +33,8 @@ $rootFiles = @('VCVH-Studio-Art.exe','DirectML.dll','classdata.tpk','database.db
 foreach ($file in Get-ChildItem $dest -Recurse -Force -File) {
     $relative = $file.FullName.Substring($dest.Length+1).Replace('\','/')
     if ($relative -notin $rootFiles -and $relative -ne 'licenses/SAM_LICENSE.txt' -and
-        $relative -notmatch '^frames/[A-Za-z0-9_.-]{1,96}\.png
-Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring($dest.Length+1) }
-Write-Host "Distribution ready: $dest"
- -and
-        $relative -notmatch '^locales/[A-Za-z0-9_.-]{1,95}\.yaml
-Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring($dest.Length+1) }
-Write-Host "Distribution ready: $dest"
-) {
+        $relative -notmatch '^frames/[A-Za-z0-9_.-]{1,96}\.png$' -and
+        $relative -notmatch '^locales/[A-Za-z0-9_.-]{1,95}\.yaml$') {
         throw "Unexpected distribution file: $relative"
     }
 }
