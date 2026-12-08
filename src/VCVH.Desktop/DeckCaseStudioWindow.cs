@@ -1133,7 +1133,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
             lighting=lighting with { ShellFinish=NormalFinish,ArtworkFinish=InheritFinish,InteriorFinish=NormalFinish };
         ValidateLighting(lighting);
         // Preserve legacy custom text; only migrate the exact factory overlay.
-        var relief=s.Relief??DefaultRelief() with { Enabled=false };
+        var relief=s.Relief??(DefaultRelief() with { Enabled=false });
         var legacy=staged["Lid front"];
         if(s.Version<5&&legacy.Text=="DUELIST\nCARD CASE"&&Math.Abs(legacy.TextSize-.28)<.0001&&Math.Abs(legacy.TextY-.5)<.0001)
         { legacy.Text=""; relief=DefaultRelief(); }

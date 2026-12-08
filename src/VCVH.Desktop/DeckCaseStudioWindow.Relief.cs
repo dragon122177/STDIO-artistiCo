@@ -81,10 +81,12 @@ internal sealed partial class DeckCaseStudioWindow
     // Independent line fitting keeps the first line narrower, as in the reference.
     private static Geometry FitEmblem(Geometry g,Rect target)
     {
+        g=g.Clone();
         var b=g.Bounds;
-        var scale=Math.Min(target.Width/b.Width,target.Height/b.Height);
-        var m=new Matrix(scale,0,0,scale,target.X+(target.Width-b.Width*scale)/2-b.X*scale,
-            target.Y+(target.Height-b.Height*scale)/2-b.Y*scale);
+        // Targets are normalized to the physical lid panel; independent axis scaling
+        // compensates for its non-square aspect ratio and keeps the lettering compact.
+        double sx=target.Width/b.Width,sy=target.Height/b.Height;
+        var m=new Matrix(sx,0,0,sy,target.X-b.X*sx,target.Y-b.Y*sy);
         g.Transform=new MatrixTransform(m);return g;
     }
 
