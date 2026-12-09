@@ -50,7 +50,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
     public sealed record FaceSettings(string Name, string Color, string Text, int Fit, double Zoom,
         double X, double Y, double TextSize, double TextY, bool HasImage);
     public sealed record StudioSettings(int Version, double Width, double Height, double Depth,
-        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null, ReliefSettings? Relief = null);
+        double LidFraction, double Yaw, double Pitch, double OpenAngle, double Framing, FaceSettings[] Faces, bool Moldings = true, LightingSettings? Lighting = null, ReliefSettings? Relief = null, SharedFrontSettings? SharedFront = null);
     public sealed record LightingSettings(bool Enabled, int ShellFinish, int ArtworkFinish,
         double Intensity, double Ambient, double Azimuth, double Elevation, double Fill, double Rim,
         double Gloss, double Grain, bool ExportNativeLit, int InteriorFinish = 8);
@@ -139,13 +139,14 @@ internal sealed partial class DeckCaseStudioWindow : Window
         settings.Children.Add(_face);
         var imageActions = new WrapPanel();
         AddButton(imageActions, "Load image…", LoadImage);
-        AddButton(imageActions, "Clear image", () => { Current.Image = null; Refresh(); });
+        AddButton(imageActions, "Clear image", ClearCurrentImage);
         settings.Children.Add(imageActions);
         settings.Children.Add(_texture);
         AddBaseColorControls(settings);
         foreach (var f in new[] { "Fit", "Cover", "Stretch" }) _fit.Items.Add(f);
         Field(settings, "Image placement", _fit);
         Field(settings, "Zoom", _zoom); Field(settings, "Horizontal offset", _x); Field(settings, "Vertical offset", _y);
+        AddSharedFrontControls(settings);
         _text.AcceptsReturn = true; _text.MinHeight = 44; _text.TextWrapping = TextWrapping.Wrap;
         _text.MaxLength = 200;
         Field(settings, "Text overlay / Texto", _text);
@@ -293,7 +294,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
         _color.Text = f.Color; _text.Text = f.Text; _fit.SelectedIndex = f.Fit;
         _zoom.Value = f.Zoom; _x.Value = f.X; _y.Value = f.Y;
         _textSize.Value = f.TextSize; _textY.Value = f.TextY;
-        _loading = false; Refresh();
+        _loading = false; SyncSharedFrontUi(); Refresh();
     }
     private static bool ValidColor(string value) => value.Length == 7 && value[0] == '#' &&
         value.Skip(1).All(Uri.IsHexDigit);
@@ -339,7 +340,8 @@ internal sealed partial class DeckCaseStudioWindow : Window
         var dialog = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp" };
         if (dialog.ShowDialog(this) != true) return;
         var image = ReadImage(dialog.FileName);
-        CheckImageBudget(_faces.Values.Where(f => !ReferenceEquals(f, Current)).Select(f => f.Image).Append(image));
+        if (IsLinkedFront((string)_face.SelectedItem)) { SetSharedImage(image); return; }
+        CheckImageBudget(_faces.Values.Where(f => !ReferenceEquals(f, Current)).Select(f => f.Image).Append(_sharedFrontImage).Append(image));
         Current.Image = image; Refresh();
     }
 
@@ -356,7 +358,8 @@ internal sealed partial class DeckCaseStudioWindow : Window
         {
             dc.PushClip(new RectangleGeometry(rect));
             dc.DrawRectangle(new SolidColorBrush((Color)ColorConverter.ConvertFromString(f.Color)), null, rect);
-            if (f.Image is { } img)
+            if (IsLinkedFront(name)) DrawSharedFront(dc,name,rect);
+            else if (f.Image is { } img)
             {
                 double sx = rect.Width / img.PixelWidth, sy = rect.Height / img.PixelHeight;
                 double scale = f.Fit == 1 ? Math.Max(sx, sy) : Math.Min(sx, sy);
@@ -855,7 +858,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
             Scene(_preview, _view.SelectedItem as string ?? "Normal");
             _texture.Source = RasterSurface((string)_face.SelectedItem, 384);
             UpdateBaseColorSwatch(Current.Color);
-            UpdateDominantPalette(Current.Image);
+            UpdateDominantPalette(IsLinkedFront((string)_face.SelectedItem)?_sharedFrontImage:Current.Image);
         }
         catch (Exception ex) { _status.Text = "Preview: " + ex.Message; }
     }
@@ -900,6 +903,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
         var studio = new DeckCaseStudioWindow(owner, null);
         try
         {
+            studio.VerifySharedFront();
             studio._faces["Front"].Text = "FRONT";
             studio._faces["Left"].Text = "LEFT";
             studio._faces["Lid front"].Text = "LID";
@@ -1063,15 +1067,16 @@ internal sealed partial class DeckCaseStudioWindow : Window
         return root;
     }
     private string RecoverySession()=>Path.Combine(RecoveryRoot(),_recoverySession);
-    private static string[] ProjectFiles=>Faces.Select(n=>n.Replace(' ','_')+".png").Append("deckcase_project.json").ToArray();
+    private static string[] ProjectFiles=>Faces.Select(n=>n.Replace(' ','_')+".png").Append(SharedFrontFile).Append("deckcase_project.json").ToArray();
 
     private void WriteProject(string stage)
     {
         foreach(string name in Faces)
             if(_faces[name].Image is { } img) Png(img,Path.Combine(stage,name.Replace(' ','_')+".png"));
-        var state=new StudioSettings(5,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
+        if(_sharedFrontImage is { } shared) Png(shared,Path.Combine(stage,SharedFrontFile));
+        var state=new StudioSettings(6,_width.Value,_height.Value,_depth.Value,_lid.Value,_yaw.Value,_pitch.Value,
             _angle.Value,_framing.Value,Faces.Select(n=>{var f=_faces[n];return new FaceSettings(n,f.Color,f.Text,f.Fit,
-                f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting(),CaptureRelief());
+                f.Zoom,f.X,f.Y,f.TextSize,f.TextY,f.Image!=null);}).ToArray(),_moldings.IsChecked==true,CaptureLighting(),CaptureRelief(),CaptureSharedFront());
         File.WriteAllText(Path.Combine(stage,"deckcase_project.json"),JsonSerializer.Serialize(state,
             new JsonSerializerOptions{WriteIndented=true}));
     }
@@ -1116,7 +1121,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
         string path=Path.Combine(parent,"deckcase_project.json");
         if(new FileInfo(path).Length>64*1024)throw new InvalidDataException("Project metadata exceeds 64 KiB.");
         var s=JsonSerializer.Deserialize<StudioSettings>(File.ReadAllText(path));
-        if(s is null||s.Version is not (1 or 2 or 3 or 4 or 5)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
+        if(s is null||s.Version is not (1 or 2 or 3 or 4 or 5 or 6)||s.Faces is null||s.Faces.Length!=Faces.Length)throw new InvalidDataException("Unsupported project.");
         var staged=new Dictionary<string,Face>();
         foreach(string n in Faces)
         {
@@ -1142,6 +1147,10 @@ internal sealed partial class DeckCaseStudioWindow : Window
         if(s.Version<5&&legacy.Text=="DUELIST\nCARD CASE"&&Math.Abs(legacy.TextSize-.28)<.0001&&Math.Abs(legacy.TextY-.5)<.0001)
         { legacy.Text=""; relief=DefaultRelief(); }
         ValidateRelief(relief);
+        var sharedSettings=s.SharedFront??DefaultSharedFront();
+        ValidateSharedFront(sharedSettings);
+        var sharedImage=sharedSettings.HasImage?ReadImage(Path.Combine(parent,SharedFrontFile)):null;
+        CheckImageBudget(staged.Values.Select(f=>f.Image).Append(sharedImage));
         _loading=true;
         try
         {
@@ -1150,6 +1159,7 @@ internal sealed partial class DeckCaseStudioWindow : Window
             _moldings.IsChecked=s.Moldings;
             ApplyLighting(lighting);
             ApplyRelief(relief);
+            ApplySharedFront(sharedSettings,sharedImage);
         }
         finally{_loading=false;}
         SyncFace(); _recoverySession=Guid.NewGuid().ToString("N");_needsAutosave=false; _status.Text="Loaded project: "+parent;
