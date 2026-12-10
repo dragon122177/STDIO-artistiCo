@@ -151,3 +151,7 @@ Standalone image tool adds ordinary edge-aware noise reduction and conservative 
 
 ## 0.5.31.4 — Restoration comparison
 Adds an optional side-by-side original/restored view with a shared fit-to-pane scale, Spanish/English labels, and screen-bounded window sizing. Regression checks protect clean flat backgrounds and intentional gradients as well as the existing ordinary-noise and alpha tests. The restoration algorithm is unchanged; evaluation concerns visual fidelity, not provenance signals. No other editor or theme changes.
+
+## 0.5.31.26 — VFrame final-only Overframe packages
+
+New export defaults to .vframe, a bounded versioned non-ZIP binary container storing final 704 x 1024 PNG data once per card, explicit card/bundle/art/base IDs, compact UTF-8 title and SHA-256 per canvas. No layers, original backups, duplicated thumbnail or intermediate imagery are exported. Existing local projects and backups are not altered. Old .overframes ZIP imports remain supported. New imports verify canvas digests and the local catalog destination before applying. No additional image compression, encryption or secrecy is claimed; the public source is readable and PNG compression and removal of layers reduce overhead, with real savings dependent on source. Windows CI and real game round trip pending.

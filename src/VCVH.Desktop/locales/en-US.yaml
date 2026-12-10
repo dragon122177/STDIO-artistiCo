@@ -404,11 +404,11 @@ sam:
 
 import_export:
   header: "Mod pack/unpack"
-  help: "Share over-frame mods between PCs as a single .overframes file. Export scans the live of_card_asset gate (any mod), packs applied OF art when available, and includes Custom/Auto edit layers from user.db when present. Import applies selected cards to this LocalData and restores layers."
+  help: "Export final Overframe artwork only as .vframe. Import .vframe or legacy .overframes packages. No edit layers or original files are exported."
   export: "Export over-frames…"
-  export_tooltip: "Pick cards from the live of_card_asset gate, then save a .overframes bundle."
+  export_tooltip: "Save selected final Overframes in a .vframe package."
   import: "Import over-frames…"
-  import_tooltip: "Open a .overframes bundle and choose which cards to apply on this PC."
+  import_tooltip: "Open a .vframe or legacy .overframes package."
   select_all: "Select all"
   select_none: "Select none"
   selected_count: "{0} of {1} selected"
@@ -419,7 +419,7 @@ import_export:
   export_pick_intro: "Select over-frame cards to pack. Includes of_card_asset entries plus VCVH-tracked cards and alternate arts that already have a live over-frame canvas."
   export_none: "No over-frame cards found in of_card_asset. Confirm the gate is located (Tools → Scan / locate of_card_asset) and LocalData is set."
   export_save_title: "Save over-frame bundle"
-  export_filter: "Over-frame bundles (*.overframes)|*.overframes"
+  export_filter: "VFrame (*.vframe)|*.vframe"
   export_badge_layer: "layers"
   export_badge_canvas: "art"
   export_badge_floowan: "VCVH"
@@ -429,8 +429,9 @@ import_export:
   import_open_title: "Open over-frame bundle"
   import_empty: "This bundle has no cards."
   import_confirm_title: "Import over-frames"
-  import_confirm: "Import {0} card(s) into LocalData?\n\nApplied art will be written and gate entries merged. Edit layers (when present) are restored to user.db.\n\nFully quit Master Duel first."
+  import_confirm: "Import {0} card(s) into LocalData?\n\nApplied art will be written and gate entries merged.\n\nFully quit Master Duel first."
   label_with_badges: "{0}  [{1}]"
+  import_filter: "Overframe (*.vframe;*.overframes)|*.vframe;*.overframes"
 
 cutins:
   installed_header: "Installed cut-ins"

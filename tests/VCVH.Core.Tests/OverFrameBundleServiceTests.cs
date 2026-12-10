@@ -128,9 +128,10 @@ public class OverFrameBundleServiceTests
     }
 
     [Fact]
-    public void FileExtension_IsOverframes()
+    public void FileExtension_IsVFrame()
     {
-        Assert.Equal(".overframes", OverFrameBundleService.FileExtension);
+        Assert.Equal(".vframe", OverFrameBundleService.FileExtension);
+        Assert.Equal(".overframes", OverFrameBundleService.LegacyFileExtension);
     }
 
     [Fact]

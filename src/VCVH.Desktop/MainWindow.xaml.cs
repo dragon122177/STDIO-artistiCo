@@ -1062,7 +1062,7 @@ public partial class MainWindow : Window
                 Status(msg);
             });
             candidates = await Task.Run(() =>
-                bundleService.ListExportCandidates(gamePath, database, progress));
+                bundleService.ListExportCandidates(gamePath, database, progress).Where(x=>x.HasAppliedCanvas).ToArray());
         }
         catch (Exception ex)
         {
@@ -1124,9 +1124,9 @@ public partial class MainWindow : Window
         {
             Title = Loc.T("import_export.export_save_title"),
             Filter = Loc.T("import_export.export_filter"),
-            FileName = "floowan-overframes.overframes",
+            FileName = "VCVH-overframes.vframe",
             AddExtension = true,
-            DefaultExt = ".overframes"
+            DefaultExt = ".vframe"
         };
         if (save.ShowDialog(this) != true)
             return;
@@ -1195,7 +1195,7 @@ public partial class MainWindow : Window
         var open = new OpenFileDialog
         {
             Title = Loc.T("import_export.import_open_title"),
-            Filter = Loc.T("import_export.export_filter"),
+            Filter = Loc.T("import_export.import_filter"),
             CheckFileExists = true
         };
         if (open.ShowDialog(this) != true)

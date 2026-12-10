@@ -11,13 +11,12 @@ using VCVH.Core.Imaging;
 namespace VCVH.Core.Services;
 
 /// <summary>
-/// Packs / unpacks VCVH over-frame mods as a single <c>.overframes</c> zip for
-/// cross-PC transfer. Includes applied 704×1024 canvas when available, and optional
-/// <c>of_edit_layer</c> data from <c>user.db</c>.
+/// Exports final-only .vframe packages; imports those and legacy .overframes archives.
 /// </summary>
 public sealed class OverFrameBundleService : IDisposable
 {
-    public const string FileExtension = ".overframes";
+    public const string FileExtension = ".vframe";
+    public const string LegacyFileExtension = ".overframes";
     public const string ManifestFileName = "manifest.json";
 
     private readonly OverFrameModService _modService;
@@ -181,8 +180,7 @@ public sealed class OverFrameBundleService : IDisposable
     }
 
     /// <summary>
-    /// Writes a <c>.overframes</c> pack for the selected catalog card ids (must be in the live gate
-    /// or otherwise resolvable). Cards without an applied/live canvas and without an edit layer are skipped.
+    /// Writes a final-only .vframe package. Cards without a final canvas or explicit identities are skipped.
     /// </summary>
     public OverFrameBundleExportResult Export(
         string playerDataPath,
@@ -260,7 +258,7 @@ public sealed class OverFrameBundleService : IDisposable
                     baseArtId = meta.BaseArtId;
                 }
 
-                var entry = TryPackCard(playerDataPath, database, card, staging, progress, artId, baseArtId);
+                var entry = TryPackCard(playerDataPath, card, staging, progress, artId, baseArtId);
                 if (entry is null)
                 {
                     skipped++;
@@ -274,18 +272,11 @@ public sealed class OverFrameBundleService : IDisposable
             if (exported == 0)
             {
                 return OverFrameBundleExportResult.Fail(
-                    "Nothing to export — selected cards have no applied over-frame canvas and no edit layers.");
+                    "Nothing to export — selected cards have no final over-frame canvas with valid identifiers.");
             }
 
-            var manifestPath = Path.Combine(staging, ManifestFileName);
-            File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, OverFrameBundleJson.Options));
-
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-            if (File.Exists(outputPath))
-                File.Delete(outputPath);
-
-            progress?.Report("Writing .overframes archive…");
-            ZipFile.CreateFromDirectory(staging, outputPath, CompressionLevel.Optimal, includeBaseDirectory: false);
+            progress?.Report("Writing .vframe package…");
+            VFramePackage.Write(outputPath, manifest, staging, cancellationToken);
             return OverFrameBundleExportResult.Ok(outputPath, exported, skipped);
         }
         catch (OperationCanceledException)
@@ -310,6 +301,8 @@ public sealed class OverFrameBundleService : IDisposable
         if (string.IsNullOrWhiteSpace(bundlePath) || !File.Exists(bundlePath))
             throw new FileNotFoundException("Over-frame bundle not found.", bundlePath);
 
+        if (Path.GetExtension(bundlePath).Equals(FileExtension, StringComparison.OrdinalIgnoreCase))
+            return VFramePackage.Read(bundlePath);
         using var zip = ZipFile.OpenRead(bundlePath);
         var entry = zip.GetEntry(ManifestFileName)
             ?? zip.Entries.FirstOrDefault(e =>
@@ -379,8 +372,17 @@ public sealed class OverFrameBundleService : IDisposable
 
         try
         {
-            progress?.Report("Extracting .overframes archive…");
-            ZipFile.ExtractToDirectory(bundlePath, extractRoot);
+            progress?.Report("Reading over-frame package…");
+            bool isVFrame=Path.GetExtension(bundlePath).Equals(FileExtension,StringComparison.OrdinalIgnoreCase);
+            if(isVFrame)
+            {
+                var verified=VFramePackage.Read(bundlePath,extractRoot,idSet,cancellationToken);
+                if(!selected.Select(x=>(x.CardId,x.ArtId,x.OverframeBaseId,x.Bundle,x.Name))
+                    .SequenceEqual(verified.Cards.Where(x=>idSet.Contains(x.CardId)).Select(x=>(x.CardId,x.ArtId,x.OverframeBaseId,x.Bundle,x.Name))))
+                    throw new InvalidDataException("Package selection changed.");
+                selected=verified.Cards.Where(x=>idSet.Contains(x.CardId)).ToList();
+            }
+            else ZipFile.ExtractToDirectory(bundlePath, extractRoot);
 
             foreach (var entry in selected)
             {
@@ -397,6 +399,9 @@ public sealed class OverFrameBundleService : IDisposable
 
                 try
                 {
+                    if(isVFrame&&(!string.Equals(card.Bundle,entry.Bundle,StringComparison.OrdinalIgnoreCase)||
+                        (card.ArtId is int knownArt&&knownArt>0&&knownArt!=entry.ArtId)))
+                        throw new InvalidDataException("Package card identity differs from local catalog.");
                     ImportOne(playerDataPath, database, card, entry, extractRoot, packer, progress);
                     imported++;
                 }
@@ -428,7 +433,6 @@ public sealed class OverFrameBundleService : IDisposable
 
     private OverFrameBundleCardEntry? TryPackCard(
         string playerDataPath,
-        CardDatabase database,
         CardRecord card,
         string stagingRoot,
         IProgress<string>? progress,
@@ -451,45 +455,14 @@ public sealed class OverFrameBundleService : IDisposable
             try { if (File.Exists(appliedAbs)) File.Delete(appliedAbs); } catch { /* ignore */ }
         }
 
-        OverFrameBundleLayerEntry? layerEntry = null;
-        var hasLayer = false;
-        if (database.TryLoadOfEditLayer(card.Id, out var state, out var subject, out var mask, out var background))
+        int? artId=gateArtId??card.ArtId;
+        int? baseArtId=gateBaseArtId??card.OverframeBaseId;
+        if (appliedRel is null || artId is null or <=0 or >65535 ||
+            baseArtId is null or <=0 or >65535 || card.Bundle is not {Length:8} ||
+            !card.Bundle.All(Uri.IsHexDigit))
         {
-            try
-            {
-                string? subjectRel = null, maskRel = null, bgRel = null;
-                if (subject is not null && mask is not null)
-                {
-                    var subjectAbs = Path.Combine(cardDir, "subject.png");
-                    var maskAbs = Path.Combine(cardDir, "subject-mask.png");
-                    subject.SaveAsPng(subjectAbs);
-                    mask.SaveAsPng(maskAbs);
-                    subjectRel = Path.Combine(cardDirRel, "subject.png").Replace('\\', '/');
-                    maskRel = Path.Combine(cardDirRel, "subject-mask.png").Replace('\\', '/');
-                }
-
-                if (background is not null)
-                {
-                    var bgAbs = Path.Combine(cardDir, "background.png");
-                    background.SaveAsPng(bgAbs);
-                    bgRel = Path.Combine(cardDirRel, "background.png").Replace('\\', '/');
-                }
-
-                layerEntry = OverFrameBundleLayerEntry.FromStage(state, subjectRel, maskRel, bgRel);
-                hasLayer = true;
-            }
-            finally
-            {
-                subject?.Dispose();
-                mask?.Dispose();
-                background?.Dispose();
-            }
-        }
-
-        if (appliedRel is null && !hasLayer)
-        {
-            progress?.Report($"Skip {card.DisplayName}: no applied canvas and no edit layer.");
-            try { Directory.Delete(cardDir, recursive: true); } catch { /* ignore */ }
+            progress?.Report($"Skip {card.DisplayName}: final canvas or explicit identifiers unavailable.");
+            Directory.Delete(cardDir,recursive:true);
             return null;
         }
 
@@ -498,12 +471,12 @@ public sealed class OverFrameBundleService : IDisposable
             CardId = card.Id,
             Name = card.Name,
             Bundle = card.Bundle,
-            ArtId = gateArtId ?? card.ArtId,
-            OverframeBaseId = gateBaseArtId ?? card.OverframeBaseId,
+            ArtId = artId,
+            OverframeBaseId = baseArtId,
             AppliedAtUtc = null,
             AppliedPng = appliedRel,
-            HasEditLayer = hasLayer,
-            EditLayer = layerEntry
+            HasEditLayer = false,
+            EditLayer = null
         };
     }
 
