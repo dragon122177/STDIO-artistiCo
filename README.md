@@ -155,3 +155,7 @@ Adds an optional side-by-side original/restored view with a shared fit-to-pane s
 ## 0.5.31.26 — VFrame final-only Overframe packages
 
 New export defaults to .vframe, a bounded versioned non-ZIP binary container storing final 704 x 1024 PNG data once per card, explicit card/bundle/art/base IDs, compact UTF-8 title and SHA-256 per canvas. No layers, original backups, duplicated thumbnail or intermediate imagery are exported. Existing local projects and backups are not altered. Old .overframes ZIP imports remain supported. New imports verify canvas digests and the local catalog destination before applying. No additional image compression, encryption or secrecy is claimed; the public source is readable and PNG compression and removal of layers reduce overhead, with real savings dependent on source. Windows CI and real game round trip pending.
+
+## 0.5.31.27 — Visible VFrame export
+
+The Overframe export button explicitly displays (.vframe); import displays (.vframe / .overframes). The format help is sourced from the current executable in English, Spanish and Thai so a stale local YAML cannot advertise editable layers. Standard ZIP export is unchanged. No format or patch changes. 0.5.31.26 Native checks passed (48667026542) and its release was published; new Windows CI pending.

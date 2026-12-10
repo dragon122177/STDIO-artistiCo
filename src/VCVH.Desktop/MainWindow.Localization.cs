@@ -144,11 +144,15 @@ public partial class MainWindow
         ToolsOpenSelectedButton.Content = Loc.T("tools.open_selected");
 
         ImportExportHeader.Text = Loc.T("import_export.header");
-        ImportExportHelpText.Text = Loc.T("import_export.help");
-        ImportExportExportButton.Content = Loc.T("import_export.export");
-        ImportExportExportButton.ToolTip = Loc.T("import_export.export_tooltip");
-        ImportExportImportButton.Content = Loc.T("import_export.import");
-        ImportExportImportButton.ToolTip = Loc.T("import_export.import_tooltip");
+        ImportExportHelpText.Text = Loc.Culture.StartsWith("es", StringComparison.OrdinalIgnoreCase)
+            ? "Exporta solamente el arte final de tus Overframes en .vframe, sin capas ni respaldos. Puedes importar .vframe y los antiguos .overframes."
+            : Loc.Culture.StartsWith("th", StringComparison.OrdinalIgnoreCase)
+                ? "ส่งออกเฉพาะภาพโอเวอร์เฟรมสุดท้ายเป็น .vframe โดยไม่มีเลเยอร์หรือไฟล์สำรอง นำเข้าได้ทั้ง .vframe และ .overframes รุ่นเดิม"
+                : "Export final Overframe art as .vframe, without layers or backups. Import .vframe and legacy .overframes.";
+        ImportExportExportButton.Content = Loc.T("import_export.export") + " (.vframe)";
+        ImportExportExportButton.ToolTip = ImportExportHelpText.Text;
+        ImportExportImportButton.Content = Loc.T("import_export.import") + " (.vframe / .overframes)";
+        ImportExportImportButton.ToolTip = ImportExportHelpText.Text;
 
         ThemeToolbarOpen.Content=Loc.T("theme.open");
         ThemeToolbarClassic.Content=Loc.T("theme.classic");
