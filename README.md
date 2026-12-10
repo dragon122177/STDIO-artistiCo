@@ -1,4 +1,4 @@
-# VCVH Studio Art
+# Studio Art
 
 Native Windows studio for image composition, illustration editing and visual asset processing.
 
