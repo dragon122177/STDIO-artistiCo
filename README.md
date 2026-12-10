@@ -159,3 +159,7 @@ New export defaults to .vframe, a bounded versioned non-ZIP binary container sto
 ## 0.5.31.27 — Visible VFrame export
 
 The Overframe export button explicitly displays (.vframe); import displays (.vframe / .overframes). The format help is sourced from the current executable in English, Spanish and Thai so a stale local YAML cannot advertise editable layers. Standard ZIP export is unchanged. No format or patch changes. 0.5.31.26 Native checks passed (48667026542) and its release was published; new Windows CI pending.
+
+## 0.5.31.28 — Dual Overframe export
+
+Separate visible export controls retain .vframe as the primary final-only format and restore explicit legacy .overframes ZIP export with its original optional editable layers. Each button uses a fixed extension and rejects accidental format switching. Legacy export uses the version-one manifest and atomic output replacement; existing import compatibility and standard ZIP export remain unchanged. Synthetic tests cover both extensions and legacy manifest/layer packaging. Windows CI and real export acceptance pending.

@@ -11,7 +11,7 @@ using VCVH.Core.Imaging;
 namespace VCVH.Core.Services;
 
 /// <summary>
-/// Exports final-only .vframe packages; imports those and legacy .overframes archives.
+/// Exports final-only .vframe or explicit legacy .overframes packages; imports both.
 /// </summary>
 public sealed class OverFrameBundleService : IDisposable
 {
@@ -180,7 +180,7 @@ public sealed class OverFrameBundleService : IDisposable
     }
 
     /// <summary>
-    /// Writes a final-only .vframe package. Cards without a final canvas or explicit identities are skipped.
+    /// Writes final-only .vframe by default; explicit .overframes retains the legacy format and optional edit layers.
     /// </summary>
     public OverFrameBundleExportResult Export(
         string playerDataPath,
@@ -197,8 +197,8 @@ public sealed class OverFrameBundleService : IDisposable
         if (string.IsNullOrWhiteSpace(outputPath))
             return OverFrameBundleExportResult.Fail("Output path is required.");
 
-        if (!outputPath.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase))
-            outputPath += FileExtension;
+        outputPath=NormalizeExportPath(outputPath);
+        bool legacy=Path.GetExtension(outputPath).Equals(LegacyFileExtension,StringComparison.OrdinalIgnoreCase);
 
         if (!GamePathLocator.IsValidGamePath(playerDataPath, out var pathError))
             return OverFrameBundleExportResult.Fail(pathError ?? "Invalid game path.");
@@ -258,7 +258,9 @@ public sealed class OverFrameBundleService : IDisposable
                     baseArtId = meta.BaseArtId;
                 }
 
-                var entry = TryPackCard(playerDataPath, card, staging, progress, artId, baseArtId);
+                var entry = legacy
+                    ? TryPackLegacyCard(playerDataPath,database,card,staging,progress,artId,baseArtId)
+                    : TryPackCard(playerDataPath,card,staging,progress,artId,baseArtId);
                 if (entry is null)
                 {
                     skipped++;
@@ -272,11 +274,13 @@ public sealed class OverFrameBundleService : IDisposable
             if (exported == 0)
             {
                 return OverFrameBundleExportResult.Fail(
-                    "Nothing to export — selected cards have no final over-frame canvas with valid identifiers.");
+                    legacy ? "Nothing to export — selected cards have no applied canvas or edit layers."
+                        : "Nothing to export — selected cards have no final over-frame canvas with valid identifiers.");
             }
 
-            progress?.Report("Writing .vframe package…");
-            VFramePackage.Write(outputPath, manifest, staging, cancellationToken);
+            progress?.Report(legacy?"Writing .overframes archive…":"Writing .vframe package…");
+            if(legacy)WriteLegacyPackage(outputPath,manifest,staging,cancellationToken);
+            else VFramePackage.Write(outputPath, manifest, staging, cancellationToken);
             return OverFrameBundleExportResult.Ok(outputPath, exported, skipped);
         }
         catch (OperationCanceledException)
@@ -429,6 +433,111 @@ public sealed class OverFrameBundleService : IDisposable
         {
             try { Directory.Delete(extractRoot, recursive: true); } catch { /* ignore */ }
         }
+    }
+
+    public static string NormalizeExportPath(string outputPath)
+    {
+        if(string.IsNullOrWhiteSpace(outputPath))throw new ArgumentException("Output path is required.",nameof(outputPath));
+        return outputPath.EndsWith(FileExtension,StringComparison.OrdinalIgnoreCase)||
+            outputPath.EndsWith(LegacyFileExtension,StringComparison.OrdinalIgnoreCase)
+            ? outputPath : outputPath+FileExtension;
+    }
+
+    public static void WriteLegacyPackage(string outputPath,OverFrameBundleManifest manifest,string staging,CancellationToken token=default)
+    {
+        token.ThrowIfCancellationRequested();
+        File.WriteAllText(Path.Combine(staging,ManifestFileName),JsonSerializer.Serialize(manifest,OverFrameBundleJson.Options));
+        var output=Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        var temporary=output+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            ZipFile.CreateFromDirectory(staging,temporary,CompressionLevel.Optimal,includeBaseDirectory:false);
+            token.ThrowIfCancellationRequested();
+            File.Move(temporary,output,true);
+        }
+        finally{if(File.Exists(temporary))File.Delete(temporary);}
+    }
+
+    private OverFrameBundleCardEntry? TryPackLegacyCard(
+        string playerDataPath,
+        CardDatabase database,
+        CardRecord card,
+        string stagingRoot,
+        IProgress<string>? progress,
+        int? gateArtId = null,
+        int? gateBaseArtId = null)
+    {
+        var cardDirRel = Path.Combine("cards", card.Id.ToString());
+        var cardDir = Path.Combine(stagingRoot, cardDirRel);
+        Directory.CreateDirectory(cardDir);
+
+        string? appliedRel = null;
+        var appliedAbs = Path.Combine(cardDir, "applied.png");
+        if (_modService.TryExportCurrentOverFrameCanvas(playerDataPath, card, appliedAbs)
+            && File.Exists(appliedAbs))
+        {
+            appliedRel = Path.Combine(cardDirRel, "applied.png").Replace('\\', '/');
+        }
+        else
+        {
+            try { if (File.Exists(appliedAbs)) File.Delete(appliedAbs); } catch { /* ignore */ }
+        }
+
+        OverFrameBundleLayerEntry? layerEntry = null;
+        var hasLayer = false;
+        if (database.TryLoadOfEditLayer(card.Id, out var state, out var subject, out var mask, out var background))
+        {
+            try
+            {
+                string? subjectRel = null, maskRel = null, bgRel = null;
+                if (subject is not null && mask is not null)
+                {
+                    var subjectAbs = Path.Combine(cardDir, "subject.png");
+                    var maskAbs = Path.Combine(cardDir, "subject-mask.png");
+                    subject.SaveAsPng(subjectAbs);
+                    mask.SaveAsPng(maskAbs);
+                    subjectRel = Path.Combine(cardDirRel, "subject.png").Replace('\\', '/');
+                    maskRel = Path.Combine(cardDirRel, "subject-mask.png").Replace('\\', '/');
+                }
+
+                if (background is not null)
+                {
+                    var bgAbs = Path.Combine(cardDir, "background.png");
+                    background.SaveAsPng(bgAbs);
+                    bgRel = Path.Combine(cardDirRel, "background.png").Replace('\\', '/');
+                }
+
+                layerEntry = OverFrameBundleLayerEntry.FromStage(state, subjectRel, maskRel, bgRel);
+                hasLayer = true;
+            }
+            finally
+            {
+                subject?.Dispose();
+                mask?.Dispose();
+                background?.Dispose();
+            }
+        }
+
+        if (appliedRel is null && !hasLayer)
+        {
+            progress?.Report($"Skip {card.DisplayName}: no applied canvas and no edit layer.");
+            try { Directory.Delete(cardDir, recursive: true); } catch { /* ignore */ }
+            return null;
+        }
+
+        return new OverFrameBundleCardEntry
+        {
+            CardId = card.Id,
+            Name = card.Name,
+            Bundle = card.Bundle,
+            ArtId = gateArtId ?? card.ArtId,
+            OverframeBaseId = gateBaseArtId ?? card.OverframeBaseId,
+            AppliedAtUtc = null,
+            AppliedPng = appliedRel,
+            HasEditLayer = hasLayer,
+            EditLayer = layerEntry
+        };
     }
 
     private OverFrameBundleCardEntry? TryPackCard(

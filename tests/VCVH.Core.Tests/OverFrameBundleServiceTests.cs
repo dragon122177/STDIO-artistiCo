@@ -55,6 +55,38 @@ public class OverFrameBundleServiceTests
     }
 
     [Fact]
+    public void ExportPathPreservesBothExplicitFormats()
+    {
+        Assert.Equal("cards.vframe",OverFrameBundleService.NormalizeExportPath("cards"));
+        Assert.Equal("cards.vframe",OverFrameBundleService.NormalizeExportPath("cards.vframe"));
+        Assert.Equal("cards.overframes",OverFrameBundleService.NormalizeExportPath("cards.overframes"));
+        Assert.Equal("cards.OVERFRAMES",OverFrameBundleService.NormalizeExportPath("cards.OVERFRAMES"));
+    }
+
+    [Fact]
+    public void LegacyWriterPreservesVersionOneManifestAndLayerPayload()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"legacy-export-"+Guid.NewGuid().ToString("N"));
+        var staging=Path.Combine(root,"stage");
+        Directory.CreateDirectory(Path.Combine(staging,"cards","42"));
+        try
+        {
+            File.WriteAllText(Path.Combine(staging,"cards","42","subject.png"),"synthetic layer");
+            var manifest=new OverFrameBundleManifest();
+            manifest.Cards.Add(new(){CardId=42,Name="Legacy sample",HasEditLayer=true,
+                EditLayer=new(){SubjectPng="cards/42/subject.png"}});
+            var output=Path.Combine(root,"cards.overframes");
+            OverFrameBundleService.WriteLegacyPackage(output,manifest,staging);
+            using var service=new OverFrameBundleService();
+            Assert.True(service.ReadManifest(output).Cards.Single().HasEditLayer);
+            using var zip=ZipFile.OpenRead(output);
+            Assert.NotNull(zip.GetEntry("cards/42/subject.png"));
+            Assert.NotNull(zip.GetEntry("manifest.json"));
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
+    [Fact]
     public void ReadManifest_LoadsFromZip()
     {
         var zipPath = Path.Combine(Path.GetTempPath(), "floowan-of-bundle-test-" + Guid.NewGuid().ToString("N") + ".overframes");

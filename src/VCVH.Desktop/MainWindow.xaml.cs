@@ -1025,6 +1025,7 @@ public partial class MainWindow : Window
 
     private async void ImportExportExport_Click(object sender, RoutedEventArgs e)
     {
+        bool legacy=ReferenceEquals(sender,ImportExportLegacyExportButton);
         if (_database is null)
         {
             MessageBox.Show(Loc.T("common.open_database_first"), AppCaption);
@@ -1062,7 +1063,8 @@ public partial class MainWindow : Window
                 Status(msg);
             });
             candidates = await Task.Run(() =>
-                bundleService.ListExportCandidates(gamePath, database, progress).Where(x=>x.HasAppliedCanvas).ToArray());
+                bundleService.ListExportCandidates(gamePath, database, progress)
+                    .Where(x=>x.HasAppliedCanvas||(legacy&&x.HasEditLayer)).ToArray());
         }
         catch (Exception ex)
         {
@@ -1090,7 +1092,7 @@ public partial class MainWindow : Window
                 string.IsNullOrWhiteSpace(c.DisplayName) ? c.Name : c.DisplayName);
             if (altBadge is not null) badges.Add(altBadge);
             if (c.HasAppliedCanvas) badges.Add(Loc.T("import_export.export_badge_canvas"));
-            if (c.HasEditLayer) badges.Add(Loc.T("import_export.export_badge_layer"));
+            if (legacy&&c.HasEditLayer) badges.Add(Loc.T("import_export.export_badge_layer"));
             if (c.IsVCVHTracked) badges.Add(Loc.T("import_export.export_badge_floowan"));
             if (badges.Count == 0) badges.Add(Loc.T("import_export.export_badge_neither"));
             var badgeText = string.Join(", ", badges);
@@ -1120,17 +1122,23 @@ public partial class MainWindow : Window
         if (pick.ShowDialog() != true)
             return;
 
+        var extension=legacy?OverFrameBundleService.LegacyFileExtension:OverFrameBundleService.FileExtension;
         var save = new SaveFileDialog
         {
-            Title = Loc.T("import_export.export_save_title"),
-            Filter = Loc.T("import_export.export_filter"),
-            FileName = "VCVH-overframes.vframe",
+            Title = Loc.T("import_export.export_save_title")+" ("+extension+")",
+            Filter = $"Overframe (*{extension})|*{extension}",
+            FileName = "Overframes"+extension,
             AddExtension = true,
-            DefaultExt = ".vframe"
+            DefaultExt = extension
         };
         if (save.ShowDialog(this) != true)
             return;
 
+        if(!Path.GetExtension(save.FileName).Equals(extension,StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Expected file extension: "+extension,AppCaption,MessageBoxButton.OK,MessageBoxImage.Warning);
+            return;
+        }
         var selectedIds = pick.SelectedIds;
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         SetUiBusy(true);

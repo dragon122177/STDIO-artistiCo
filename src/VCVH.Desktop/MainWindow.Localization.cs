@@ -145,12 +145,14 @@ public partial class MainWindow
 
         ImportExportHeader.Text = Loc.T("import_export.header");
         ImportExportHelpText.Text = Loc.Culture.StartsWith("es", StringComparison.OrdinalIgnoreCase)
-            ? "Exporta solamente el arte final de tus Overframes en .vframe, sin capas ni respaldos. Puedes importar .vframe y los antiguos .overframes."
+            ? "Exporta arte final en .vframe (sin capas), o usa .overframes clásico (puede incluir capas editables). Importa ambos formatos."
             : Loc.Culture.StartsWith("th", StringComparison.OrdinalIgnoreCase)
-                ? "ส่งออกเฉพาะภาพโอเวอร์เฟรมสุดท้ายเป็น .vframe โดยไม่มีเลเยอร์หรือไฟล์สำรอง นำเข้าได้ทั้ง .vframe และ .overframes รุ่นเดิม"
-                : "Export final Overframe art as .vframe, without layers or backups. Import .vframe and legacy .overframes.";
+                ? "ส่งออกภาพสุดท้ายเป็น .vframe (ไม่มีเลเยอร์) หรือ .overframes รุ่นเดิม (อาจมีเลเยอร์) นำเข้าได้ทั้งสองแบบ"
+                : "Export final art as .vframe (no layers), or legacy .overframes (may include layers). Import both formats.";
         ImportExportExportButton.Content = Loc.T("import_export.export") + " (.vframe)";
         ImportExportExportButton.ToolTip = ImportExportHelpText.Text;
+        ImportExportLegacyExportButton.Content = Loc.T("import_export.export")+" (.overframes)";
+        ImportExportLegacyExportButton.ToolTip = ImportExportHelpText.Text;
         ImportExportImportButton.Content = Loc.T("import_export.import") + " (.vframe / .overframes)";
         ImportExportImportButton.ToolTip = ImportExportHelpText.Text;
 

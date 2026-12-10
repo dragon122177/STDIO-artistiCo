@@ -1002,18 +1002,21 @@
                 <TextBlock x:Name="ImportExportHeader" DockPanel.Dock="Top" Text="Mod pack/unpack"
                            FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <TextBlock x:Name="ImportExportHelpText" DockPanel.Dock="Top"
-                           Text="Export final Overframe art as .vframe, without layers or backups. Import .vframe and legacy .overframes."
+                           Text="Export final art as .vframe (no layers), or choose legacy .overframes (may include layers). Import both formats."
                            Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                   <Button x:Name="ImportExportExportButton" Content="Export over-frames… (.vframe)"
                           Click="ImportExportExport_Click" Background="{DynamicResource AccentBrush}"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Save selected final Overframe art as .vframe."/>
-                  <Button x:Name="ImportExportImportButton" Content="Import over-frames… (.vframe / .overframes)"
+                  <Button x:Name="ImportExportLegacyExportButton" Content="Export over-frames… (.overframes)"
+                           Click="ImportExportExport_Click" Padding="12,4" Margin="0,0,8,0"
+                           ToolTip="Legacy ZIP format; may include editable layers."/>
+                   <Button x:Name="ImportExportImportButton" Content="Import over-frames… (.vframe / .overframes)"
                           Click="ImportExportImport_Click"
                           Padding="12,4" Margin="0,0,8,0"
                           ToolTip="Open a .overframes bundle and choose which cards to apply on this PC."/>
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock x:Name="ImportExportStatusText"
                            DockPanel.Dock="Top"
                            Foreground="{DynamicResource MutedBrush}"
