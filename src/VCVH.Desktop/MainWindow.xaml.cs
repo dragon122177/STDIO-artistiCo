@@ -1174,7 +1174,34 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _overframeImportInProgress;
+
     private async void ImportExportImport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_overframeImportInProgress || _uiBusyDepth > 0)
+            return;
+
+        _overframeImportInProgress = true;
+        try
+        {
+            await ImportOverframePackageAsync();
+        }
+        catch (Exception ex)
+        {
+            var diagnostic = StartupDiagnostic.Save(ex, "overframe-import");
+            var message = Loc.T("app.error_prefix", ex.Message);
+            ImportExportStatusText.Text = message;
+            Status(message);
+            MessageBox.Show(this, ex.Message + Environment.NewLine + Environment.NewLine + diagnostic,
+                AppCaption, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _overframeImportInProgress = false;
+        }
+    }
+
+    private async Task ImportOverframePackageAsync()
     {
         if (_database is null)
         {
@@ -1203,7 +1230,9 @@ public partial class MainWindow : Window
         var open = new OpenFileDialog
         {
             Title = Loc.T("import_export.import_open_title"),
-            Filter = Loc.T("import_export.import_filter"),
+            // WPF requires paired description/pattern tokens. Do not let a missing
+            // or malformed translation prevent opening the native file picker.
+            Filter = "Overframe (*.vframe;*.overframes)|*.vframe;*.overframes",
             CheckFileExists = true
         };
         if (open.ShowDialog(this) != true)
@@ -1211,14 +1240,16 @@ public partial class MainWindow : Window
 
         using var bundleService = new OverFrameBundleService(_overFrameService);
         OverFrameBundleManifest manifest;
+        SetUiBusy(true);
         try
         {
-            manifest = bundleService.ReadManifest(open.FileName);
+            ImportExportStatusText.Text = Loc.T("app.working");
+            Status(Loc.T("app.working"));
+            manifest = await Task.Run(() => bundleService.ReadManifest(open.FileName));
         }
-        catch (Exception ex)
+        finally
         {
-            MessageBox.Show(ex.Message, AppCaption, MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
+            SetUiBusy(false);
         }
 
         if (manifest.Cards.Count == 0)
@@ -1270,6 +1301,9 @@ public partial class MainWindow : Window
             return;
 
         var selectedIds = pick.SelectedIds;
+        if (selectedIds.Count == 0)
+            return;
+
         var confirm = MessageBox.Show(
             Loc.T("import_export.import_confirm", selectedIds.Count),
             Loc.T("import_export.import_confirm_title"),
@@ -1279,10 +1313,10 @@ public partial class MainWindow : Window
             return;
 
         SetUiBusy(true);
-        ImportExportStatusText.Text = Loc.T("app.starting");
-        Status(Loc.T("app.starting"));
         try
         {
+            ImportExportStatusText.Text = Loc.T("app.starting");
+            Status(Loc.T("app.starting"));
             var database = _database;
             var progress = new Progress<string>(msg =>
             {
@@ -1299,12 +1333,6 @@ public partial class MainWindow : Window
                 AppCaption,
                 MessageBoxButton.OK,
                 result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
-        }
-        catch (Exception ex)
-        {
-            ImportExportStatusText.Text = Loc.T("app.error_prefix", ex.Message);
-            Status(Loc.T("app.error_prefix", ex.Message));
-            MessageBox.Show(ex.Message, AppCaption, MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

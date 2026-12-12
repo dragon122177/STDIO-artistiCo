@@ -163,3 +163,7 @@ The Overframe export button explicitly displays (.vframe); import displays (.vfr
 ## 0.5.31.28 — Dual Overframe export
 
 Separate visible export controls retain .vframe as the primary final-only format and restore explicit legacy .overframes ZIP export with its original optional editable layers. Each button uses a fixed extension and rejects accidental format switching. Legacy export uses the version-one manifest and atomic output replacement; existing import compatibility and standard ZIP export remain unchanged. Synthetic tests cover both extensions and legacy manifest/layer packaging. Windows CI and real export acceptance pending.
+
+## 0.5.31.29 — Overframe import crash guard
+
+Protect the complete import click path (native picker, package verification, card selection and application) with an operation-local error boundary and diagnostic log. Use a fixed valid file-dialog filter for both .vframe and .overframes, verify packages off the WPF dispatcher, prevent concurrent import clicks, and restore the busy state on failure. No package format, game patching or backup behavior changes. Windows interactive reproduction still required.
