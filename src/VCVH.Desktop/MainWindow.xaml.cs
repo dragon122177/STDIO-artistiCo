@@ -1119,8 +1119,25 @@ public partial class MainWindow : Window
             Loc.T("import_export.export_pick_intro"),
             pickItems,
             gamePath);
+        if(!legacy)pick.EnableVFrameExportActions();
         if (pick.ShowDialog() != true)
             return;
+        if(pick.AddToZipRequested)
+        {
+            try
+            {
+                var ids=pick.SelectedIds.ToHashSet();
+                QueueStandardItems(pickItems.Where(x=>ids.Contains(x.Id)).Select(x=>
+                    StandardModItem.Overframe(x.Id,x.Name,x.Bundle)).ToArray());
+                ImportExportStatusText.Text=StatusText.Text;
+            }
+            catch(Exception ex)
+            {
+                ImportExportStatusText.Text=ex.Message;
+                MessageBox.Show(this,ex.Message,AppCaption,MessageBoxButton.OK,MessageBoxImage.Warning);
+            }
+            return;
+        }
 
         var extension=legacy?OverFrameBundleService.LegacyFileExtension:OverFrameBundleService.FileExtension;
         var save = new SaveFileDialog

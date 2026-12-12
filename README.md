@@ -171,3 +171,7 @@ Protect the complete import click path (native picker, package verification, car
 ## 0.5.31.30 — Windows update replacement reliability
 
 Retry transient atomic rename failures for up to three seconds, report the exact source/destination and native error code, preserve the original exception if rollback also fails, and launch the staged installer with its own working directory to avoid loading old runtime libraries from the installation directory. Add Windows-only locked-file success and permanent-denial rollback regression tests. No administrator elevation, security bypass, user data or package format changes. A prior failed staging slot must be preserved until its journal state is checked.
+
+## 0.5.31.31 — VFrame in the shared mod ZIP queue
+
+The VFrame selection dialog offers independent export or Add to ZIP. Final Overframes share the standard queue, custom description and notes. ZIP export generates one verified final-only Overframes.vframe, stores it without additional compression, and writes one consolidated README. The optional manifest includes the VFrame digest and cards. Duplicate targets and incomplete exports are rejected. Standard-only exports are unchanged; mixed archives currently require extracting the VFrame and importing it separately, with installation instructions in README. No changes to the VFrame binary format or image quality.

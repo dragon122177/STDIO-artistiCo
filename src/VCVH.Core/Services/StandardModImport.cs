@@ -89,6 +89,8 @@ public sealed class StandardModImport : IDisposable
                         hashes=new(map,StringComparer.OrdinalIgnoreCase);plan.HasManifest=true;
                         continue;
                     }
+                    if(name.Equals(StandardModZip.VFrameEntry,StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Mixed ZIP: extract Overframes.vframe and import it with Overframe import. Standard resources are in 0000; follow the included README. No files were installed.");
                     string code=BundleCode(name)??throw new InvalidDataException("Unsupported ZIP entry: "+name);
                     if(!codes.Add(code)||codes.Count>MaxBundles||entry.Length<=0||entry.Length>MaxBundle||
                         (total+=entry.Length)>MaxTotal)throw new InvalidDataException("Duplicate or oversized bundle payload.");

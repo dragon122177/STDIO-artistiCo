@@ -142,6 +142,28 @@ public partial class CardPickDialog : Window
         Loaded += (_, _) => _thumbLoader.ScheduleVisibleLoads();
     }
 
+    public bool AddToZipRequested { get; private set; }
+
+    public void EnableVFrameExportActions()
+    {
+        bool es=Loc.Culture.StartsWith("es",StringComparison.OrdinalIgnoreCase);
+        OkButton.Content=es?"Exportar .vframe":"Export .vframe";
+        AddToZipButton.Content=es?"Agregar al paquete ZIP":"Add to ZIP package";
+        AddToZipButton.Visibility=Visibility.Visible;
+    }
+
+    private void AddToZip_Click(object sender,RoutedEventArgs e)
+    {
+        if(SelectedIds.Count==0)
+        {
+            MessageBox.Show(this,Loc.T("import_export.select_at_least_one"),Loc.T("app.caption"),
+                MessageBoxButton.OK,MessageBoxImage.Information);
+            return;
+        }
+        AddToZipRequested=true;
+        DialogResult=true;
+    }
+
     public IReadOnlyList<int> SelectedIds =>
         _items.Where(i => i.IsSelected).Select(i => i.Id).ToList();
 

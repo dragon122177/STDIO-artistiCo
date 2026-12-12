@@ -15,6 +15,9 @@ public sealed record StandardModFile(string Bundle,string? TextureName,int Width
 public sealed record StandardModItem(string Category,string Id,string Name,IReadOnlyList<StandardModFile> Files)
 {
     public string Codes=>string.Join(", ",Files.Select(f=>f.Bundle));
+    public static StandardModItem Overframe(int id,string name,string bundle)=>
+        new("Overframe",id.ToString(System.Globalization.CultureInfo.InvariantCulture),name,
+            new[]{new StandardModFile(bundle,null,704,1024)});
     public static StandardModItem Card(CardRecord card)
     {
         if(card.IsOverframe)throw new InvalidDataException("Use the separate over-frame exporter.");
@@ -49,6 +52,24 @@ public static class StandardModZip
             : new[]{path};
     }
 
+    public const string VFrameEntry="Overframes.vframe";
+
+    public static void ValidateMixedSelection(IReadOnlyList<StandardModItem> items)
+    {
+        if(items.Count==0)throw new InvalidDataException("Select at least one resource.");
+        var standard=items.Where(x=>x.Category!="Overframe").ToArray();
+        if(standard.Length>0)ValidateSelection(standard);
+        var codes=standard.SelectMany(x=>x.Files).Select(x=>x.Bundle).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var ids=standard.Where(x=>x.Category=="Card").Select(x=>x.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var item in items.Where(x=>x.Category=="Overframe"))
+        {
+            if(!int.TryParse(item.Id,out int id)||id<=0||!ids.Add(item.Id)||
+                string.IsNullOrWhiteSpace(item.Name)||item.Files.Count!=1||
+                !Regex.IsMatch(item.Files[0].Bundle,@"\A[0-9a-fA-F]{8}\z")||!codes.Add(item.Files[0].Bundle))
+                throw new InvalidDataException("Invalid or duplicate Overframe: "+item.Name);
+        }
+    }
+
     public static string BuildReadme(string description,IReadOnlyList<StandardModItem> items,string notes="")
     {
         static string Line(string s)=>s.Replace("\r"," ").Replace("\n"," ");
@@ -68,10 +89,14 @@ public static class StandardModZip
         }
         b.AppendLine().AppendLine($"Total resources: {items.Count}").AppendLine($"Total bundles: {items.SelectMany(i=>i.Files).Select(f=>f.Bundle).Distinct(StringComparer.OrdinalIgnoreCase).Count()}");
         b.AppendLine().AppendLine("Installation")
-            .AppendLine("Close the game. Back up the existing files before installing.")
-            .AppendLine("Merge the included 0000 folder into the parent of your active 0000 folder. Do not create a nested 0000/0000 folder.")
-            .AppendLine("This pack contains standard resource bundles only; no over-frame gate or editable layers.")
-            .AppendLine().AppendLine("VCVH mods");
+            .AppendLine("Close the game. Back up the existing files before installing.");
+        if(items.Any(x=>x.Category!="Overframe"))
+            b.AppendLine("Merge the included 0000 folder into the parent of your active 0000 folder. Do not create a nested 0000/0000 folder.");
+        if(items.Any(x=>x.Category=="Overframe"))
+            b.AppendLine("Extract Overframes.vframe and import it using VCVH Studio Art's Overframe import. The final canvases are lossless; no editable layers or private backups are included.");
+        else
+            b.AppendLine("This pack contains standard resource bundles only; no over-frame gate or editable layers.");
+        b.AppendLine().AppendLine("VCVH mods");
         return b.ToString();
     }
 
@@ -114,9 +139,15 @@ public static class StandardModZip
     // Export copies the currently installed bundles, never the backups or source PNGs.
     public static IReadOnlyList<string> Export(string playerPath,IReadOnlyList<StandardModItem> items,
         string output,string description,string notes="",IProgress<string>? progress=null,
-        StandardZipMode mode=StandardZipMode.WithoutManifest)
+        StandardZipMode mode=StandardZipMode.WithoutManifest,string? vframePath=null)
     {
-        ValidateSelection(items);
+        if(items.Any(x=>x.Category=="Overframe"))
+            throw new InvalidDataException("Pass Overframes as a verified VFrame package, not native bundles.");
+        using var vframe=vframePath is null?null:new FileStream(vframePath,FileMode.Open,FileAccess.Read,FileShare.Read);
+        var overframes=vframePath is null?Array.Empty<StandardModItem>():
+            VFramePackage.Read(vframePath).Cards.Select(c=>StandardModItem.Overframe(c.CardId,c.Name,c.Bundle!)).ToArray();
+        var allItems=items.Concat(overframes).ToArray();
+        ValidateMixedSelection(allItems);
         var outputs=OutputPaths(output,mode);
         string parent=Path.GetDirectoryName(outputs[0])!;
         Directory.CreateDirectory(parent);
@@ -125,7 +156,7 @@ public static class StandardModZip
             throw new IOException("The with-manifest ZIP already exists. Choose a different base filename.");
         string temp=Path.Combine(parent,".vcvh-"+Guid.NewGuid().ToString("N")+".zip");
         string? secondTemp=null;
-        using var reader=new CardArtBundleService();
+        using var reader=items.Count>0?new CardArtBundleService():null;
         var hashes=new Dictionary<string,string>();
         try
         {
@@ -146,7 +177,7 @@ public static class StandardModZip
                             live[0].Name!=f.TextureName||live[0].Width!=f.Width||live[0].Height!=f.Height)
                             throw new InvalidDataException("Wallpaper resource changed or is no longer isolated: "+item.Name);
                     }
-                    var info=reader.ReadTextureInfo(path,item.Category=="Card"?null:f.TextureName);
+                    var info=reader!.ReadTextureInfo(path,item.Category=="Card"?null:f.TextureName);
                     if(item.Category=="Card")
                     {
                         if(CardArtModService.IsLiveOverFrameTexture(false,info.Width,info.Height)||
@@ -170,10 +201,26 @@ public static class StandardModZip
                     if(stamp.Length!=length||stamp.LastWriteTimeUtc.Ticks!=modified)
                         throw new IOException("Resource changed during export: "+item.Name);
                 }
-                WriteText(zip,"README.txt",BuildReadme(description,items,notes));
+                string? vframeHash=null;
+                if(vframe is not null)
+                {
+                    progress?.Report("Packing "+VFrameEntry+" without recompression…");
+                    using var dest=zip.CreateEntry(VFrameEntry,CompressionLevel.NoCompression).Open();
+                    using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    byte[] buffer=new byte[81920];int n;
+                    while((n=vframe.Read(buffer,0,buffer.Length))>0){dest.Write(buffer,0,n);hash.AppendData(buffer,0,n);}
+                    vframeHash=Convert.ToHexString(hash.GetHashAndReset());
+                }
+                WriteText(zip,"README.txt",BuildReadme(description,allItems,notes));
                 if(mode!=StandardZipMode.WithoutManifest)
-                    WriteText(zip,"manifest.json",JsonSerializer.Serialize(new{formatVersion=1,description,notes,resources=items,sha256=hashes},
-                        new JsonSerializerOptions{WriteIndented=true}));
+                {
+                    var options=new JsonSerializerOptions{WriteIndented=true};
+                    var manifest=vframeHash is null
+                        ?JsonSerializer.Serialize(new{formatVersion=1,description,notes,resources=items,sha256=hashes},options)
+                        :JsonSerializer.Serialize(new{formatVersion=1,description,notes,resources=items,sha256=hashes,
+                            overframes=new{file=VFrameEntry,sha256=vframeHash,cards=overframes}},options);
+                    WriteText(zip,"manifest.json",manifest);
+                }
             }
             if(mode==StandardZipMode.Both)
             {

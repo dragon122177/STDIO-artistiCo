@@ -29,7 +29,7 @@ public partial class MainWindow
         if(items.Count==0)throw new InvalidDataException("No eligible resources selected.");
         var keys=items.Select(x=>(x.Category,x.Id)).ToHashSet();
         var updated=_standardZipQueue.Where(x=>!keys.Contains((x.Category,x.Id))).Concat(items).ToArray();
-        StandardModZip.ValidateSelection(updated);
+        StandardModZip.ValidateMixedSelection(updated);
         _standardZipQueue.Clear();_standardZipQueue.AddRange(updated);
         RefreshStandardZipList();
         Status($"Added to ZIP: {items.Count} resource(s) ({_standardZipQueue.Count} total)");
@@ -67,7 +67,9 @@ public partial class MainWindow
         if(_uiBusyDepth>0||_accessoryEditing||_accessoryScan is not null||_wallpaperWorking||_wallpaperScan is not null)return;
         if(_standardZipQueue.Count==0){StandardZipStatus.Text="Add resources to the ZIP first.";return;}
         string player=GamePathBox.Text,description=StandardZipDescription.Text,notes=StandardZipNotes.Text;
-        var items=_standardZipQueue.ToArray();
+        var queued=_standardZipQueue.ToArray();
+        var items=queued.Where(x=>x.Category!="Overframe").ToArray();
+        var overframes=queued.Where(x=>x.Category=="Overframe").ToArray();
         var mode=(StandardZipMode)Math.Max(0,StandardZipModeBox.SelectedIndex);
         var dialog=new SaveFileDialog{Filter="Mod archive (*.zip)|*.zip",DefaultExt=".zip",AddExtension=true,FileName="VCVH mods.zip"};
         if(dialog.ShowDialog(this)!=true)return;
@@ -77,9 +79,11 @@ public partial class MainWindow
             StandardZipStatus.Text="The with-manifest ZIP already exists. Choose another filename.";
             return;
         }
+        string? staging=null;
         SetUiBusy(true);
         try
         {
+            StandardModZip.ValidateMixedSelection(queued);
             // Explicitly verify the live gate before exporting any normal card; never package OF resources by accident.
             if(items.Any(x=>x.Category=="Card"))
             {
@@ -97,12 +101,41 @@ public partial class MainWindow
                 }
             }
             var progress=new Progress<string>(s=>{StandardZipStatus.Text=s;Status(s);});
-            var written=await Task.Run(()=>StandardModZip.Export(player,items,dialog.FileName,description,notes,progress,mode));
-            StandardZipStatus.Text=$"Exported {items.Length} resources to {written.Count} ZIP(s):"+Environment.NewLine+string.Join(Environment.NewLine,written);
+            string? vframe=null;
+            if(overframes.Length>0)
+            {
+                if(_database is null||_overFrameService is null)throw new InvalidOperationException("Open the card database first.");
+                var database=_database;var service=_overFrameService;
+                var ids=overframes.Select(x=>int.Parse(x.Id,System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                staging=Path.Combine(PortableStorage.TempDirectory,"vcvh-mixed-export-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(staging);
+                vframe=Path.Combine(staging,StandardModZip.VFrameEntry);
+                var path=vframe;
+                var version=typeof(MainWindow).Assembly.GetName().Version?.ToString()??"0.0.0";
+                await Task.Run(()=>
+                {
+                    using var exporter=new OverFrameBundleService(service);
+                    var result=exporter.Export(player,database,ids,path,version,progress);
+                    if(!result.Success||result.CardsExported!=ids.Length||result.CardsSkipped!=0)
+                        throw new InvalidDataException("Incomplete Overframe export: "+result.Message);
+                    var manifest=VFramePackage.Read(path);
+                    if(!ids.ToHashSet().SetEquals(manifest.Cards.Select(x=>x.CardId))||
+                        manifest.Cards.Any(c=>!overframes.Any(q=>q.Id==c.CardId.ToString(System.Globalization.CultureInfo.InvariantCulture)&&
+                            string.Equals(q.Files[0].Bundle,c.Bundle,StringComparison.OrdinalIgnoreCase))))
+                        throw new InvalidDataException("Queued Overframe identities changed. Select them again.");
+                });
+            }
+            var written=await Task.Run(()=>StandardModZip.Export(player,items,dialog.FileName,description,notes,progress,mode,vframe));
+            StandardZipStatus.Text=$"Exported {queued.Length} resources to {written.Count} ZIP(s):"+Environment.NewLine+string.Join(Environment.NewLine,written);
             Status(StandardZipStatus.Text);
         }
         catch(Exception ex){StandardZipStatus.Text="Export failed: "+ex.Message;Status(StandardZipStatus.Text);}
-        finally{SetUiBusy(false);}
+        finally
+        {
+            try{if(staging is not null&&Directory.Exists(staging))Directory.Delete(staging,true);}
+            catch(IOException){}catch(UnauthorizedAccessException){}
+            SetUiBusy(false);
+        }
     }
     private async void StandardZipImport_Click(object sender,RoutedEventArgs e)
     {

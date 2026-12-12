@@ -58,4 +58,59 @@ public class StandardModZipTests
         var item=new StandardModItem("Card","42","Blitz",new[]{new StandardModFile("aabbccdd",null,0,0)});
         Assert.Throws<InvalidDataException>(()=>StandardModZip.ValidateSelection(new[]{item,item}));
     }
+
+    [Theory]
+    [InlineData(StandardZipMode.WithoutManifest)]
+    [InlineData(StandardZipMode.WithManifest)]
+    [InlineData(StandardZipMode.Both)]
+    public void VFrameOnlyZipKeepsExactPayloadAndSingleReadme(StandardZipMode mode)
+    {
+        var root=Path.Combine(Path.GetTempPath(),"vcvh-mixed-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root,"cards","42"));
+        try
+        {
+            var canvas=Path.Combine(root,"cards","42","applied.png");
+            using(var img=new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(704,1024))
+            using(var output=File.Create(canvas))
+                img.Save(output,new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+            var manifest=new OverFrameBundleManifest();
+            manifest.Cards.Add(new(){CardId=42,Name="Final art",Bundle="abcdef12",ArtId=123,OverframeBaseId=123,AppliedPng="cards/42/applied.png"});
+            var frame=Path.Combine(root,"art.vframe");
+            VFramePackage.Write(frame,manifest,root);
+            var files=StandardModZip.Export(root,Array.Empty<StandardModItem>(),Path.Combine(root,"pack.zip"),"Custom message","My notes",mode:mode,vframePath:frame);
+            Assert.Equal(mode==StandardZipMode.Both?2:1,files.Count);
+            foreach(var file in files)
+            {
+                using var zip=System.IO.Compression.ZipFile.OpenRead(file);
+                Assert.Single(zip.Entries.Where(x=>x.FullName=="README.txt"));
+                var entry=Assert.Single(zip.Entries.Where(x=>x.FullName==StandardModZip.VFrameEntry));
+                using var stream=entry.Open();using var bytes=new MemoryStream();stream.CopyTo(bytes);
+                Assert.Equal(File.ReadAllBytes(frame),bytes.ToArray());
+                using var text=new StreamReader(zip.GetEntry("README.txt")!.Open());
+                var readme=text.ReadToEnd();
+                Assert.StartsWith("Custom message",readme);
+                Assert.Contains("My notes",readme);
+                Assert.Contains("Final art",readme);
+                Assert.Contains("Overframes.vframe",readme);
+                Assert.DoesNotContain("Merge the included 0000",readme);
+                Assert.Equal(mode==StandardZipMode.WithManifest||file.EndsWith("-with-manifest.zip"),zip.GetEntry("manifest.json") is not null);
+            }
+        }
+        finally{Directory.Delete(root,true);}
+    }
+
+    [Fact]
+    public void MixedReadmeAndQueueRejectDuplicateTargets()
+    {
+        var standard=new StandardModItem("Card","7","Normal",new[]{new StandardModFile("aabbccdd",null,0,0)});
+        var frame=StandardModItem.Overframe(42,"Final art","abcdef12");
+        StandardModZip.ValidateMixedSelection(new[]{standard,frame});
+        var readme=StandardModZip.BuildReadme("My collection",new[]{standard,frame},"My message");
+        Assert.Contains("Normal",readme);Assert.Contains("Final art",readme);
+        Assert.Contains("0000",readme);Assert.Contains("Overframes.vframe",readme);
+        Assert.Contains("Total resources: 2",readme);
+        Assert.Throws<InvalidDataException>(()=>StandardModZip.ValidateMixedSelection(new[]{standard,StandardModItem.Overframe(42,"Duplicate","aabbccdd")}));
+        Assert.Throws<InvalidDataException>(()=>StandardModZip.ValidateMixedSelection(new[]{frame,frame}));
+    }
+
 }

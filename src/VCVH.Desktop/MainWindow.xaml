@@ -960,8 +960,8 @@
           <StackPanel>
             <Border Background="{DynamicResource ThemeSurfaceBrush}" Padding="16" CornerRadius="4" Margin="0,0,0,12">
               <StackPanel>
-                <TextBlock Text="Standard mod ZIP" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="Use Add to ZIP in Card Art, Accessories and Wallpapers. Mix normal cards, sleeves, profile icons, card case orientations and wallpaper layers. The archive includes the actual installed bundles and a mandatory resource list." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock Text="Mod ZIP package" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="Use Add to ZIP in Card Art, Accessories, Wallpapers and VFrame export. Mix standard resources and final Overframes in one archive with a single README." TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <DataGrid x:Name="StandardZipList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" Height="200">
                   <DataGrid.Columns>
                     <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="*"/>
