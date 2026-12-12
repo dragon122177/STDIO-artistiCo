@@ -106,7 +106,7 @@ internal static class StudioUpdater
     {
         var folder = Path.Combine(AppContext.BaseDirectory, ".vcvh-updates", id);
         using var parent = Process.GetCurrentProcess();
-        var start = new ProcessStartInfo(Path.Combine(folder, "package", UpdateFiles.Exe)) { UseShellExecute = false,WorkingDirectory=AppContext.BaseDirectory };
+        var start = new ProcessStartInfo(Path.Combine(folder, "package", UpdateFiles.Exe)) { UseShellExecute = false,WorkingDirectory=Path.Combine(folder, "package") };
         foreach(var pair in PortableStorage.ChildEnvironment(AppContext.BaseDirectory))start.Environment[pair.Key]=pair.Value;
         start.ArgumentList.Add("--install-update"); start.ArgumentList.Add(parent.Id.ToString());
         start.ArgumentList.Add(parent.StartTime.ToUniversalTime().Ticks.ToString());

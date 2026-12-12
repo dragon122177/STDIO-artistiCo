@@ -167,3 +167,7 @@ Separate visible export controls retain .vframe as the primary final-only format
 ## 0.5.31.29 — Overframe import crash guard
 
 Protect the complete import click path (native picker, package verification, card selection and application) with an operation-local error boundary and diagnostic log. Use a fixed valid file-dialog filter for both .vframe and .overframes, verify packages off the WPF dispatcher, prevent concurrent import clicks, and restore the busy state on failure. No package format, game patching or backup behavior changes. Windows interactive reproduction still required.
+
+## 0.5.31.30 — Windows update replacement reliability
+
+Retry transient atomic rename failures for up to three seconds, report the exact source/destination and native error code, preserve the original exception if rollback also fails, and launch the staged installer with its own working directory to avoid loading old runtime libraries from the installation directory. Add Windows-only locked-file success and permanent-denial rollback regression tests. No administrator elevation, security bypass, user data or package format changes. A prior failed staging slot must be preserved until its journal state is checked.

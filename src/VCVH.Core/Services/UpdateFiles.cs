@@ -83,8 +83,36 @@ public static class UpdateFiles
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         var temp = destination + ".new-" + Guid.NewGuid().ToString("N");
-        try { File.Copy(source, temp); File.Move(temp, destination, true); }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        try
+        {
+            File.Copy(source, temp);
+            // Windows may briefly retain a handle after the old process exits,
+            // or a scanner may hold the newly copied file. Never change ACLs
+            // or disable protection: retry the atomic rename for a bounded time.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, destination, true);
+                    break;
+                }
+                catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 12)
+                {
+                    Thread.Sleep(250);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"Update could not replace '{destination}' from '{source}' (0x{ex.HResult:X8}): {ex.Message}", ex);
+        }
+        finally
+        {
+            // Cleanup must not hide the original failing path or invalidate rollback.
+            try { if (File.Exists(temp)) File.Delete(temp); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     public static void Recover(string root)
@@ -276,6 +304,15 @@ public static class UpdateFiles
             validate();
             File.Delete(marker);
         }
-        catch { Recover(root); throw; }
+        catch (Exception installError)
+        {
+            try { Recover(root); }
+            catch (Exception rollbackError)
+            {
+                throw new IOException("Update and rollback failed. Preserve the update journal and previous runtime.",
+                    new AggregateException(installError, rollbackError));
+            }
+            throw;
+        }
     }
 }

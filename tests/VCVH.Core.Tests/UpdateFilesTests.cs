@@ -162,4 +162,57 @@ public sealed class UpdateFilesTests
         }
         finally { Directory.Delete(root,true); }
     }
+
+    [Fact]
+    public void AtomicUpdateRetriesTemporarilyLockedRuntimeOnWindows()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var work = Guid.NewGuid().ToString("N");
+        var source = Path.Combine(root, ".vcvh-updates", work, "package");
+        Directory.CreateDirectory(source);
+        var target = Path.Combine(root, UpdateFiles.Exe);
+        try
+        {
+            File.WriteAllText(target, "old");
+            File.WriteAllText(Path.Combine(source, UpdateFiles.Exe), "new");
+            File.WriteAllText(Path.Combine(root, "user.db"), "user");
+            // Permit reading/hash/backup, but deny delete/rename until released.
+            using var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var release = Task.Run(async () => { await Task.Delay(650); held.Dispose(); });
+            UpdateFiles.Apply(root, work, () => { });
+            release.GetAwaiter().GetResult();
+            Assert.Equal("new", File.ReadAllText(target));
+            Assert.Equal("user", File.ReadAllText(Path.Combine(root, "user.db")));
+            Assert.False(File.Exists(Path.Combine(root, ".vcvh-update-journal.json")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void PermanentlyBlockedRuntimeReportsPathAndPreservesOriginalOnWindows()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var work = Guid.NewGuid().ToString("N");
+        var source = Path.Combine(root, ".vcvh-updates", work, "package");
+        Directory.CreateDirectory(source);
+        var target = Path.Combine(root, UpdateFiles.Exe);
+        try
+        {
+            File.WriteAllText(target, "old");
+            File.WriteAllText(Path.Combine(source, UpdateFiles.Exe), "new");
+            File.WriteAllText(Path.Combine(root, "user.db"), "user");
+            using (var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var error = Assert.Throws<IOException>(() => UpdateFiles.Apply(root, work, () => { }));
+                Assert.Contains(target, error.Message);
+            }
+            Assert.Equal("old", File.ReadAllText(target));
+            Assert.Equal("user", File.ReadAllText(Path.Combine(root, "user.db")));
+            Assert.False(File.Exists(Path.Combine(root, ".vcvh-update-journal.json")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
 }
